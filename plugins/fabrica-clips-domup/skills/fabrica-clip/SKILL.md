@@ -81,6 +81,26 @@ El vendedor decide 3 veces, como en la fábrica: la publicación, el guion y el 
 - Si un paso falla dos veces, frená y decí qué pasó y qué probar (y registralo con `clip_registrar_paso(estado="error", detalle={ motivo })`). Nunca entregues algo con un NO APTO.
 - Al terminar el clip y entregar el MP4 final, llamá `clip_registrar_paso(cust_id?, clip_ref, paso="entregado", estado="ok", item_id, detalle={ creditos_flow, caracteres_elevenlabs, duracion_s, archivo_final, plugin_version })` (con `archivo_final` relativo a la carpeta del clip, ej. `"entrega/<item>-<pedido>.mp4"`), decí cuántos créditos de Flow se usaron (comparando saldo antes y después) y dejá la carpeta con todo para retomar.
 
+## Verificación antes de decir que terminaste (obligatoria)
+
+Antes de pasar de un paso al siguiente, el paso anterior tiene que estar anotado con `clip_registrar_paso` (`ok`, `aviso` o `error`, con un detalle de una línea). Si no lo anotaste, anotalo primero y recién después seguí.
+
+Antes de decirle al vendedor que el clip está terminado, repasá esta lista y confirmá que cada paso quedó anotado para este `clip_ref`:
+
+1. `inicio`
+2. `guion`
+3. `storyboard`
+4. `revision_storyboard` (la anota `clip_revisar(paso="storyboard")`)
+5. `animacion`
+6. `revision_escenas` (la anota `clip_revisar(paso="escenas")`)
+7. `voces`
+8. `montaje`
+9. `revision_final` (la anota `clip_revisar(paso="final")`)
+
+Si falta alguno, anotalo ahora con lo que de verdad pasó (si el paso se hizo y no se anotó, va `ok` con `detalle={ anotado_despues: true }`; si se salteó, va `aviso` con el motivo). Con los 9 anotados, cerrá con `entregado` (`estado="ok"`) al entregar el MP4. Si después se sube a Mercado Libre, anotá también `subido_ml`.
+
+Sin `entregado` el clip no cuenta como entregado en domup.app ni para el bono, y el equipo de DomUP lo ve como frenado.
+
 ## Si el vendedor retoma
 
 Leé `clip-<item>/config.json` (para conservar el mismo `clip_ref` y `resolucion`) y la carpeta `clip-<item>/`, y seguí desde el último paso con su puerta aprobada.
