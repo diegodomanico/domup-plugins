@@ -57616,7 +57616,7 @@ ${end.comment}` : end.comment;
     minimatch.escape = escape2;
     minimatch.unescape = unescape2;
     var import_node_process7 = __toESM3(__require("node:process"), 1);
-    var import_node_path4 = __toESM3(__require("node:path"), 1);
+    var import_node_path5 = __toESM3(__require("node:path"), 1);
     var import_node_url = __require("node:url");
     var import_node_child_process7 = __toESM3(__require("node:child_process"), 1);
     var import_promises2 = __toESM3(__require("node:fs/promises"), 1);
@@ -57624,14 +57624,14 @@ ${end.comment}` : end.comment;
     var import_node_child_process2 = __toESM3(__require("node:child_process"), 1);
     var import_promises3 = __toESM3(__require("node:fs/promises"), 1);
     var import_node_process2 = __toESM3(__require("node:process"), 1);
-    var import_node_os4 = __toESM3(__require("node:os"), 1);
+    var import_node_os5 = __toESM3(__require("node:os"), 1);
     var import_node_fs32 = __toESM3(__require("node:fs"), 1);
     var import_node_fs22 = __toESM3(__require("node:fs"), 1);
-    var import_node_fs4 = __toESM3(__require("node:fs"), 1);
+    var import_node_fs5 = __toESM3(__require("node:fs"), 1);
     var isDockerCached;
     function hasDockerEnv() {
       try {
-        import_node_fs4.default.statSync("/.dockerenv");
+        import_node_fs5.default.statSync("/.dockerenv");
         return true;
       } catch {
         return false;
@@ -57639,7 +57639,7 @@ ${end.comment}` : end.comment;
     }
     function hasDockerCGroup() {
       try {
-        return import_node_fs4.default.readFileSync("/proc/self/cgroup", "utf8").includes("docker");
+        return import_node_fs5.default.readFileSync("/proc/self/cgroup", "utf8").includes("docker");
       } catch {
         return false;
       }
@@ -57669,7 +57669,7 @@ ${end.comment}` : end.comment;
       if (import_node_process2.default.platform !== "linux") {
         return false;
       }
-      if (import_node_os4.default.release().toLowerCase().includes("microsoft")) {
+      if (import_node_os5.default.release().toLowerCase().includes("microsoft")) {
         if (isInsideContainer()) {
           return false;
         }
@@ -57917,8 +57917,8 @@ tell application "System Events" to get value of property list item "CFBundleNam
     var is_in_ssh_default = isInSsh;
     var import_meta = {};
     var fallbackAttemptSymbol = /* @__PURE__ */ Symbol("fallbackAttempt");
-    var __dirname2 = import_meta.url ? import_node_path4.default.dirname((0, import_node_url.fileURLToPath)(import_meta.url)) : "";
-    var localXdgOpenPath = import_node_path4.default.join(__dirname2, "xdg-open");
+    var __dirname2 = import_meta.url ? import_node_path5.default.dirname((0, import_node_url.fileURLToPath)(import_meta.url)) : "";
+    var localXdgOpenPath = import_node_path5.default.join(__dirname2, "xdg-open");
     var { platform, arch } = import_node_process7.default;
     var tryEachApp = async (apps2, opener) => {
       if (apps2.length === 0) {
@@ -181517,12 +181517,12 @@ var request2 = import_index2.default.request;
 var _electron = import_index2.default._electron;
 var _android = import_index2.default._android;
 
-// ../AppData/Local/Temp/flow-bundle-stage-YCIdkN/browser.js
+// ../AppData/Local/Temp/flow-bundle-stage-MuaUoq/browser.js
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { mkdirSync as mkdirSync2 } from "node:fs";
 
-// ../AppData/Local/Temp/flow-bundle-stage-YCIdkN/bridge.js
+// ../AppData/Local/Temp/flow-bundle-stage-MuaUoq/bridge.js
 var BRIDGE_JS = String.raw`
 (() => {
   if (window.__flowMcp && window.__flowMcp.version === 3) return 'present';
@@ -181585,7 +181585,7 @@ var BRIDGE_JS = String.raw`
 })()
 `;
 
-// ../AppData/Local/Temp/flow-bundle-stage-YCIdkN/browser.js
+// ../AppData/Local/Temp/flow-bundle-stage-MuaUoq/browser.js
 var FLOW_ORIGIN = "https://flow.google.com";
 function optionsFromEnv() {
   const profileDir2 = process.env.FLOW_PROFILE_DIR || join(homedir(), ".google-flow-mcp", "profile");
@@ -181689,12 +181689,12 @@ var FlowBrowser = class {
   }
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-YCIdkN/flow.js
+// ../AppData/Local/Temp/flow-bundle-stage-MuaUoq/flow.js
 import { appendFileSync, copyFileSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, extname, join as join2, resolve } from "node:path";
+import { basename, extname, join as join3, resolve } from "node:path";
 
-// ../AppData/Local/Temp/flow-bundle-stage-YCIdkN/protocol.js
+// ../AppData/Local/Temp/flow-bundle-stage-MuaUoq/protocol.js
 var RPC = {
   // projects
   listProjects: "UpteDb",
@@ -182107,9 +182107,22 @@ function extractA2uiText(raw) {
   return [...new Set(out)].join("\n");
 }
 
-// ../AppData/Local/Temp/flow-bundle-stage-YCIdkN/ui.js
+// ../AppData/Local/Temp/flow-bundle-stage-MuaUoq/ui.js
+import { mkdirSync as mkdirSync3, writeFileSync } from "node:fs";
+import { homedir as homedir2 } from "node:os";
+import { join as join2 } from "node:path";
 var GEN_RPCS = /rpcids=(MZZa6b|YhhmEf|eb1hJf|nprQif|jIps6|fZytfe|ogiZ0b)\b/;
 var STREAM_CHAT = /FlowCreationAgentService\/StreamChat/;
+var AGENT_LAYOUT_OPT_OUT_KEY = "flow-agent-centric-layout-opted-out";
+var GEN_BUTTON_SEL = [
+  'button[aria-label="Start generation"]',
+  'button[aria-label="Iniciar generaci\xF3n"]',
+  'button[aria-label="Comenzar a generar"]',
+  'button[aria-label="Generar"]',
+  'flow-generate-icon-button button[type="submit"]'
+].join(", ");
+var AGENT_PANEL_SEL = "flow-agent-panel, .agent-panel-animation-container";
+var MANUAL_LAYOUT_ERROR = "Flow cambi\xF3 la pantalla: no encuentro el modo manual";
 var UiError = class extends Error {
 };
 function parseBatch(text2, rpcId) {
@@ -182212,24 +182225,45 @@ var FlowUi = class {
     });
     await this.throwIfRecaptcha();
     this.assertProjectUrl(projectId2);
-    await this.generateButton().waitFor({ state: "visible", timeout: 3e4 }).catch(async (err) => {
-      await this.throwIfRecaptcha();
-      this.assertProjectUrl(projectId2);
-      throw err;
-    });
+    await this.ensureManualLayout({ allowReload: true, timeoutMs: 3e4 });
     await this.throwIfRecaptcha();
     this.assertProjectUrl(projectId2);
     await this.page.waitForTimeout(800);
   }
   // ------------------------------------------------------------------ composer parts
-  /** The visible composer = the visible "Start generation" button's nearest ancestor holding an editor. */
+  /**
+   * The visible composer = the visible "Start generation" button's nearest ancestor holding an editor.
+   * PARCHE 13: solo cuenta el botón del compositor manual (visible de verdad y fuera de `flow-agent-panel`); queda
+   * marcado con data-flowmcp-gen para que generar nunca apriete el botón del panel del agente.
+   */
   generateButton() {
-    return this.page.locator('button[aria-label="Start generation"]:visible').first();
+    return this.page.locator('[data-flowmcp-gen="1"]').first();
+  }
+  /** Marca el botón de generar del compositor manual. false si no hay ninguno visible fuera del panel del agente. */
+  async tagGenerateButton() {
+    return this.page.evaluate(([genSel, agentSel]) => {
+      document.querySelectorAll("[data-flowmcp-gen]").forEach((e) => e.removeAttribute("data-flowmcp-gen"));
+      const b = [...document.querySelectorAll(genSel)].find((e) => {
+        if (!e.offsetParent || e.closest(agentSel))
+          return false;
+        const r = e.getBoundingClientRect();
+        const st = window.getComputedStyle(e);
+        return r.width > 0 && r.height > 0 && st.visibility !== "hidden" && st.display !== "none" && Number(st.opacity) !== 0;
+      });
+      if (b)
+        b.setAttribute("data-flowmcp-gen", "1");
+      return !!b;
+    }, [GEN_BUTTON_SEL, AGENT_PANEL_SEL]).catch(() => false);
   }
   async tagComposer() {
+    if (!await this.tagGenerateButton()) {
+      await this.throwIfRecaptcha();
+      if (await this.agentLayoutShown())
+        throw new UiError(`${MANUAL_LAYOUT_ERROR} (Flow muestra el panel del agente y el compositor manual est\xE1 oculto).`);
+    }
     const ok2 = await this.page.evaluate(() => {
       document.querySelectorAll("[data-flowmcp-composer]").forEach((e) => e.removeAttribute("data-flowmcp-composer"));
-      let n = [...document.querySelectorAll('button[aria-label="Start generation"]')].find((b) => b.offsetParent) ?? null;
+      let n = document.querySelector('[data-flowmcp-gen="1"]');
       while (n && !n.querySelector("[contenteditable=true]"))
         n = n.parentElement;
       if (n)
@@ -182262,6 +182296,158 @@ var FlowUi = class {
       }
       return out.slice(0, 30);
     }).catch(() => []);
+  }
+  // ------------------------------------------------------------------ PARCHE 13: modo manual frente al panel del agente
+  /** true si Flow muestra la pantalla nueva del agente (panel visible o compositor manual oculto por el layout). */
+  async agentLayoutShown() {
+    return this.page.evaluate((agentSel) => {
+      const vis = (e) => {
+        if (!e)
+          return false;
+        const h = e;
+        const r = h.getBoundingClientRect();
+        const st = window.getComputedStyle(h);
+        return r.width > 0 && r.height > 0 && st.visibility !== "hidden" && st.display !== "none";
+      };
+      if ([...document.querySelectorAll(agentSel)].some(vis))
+        return true;
+      if (document.querySelector(".prompt-box-container.is-hidden, .prompt-box-container.is-agent-centric"))
+        return true;
+      return [...document.querySelectorAll("body *")].some((e) => vis(e) && e.children.length === 0 && /^(What would you like to create\?|¿Qué te gustaría crear\?)$/.test((e.innerText || "").trim()));
+    }, AGENT_PANEL_SEL).catch(() => false);
+  }
+  /** true si Flow armó la página con el layout nuevo centrado en el agente (aunque el panel esté cerrado). */
+  async agentCentricLayout() {
+    return this.page.evaluate(() => !!document.querySelector(".is-agent-centric, .agent-centric-sidenav, flow-agent-centric-nav-rail")).catch(() => false);
+  }
+  /** Espera hasta timeoutMs a que aparezca el compositor manual ('manual') o la pantalla del agente ('agent'). */
+  async waitLayout(timeoutMs) {
+    const hasta = Date.now() + timeoutMs;
+    for (; ; ) {
+      if (await this.tagGenerateButton())
+        return "manual";
+      if (await this.agentLayoutShown()) {
+        await this.page.waitForTimeout(1500);
+        return await this.tagGenerateButton() ? "manual" : "agent";
+      }
+      if (Date.now() >= hasta)
+        return "none";
+      await this.page.waitForTimeout(500);
+    }
+  }
+  /**
+   * Apaga la pantalla nueva del agente con la preferencia oficial de Flow: Settings → «Enable new agent experience».
+   * Si el interruptor no aparece y se permite recargar, guarda la misma preferencia que guarda ese interruptor
+   * (localStorage AGENT_LAYOUT_OPT_OUT_KEY = true) y recarga. Devuelve qué hizo.
+   */
+  async optOutAgentLayout(allowReload) {
+    const settings = this.page.locator('button[aria-label="Settings"], button[aria-label="Configuraci\xF3n"], button[aria-label="Ajustes"]').first();
+    if (await settings.isVisible().catch(() => false)) {
+      await settings.click().catch(() => {
+      });
+      await this.page.waitForTimeout(900);
+      const sw = this.page.locator([
+        'button[role="switch"][aria-label^="Enable new agent experience" i]',
+        'button[role="switch"][aria-label*="new agent experience" i]',
+        'button[role="switch"][aria-label*="nueva experiencia" i]'
+      ].join(", ")).first();
+      if (await sw.isVisible().catch(() => false)) {
+        const on = await sw.getAttribute("aria-checked").catch(() => null) === "true";
+        if (on) {
+          await sw.click().catch(() => {
+          });
+          await this.page.waitForTimeout(1500);
+        }
+        await this.page.keyboard.press("Escape").catch(() => {
+        });
+        if (on)
+          return "toggle";
+      } else {
+        await this.page.keyboard.press("Escape").catch(() => {
+        });
+      }
+    }
+    if (!allowReload)
+      return "nada";
+    const yaGuardada = await this.page.evaluate((k) => localStorage.getItem(k) === "true", AGENT_LAYOUT_OPT_OUT_KEY).catch(() => false);
+    if (yaGuardada)
+      return "nada";
+    await this.page.evaluate((k) => localStorage.setItem(k, "true"), AGENT_LAYOUT_OPT_OUT_KEY).catch(() => {
+    });
+    await this.page.reload({ waitUntil: "domcontentloaded" }).catch(() => {
+    });
+    return "preferencia";
+  }
+  /** Cierra o colapsa el panel del agente por su propio control (nunca le escribe ni lo usa). */
+  async closeAgentPanel() {
+    const marcado = await this.page.evaluate((agentSel) => {
+      document.querySelectorAll("[data-flowmcp-close]").forEach((e) => e.removeAttribute("data-flowmcp-close"));
+      const vis = (e) => {
+        const r = e.getBoundingClientRect();
+        const st = window.getComputedStyle(e);
+        return r.width > 0 && r.height > 0 && st.visibility !== "hidden" && st.display !== "none";
+      };
+      const etiqueta = (e) => [e.getAttribute("aria-label"), e.getAttribute("mattooltip"), e.getAttribute("title"), e.innerText].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+      const CERRAR = /\b(close|collapse|hide|minimi[sz]e|dismiss|cerrar|ocultar|contraer|minimizar)\b/i;
+      const ICONOS = /^(close|right_panel_close|left_panel_close|keyboard_double_arrow_right|collapse_content|close_fullscreen)$/;
+      const panel = [...document.querySelectorAll(agentSel)].find(vis) ?? null;
+      const botones = [...document.querySelectorAll('button, [role="button"]')].filter(vis);
+      const enPanel = panel ? botones.filter((b) => panel.contains(b)) : [];
+      const elegido = enPanel.find((b) => CERRAR.test(etiqueta(b)) || ICONOS.test((b.innerText || "").trim())) ?? botones.find((b) => CERRAR.test(etiqueta(b)) && /\b(agent|agente|chat)\b/i.test(etiqueta(b)));
+      if (elegido)
+        elegido.setAttribute("data-flowmcp-close", "1");
+      return !!elegido;
+    }, AGENT_PANEL_SEL).catch(() => false);
+    if (!marcado)
+      return false;
+    await this.page.locator('[data-flowmcp-close="1"]').first().click().catch(() => {
+    });
+    await this.page.waitForTimeout(1200);
+    return true;
+  }
+  /** Guarda una captura de la pantalla en ~/.google-flow-mcp/capturas y devuelve solo el nombre del archivo. */
+  async saveFailureScreenshot(prefijo) {
+    try {
+      const dir = join2(homedir2(), ".google-flow-mcp", "capturas");
+      mkdirSync3(dir, { recursive: true });
+      const nombre = `${prefijo}-${(/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-")}.png`;
+      writeFileSync(join2(dir, nombre), await this.page.screenshot({ type: "png" }));
+      return nombre;
+    } catch {
+      return "(no se pudo guardar la captura)";
+    }
+  }
+  /**
+   * Asegura el compositor manual antes de generar (CLIPS-C83). Como máximo 2 intentos: (1) apagar la pantalla nueva del
+   * agente desde Settings o con su preferencia guardada, (2) cerrar el panel del agente por su control. Si no lo logra,
+   * corta con «Flow cambió la pantalla: no encuentro el modo manual» y deja una captura. Nunca usa el agente.
+   */
+  async ensureManualLayout(o) {
+    const primera = await this.waitLayout(o.timeoutMs ?? 3e4);
+    if (primera === "manual") {
+      if (!o.allowReload || !await this.agentCentricLayout())
+        return;
+      const opt = await this.optOutAgentLayout(true);
+      if (opt === "nada" || await this.waitLayout(12e3) === "manual")
+        return;
+    }
+    const hecho = [];
+    for (let intento = 1; intento <= 2; intento++) {
+      await this.throwIfRecaptcha();
+      const opt = await this.optOutAgentLayout(o.allowReload);
+      if (opt !== "nada")
+        hecho.push(opt === "toggle" ? "apagu\xE9 \xABEnable new agent experience\xBB" : "guard\xE9 la preferencia sin agente y recargu\xE9");
+      if (opt === "nada" || await this.waitLayout(12e3) !== "manual") {
+        if (await this.closeAgentPanel())
+          hecho.push("cerr\xE9 el panel del agente");
+      }
+      if (await this.waitLayout(8e3) === "manual")
+        return;
+    }
+    await this.throwIfRecaptcha();
+    const captura = await this.saveFailureScreenshot("flow-sin-modo-manual");
+    const botones = await this.listComposerButtonTexts();
+    throw new UiError(`${MANUAL_LAYOUT_ERROR}. Prob\xE9 2 veces (${hecho.join(", ") || "no encontr\xE9 el interruptor ni el control para cerrar el panel"}). Captura: .google-flow-mcp/capturas/${captura} (o ped\xED flow_screenshot). No uses el agente de Flow para el storyboard. Botones visibles: ${botones.length ? botones.map((b) => JSON.stringify(b)).join(", ") : "(ninguno)"}`);
   }
   async takeScreenshot() {
     const raw = await this.page.screenshot({ type: "png" });
@@ -182564,6 +182750,7 @@ var FlowUi = class {
   /** Press Generate and return Flow's own generation response. */
   async submitGeneration(timeoutMs = 6e4) {
     await this.throwIfRecaptcha();
+    await this.ensureManualLayout({ allowReload: false, timeoutMs: 3e3 });
     const wait2 = this.page.waitForResponse((r) => GEN_RPCS.test(r.url()) && r.request().method() === "POST", { timeout: timeoutMs });
     await this.generateButton().click();
     const resp = await wait2.catch(() => void 0);
@@ -182576,6 +182763,8 @@ var FlowUi = class {
   /** Send the composer to the agent and return all StreamChat chunks of that turn. */
   async submitAgentTurn(timeoutMs = 18e4) {
     const wait2 = this.page.waitForResponse((r) => STREAM_CHAT.test(r.url()), { timeout: timeoutMs });
+    if (!await this.tagGenerateButton())
+      throw new UiError(`${MANUAL_LAYOUT_ERROR} (no hay bot\xF3n para enviar al agente).`);
     await this.generateButton().click();
     return parseStream(await (await wait2).text());
   }
@@ -182633,7 +182822,7 @@ var FlowUi = class {
   }
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-YCIdkN/flow.js
+// ../AppData/Local/Temp/flow-bundle-stage-MuaUoq/flow.js
 var MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 var VALID_UPLOAD_EXT = /* @__PURE__ */ new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
 var FlowError = class extends Error {
@@ -182643,7 +182832,7 @@ var FlowError = class extends Error {
     this.details = details;
   }
 };
-var DIR_CONTADOR = process.env.FLOW_CONTADOR_DIR || join2(process.cwd(), ".flow-contador").split(String.fromCharCode(92)).join("/");
+var DIR_CONTADOR = process.env.FLOW_CONTADOR_DIR || join3(process.cwd(), ".flow-contador").split(String.fromCharCode(92)).join("/");
 var TOPE_IMAGENES = Number(process.env.FLOW_TOPE_IMAGENES_DIA ?? 1e3);
 function cuentaFlow() {
   if (process.env.FLOW_CUENTA)
@@ -182655,7 +182844,7 @@ function cuentaFlow() {
     return "fotos-b";
   return b;
 }
-var rutaContador = () => join2(DIR_CONTADOR, `flow-imagenes-${cuentaFlow()}.jsonl`);
+var rutaContador = () => join3(DIR_CONTADOR, `flow-imagenes-${cuentaFlow()}.jsonl`);
 function imagenes24h() {
   try {
     const desde = Date.now() - 24 * 36e5;
@@ -183004,9 +183193,9 @@ var FlowClient = class {
       let tmpDir;
       try {
         if (o.names || toUpload.some((u) => basename(u.absPath) !== u.targetName)) {
-          tmpDir = mkdtempSync(join2(tmpdir(), "flow-upload-"));
+          tmpDir = mkdtempSync(join3(tmpdir(), "flow-upload-"));
           for (const u of toUpload) {
-            const dst = join2(tmpDir, u.targetName);
+            const dst = join3(tmpDir, u.targetName);
             copyFileSync(u.absPath, dst);
             u.uploadPath = dst;
           }
@@ -183251,18 +183440,18 @@ var FlowClient = class {
   static _uuid = newUuid;
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-YCIdkN/export.js
+// ../AppData/Local/Temp/flow-bundle-stage-MuaUoq/export.js
 import { spawn } from "node:child_process";
-import { mkdirSync as mkdirSync3, createWriteStream, writeFileSync } from "node:fs";
-import { join as join3, resolve as resolve2 } from "node:path";
-import { homedir as homedir2, tmpdir as tmpdir2 } from "node:os";
+import { mkdirSync as mkdirSync4, createWriteStream, writeFileSync as writeFileSync2 } from "node:fs";
+import { join as join4, resolve as resolve2 } from "node:path";
+import { homedir as homedir3, tmpdir as tmpdir2 } from "node:os";
 import { Readable } from "node:stream";
 import { pipeline as pipeline2 } from "node:stream/promises";
-var defaultOutDir = () => process.env.FLOW_OUTPUT_DIR || join3(homedir2(), "FlowExports");
+var defaultOutDir = () => process.env.FLOW_OUTPUT_DIR || join4(homedir3(), "FlowExports");
 async function downloadTo(url, fileName, outDir) {
   const dir = resolve2(outDir ?? defaultOutDir());
-  mkdirSync3(dir, { recursive: true });
-  const path = join3(dir, fileName);
+  mkdirSync4(dir, { recursive: true });
+  const path = join4(dir, fileName);
   const r = await fetch(url);
   if (!r.ok || !r.body)
     throw new Error(`Download failed (${r.status}) for ${url.split("?")[0]}`);
@@ -183287,8 +183476,8 @@ async function probe2(path) {
   return { width: v?.width ?? 720, height: v?.height ?? 1280, hasAudio: streams.some((s) => s.codec_type === "audio") };
 }
 async function exportScene(urls, o) {
-  const work = join3(tmpdir2(), `flow-mcp-${Date.now()}`);
-  mkdirSync3(work, { recursive: true });
+  const work = join4(tmpdir2(), `flow-mcp-${Date.now()}`);
+  mkdirSync4(work, { recursive: true });
   const raw = await Promise.all(urls.map((u, i) => downloadTo(u, `clip${String(i).padStart(3, "0")}.mp4`, work)));
   const first = await probe2(raw[0]);
   const W = o.width ?? first.width;
@@ -183296,22 +183485,22 @@ async function exportScene(urls, o) {
   const norm = [];
   for (const [i, f] of raw.entries()) {
     const info = await probe2(f);
-    const out = join3(work, `norm${String(i).padStart(3, "0")}.mp4`);
+    const out = join4(work, `norm${String(i).padStart(3, "0")}.mp4`);
     const vf = `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24`;
     const args = info.hasAudio ? ["-y", "-i", f, "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-video_track_timescale", "24000", "-c:a", "aac", "-ar", "48000", "-ac", "2", out] : ["-y", "-i", f, "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-shortest", "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-video_track_timescale", "24000", "-c:a", "aac", "-ar", "48000", "-ac", "2", out];
     await run("ffmpeg", args);
     norm.push(out);
   }
-  const list = join3(work, "list.txt");
-  writeFileSync(list, norm.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join("\n"));
+  const list = join4(work, "list.txt");
+  writeFileSync2(list, norm.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join("\n"));
   const dir = resolve2(o.outDir ?? defaultOutDir());
-  mkdirSync3(dir, { recursive: true });
-  const outPath = join3(dir, `${o.name}.mp4`);
+  mkdirSync4(dir, { recursive: true });
+  const outPath = join4(dir, `${o.name}.mp4`);
   await run("ffmpeg", ["-y", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", "-movflags", "+faststart", outPath]);
   return { path: outPath, clips: urls.length, width: W, height: H };
 }
 
-// ../AppData/Local/Temp/flow-bundle-stage-YCIdkN/index.js
+// ../AppData/Local/Temp/flow-bundle-stage-MuaUoq/index.js
 var browser = new FlowBrowser(optionsFromEnv());
 var flow = new FlowClient(browser);
 var DEFAULT_MAX_CREDITS = Number(process.env.FLOW_MAX_CREDITS_PER_CALL ?? 20);
