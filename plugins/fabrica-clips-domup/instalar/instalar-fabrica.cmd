@@ -98,6 +98,10 @@ if exist "!ENV_FILE!" (
   echo !K_ELEVEN!=!EXISTING_ELEVEN!
 ) > "!ENV_FILE!"
 
+:: CLIPS-C84 T2(a): marketplace domup con actualizacion automatica en ~/.claude/settings.json
+set "OK_AUTOUPDATE=❌"
+where node >nul 2>&1 && node "%~dp0activar-autoupdate.mjs" && set "OK_AUTOUPDATE=✅"
+
 echo.
 echo ============================================================
 echo   Resumen de verificacion
@@ -138,6 +142,7 @@ echo   !OK_ENV! Archivo .env.local: !ENV_FILE!
 set "OK_ELEVEN=❌"
 if defined EXISTING_ELEVEN if not "!EXISTING_ELEVEN!"=="" set "OK_ELEVEN=✅"
 echo   !OK_ELEVEN! ELEVENLABS_API_KEY en .env.local
+echo   !OK_AUTOUPDATE! Actualizacion automatica de la fabrica (marketplace domup^)
 
 echo.
 if "!OK_ELEVEN!"=="❌" (

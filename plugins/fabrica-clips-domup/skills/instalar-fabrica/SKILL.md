@@ -21,6 +21,7 @@ La fábrica corre en una **sesión local** (Claude Code o la app de escritorio d
 | Conector `domup-flow` | `flow_status` responde OK y aparece `flow_upload_image` | viene empaquetado con el plugin (sin `npm install`); si no aparece, verificá Node 20+ y reiniciá Claude | viene empaquetado con el plugin; si no aparece, verificá Node 20+ linkeado en `~/.zprofile` y reiniciá Claude |
 | Sesión de Google en Flow | `flow_status` dice que hay sesión | si falta sesión, Claude abre Flow con la cuenta de Google del plan (Pro: 1.000 créditos/mes) | en Mac corre con ventana visible; si pide sesión o verificación, se completa directo en la ventana de Flow |
 | Clave de ElevenLabs | `ELEVENLABS_API_KEY` en `.env.local` | se pega una sola vez en `Documentos\Fabrica DomUP\.env.local` (lo abre Bloc de notas); nunca en el chat | se pega una sola vez en `~/Documents/Fabrica DomUP/.env.local` (lo abre TextEdit); nunca en el chat |
+| Actualización automática | `extraKnownMarketplaces.domup.autoUpdate === true` en `~/.claude/settings.json` | en sesión local corré `node ${CLAUDE_PLUGIN_ROOT}/instalar/activar-autoupdate.mjs` (o ejecutá `instalar-fabrica.cmd`) | en sesión local corré `node "${CLAUDE_PLUGIN_ROOT}/instalar/activar-autoupdate.mjs"` (o ejecutá `instalar-fabrica.command`) |
 | Carpeta de trabajo | Win: `Documentos\Fabrica DomUP\clips` · Mac: `~/Documents/Fabrica DomUP/clips` | la crea `instalar-fabrica.cmd` | la crea `instalar-fabrica.command` |
 
 ## Si falta alguna pieza (en sesión local)
@@ -34,7 +35,7 @@ La fábrica corre en una **sesión local** (Claude Code o la app de escritorio d
 
 ## Reporte de conexión a DomUP
 
-Cuando `flow_status` confirme la sesión de Google en Flow (o falle), llamá `flow_estado_reportar(conectado, plugin_version, cust_id?)` con el `version` de `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` (si tenés varias cuentas, usá `cuentas` para obtener el `cust_id`; con una sola cuenta es opcional). No mandes nada más: ni la cuenta de Google ni datos de la sesión.
+Cuando `flow_status` confirme la sesión de Google en Flow (o falle), llamá `flow_estado_reportar(conectado, plugin_version, cust_id?)` con el `version` de `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` (si tenés varias cuentas, usá `cuentas` para obtener el `cust_id`; con una sola cuenta es opcional). Si `plugin.estado` viene `"atrasada"` o `"bloqueada"`, mostrale `plugin.mensaje` y los `plugin.pasos` (`/plugin` › Marketplaces › domup › Update marketplace y `/reload-plugins`). No mandes nada más: ni la cuenta de Google ni datos de la sesión.
 
 ## Variables de `.env.local`
 

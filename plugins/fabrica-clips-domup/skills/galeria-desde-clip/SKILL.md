@@ -8,6 +8,8 @@ description: Arma con Google Flow la galería de fotos 2 a 12 y una portada alte
 
 Consignas originales: `references/fotos-plan.md`, `references/fotos.md` y el control `references/revisor-fotos.md`.
 
+**Antes de empezar:** control de versión igual que `fabrica-clip` (`flow_estado_reportar` → `plugin`: atrasada = avisar con los pasos y seguir; `frenar: true` = no seguir hasta que actualice).
+
 1. Reusá lo que ya está aprobado: el candado de producto, **`producto.fotos_elegidas` (las 3 fotos del candado)**, las placas y **las vistas de la hoja de cada personaje** (no solo el retrato). Así la galería es el mismo producto, la misma persona y la misma marca que el clip.
 2. Plan de 11 fotos (2 a 12) con el pack de la fábrica, **con prompts en inglés**: uso real, escala con persona, detalle de material, qué trae, medidas sin números, antes/después, ambiente de cada locación. Todas en 9:16 vertical a 1125x2000 (nunca cuadradas ni 16:9), fondo y luz según la esencia, como manda `references/fotos.md`. La 01 es la portada CON el avatar (referenciando su hoja y sus vistas) y la 01b, de reserva, solo el producto.
 3. Generá en el mismo proyecto de Flow (subí referencias nuevas si faltan con `flow_upload_image`), **una imagen por vez** (2 variantes por foto, modelo explícito `model: "Nano Banana 2.1"` si está disponible en tu plan), con las 3 `producto.fotos_elegidas` y las vistas de la hoja del personaje como referencia en cada una. Bajá y mirá visualmente cada foto antes de pedir la siguiente; al final elegí/validá en tanda con `clip_revisar`.

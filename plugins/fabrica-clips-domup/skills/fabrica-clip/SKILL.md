@@ -32,6 +32,12 @@ En `claude.ai` la ejecución de código solo descarga imágenes de los dominios 
 
 Al arrancar, si `flow_status` responde (confirme la sesión o falle) —o si confirmás Flow abierto en Chrome en el modo sin sesión local—, llamá `flow_estado_reportar(conectado, plugin_version, cust_id?)` con el `version` de `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` (si tenés varias cuentas, usá `cuentas` para obtener el `cust_id`; con una sola cuenta es opcional). No mandes nada más: ni la cuenta de Google ni datos de la sesión.
 
+**Versión de la fábrica (CLIPS-C84), en cada trabajo y antes de seguir:** mirá `plugin` en la respuesta de `flow_estado_reportar`.
+- `estado: "al_dia"` o `"desconocida"` → seguí sin decir nada.
+- `estado: "atrasada"` → mostrale al vendedor `plugin.mensaje` y los `plugin.pasos` tal cual (`/plugin` › Marketplaces › domup › Update marketplace, después `/reload-plugins`) y seguí con el trabajo.
+- `frenar: true` (`estado: "bloqueada"`) → **no sigas**: mostrale `plugin.mensaje` y los pasos, y esperá a que actualice y te diga «seguí desde donde quedó».
+Si ves que Claude avisa «Run /reload-plugins», decile al vendedor que lo escriba: es la actualización automática que llegó.
+
 Flow se usa con la cuenta de Google del vendedor (por el conector local o en su Chrome), para gastar los créditos de su plan (50 gratis por día; Google AI Pro suma 1.000 por mes). Nunca generes imágenes ni video por otra vía paga sin que el vendedor lo pida.
 
 **Antes de arrancar, una sola pregunta (Diego, 24-Nov): «¿Tenés un plan pago de Google (Google AI Pro o Ultra)?»**

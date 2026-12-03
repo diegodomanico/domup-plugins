@@ -135,6 +135,12 @@ fi
   printf '%s=%s\n' "$K_ELEVEN" "$EXISTING_ELEVEN"
 } > "$ENV_FILE"
 
+# CLIPS-C84 T2(a): marketplace domup con actualizacion automatica en ~/.claude/settings.json
+OK_AUTOUPDATE="❌"
+if command -v node >/dev/null 2>&1 && node "$(cd "$(dirname "$0")" && pwd)/activar-autoupdate.mjs"; then
+  OK_AUTOUPDATE="✅"
+fi
+
 echo ""
 echo "============================================================"
 echo "  Resumen de verificacion"
@@ -201,6 +207,7 @@ if [ -n "$EXISTING_ELEVEN" ]; then
   OK_ELEVEN="✅"
 fi
 echo "  $OK_ELEVEN ELEVENLABS_API_KEY en .env.local"
+echo "  $OK_AUTOUPDATE Actualizacion automatica de la fabrica (marketplace domup)"
 
 echo ""
 if [ "$OK_ELEVEN" = "❌" ]; then

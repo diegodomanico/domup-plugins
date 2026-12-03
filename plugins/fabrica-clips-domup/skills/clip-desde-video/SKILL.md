@@ -7,6 +7,8 @@ description: Arma un clip de MercadoLibre a partir de un video crudo del product
 
 Seguí la consigna textual de la fábrica en `references/extraer-producto.md` y después seguí con `storyboard-flow`, `animacion-flow`, `voces-elevenlabs` y `montaje-clip`. El video del vendedor es **solo referencia visual**: el sonido se descarta, las 5 fotos limpias del producto reemplazan las de la publicación como los 3 ángulos del candado (`angulos/a1.jpg..a3.jpg`, sumándose a las de ML sin borrarlas), y el clip final se anima con el elenco de la marca en Google Flow.
 
+**Antes de empezar:** control de versión igual que `fabrica-clip` (`flow_estado_reportar` → `plugin`: atrasada = avisar con los pasos y seguir; `frenar: true` = no seguir hasta que actualice).
+
 ## Paso 1 · Receta y validación del video (5 a 60 s)
 
 1. Si todavía no existe `clip-<item>/config.json` con `clip_ref`, armá `"clip_ref": "<item>-<aaaammdd-hhmm>"` y guardalo en `clip-<item>/config.json` (si ya existe, leelo sin generar otro). Llamá `clip_receta(item_id, cust_id, clip_ref)` para traer la ficha verificada, marca, elenco y locaciones (si falta el setup, frená y guiá a completarlo). Guardá `clip-<item>/pedido.json` con `"fuente": "video"`.
