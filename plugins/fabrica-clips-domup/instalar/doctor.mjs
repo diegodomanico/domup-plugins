@@ -1,0 +1,815 @@
+// Doctor automático de la fábrica de clips DomUP (CLIPS-C85: T1, T2, T4, T7-T11, T13).
+// Verifica e instala solo lo que falta en Windows y Mac, de forma paralela, rápida e idempotente.
+// Nunca imprime ni envía llaves (.env.local), cookies ni rutas con nombre de usuario.
+// Nunca abre Playwright contra ~/.google-flow-mcp/profile (la sesión de Flow la verifica el MCP flow_status).
+import { execFile as execFileCb, execFileSync, spawn } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+
+const execFile = promisify(execFileCb);
+const IS_WIN = process.platform === 'win32';
+const IS_MAC = process.platform === 'darwin';
+
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
+const PLUGIN_ROOT = process.env.CLAUDE_PLUGIN_ROOT || join(SCRIPT_DIR, '..');
+
+const MARKETPLACE_URL = 'https://raw.githubusercontent.com/diegodomanico/domup-plugins/main/.claude-plugin/marketplace.json';
+const REQUISITOS_URL = 'https://raw.githubusercontent.com/diegodomanico/domup-plugins/main/plugins/fabrica-clips-domup/requisitos.json';
+const MARKETPLACE_SOURCE = { source: 'github', repo: 'diegodomanico/domup-plugins' };
+
+export const PIEZAS_VALIDAS = [
+  'ffmpeg', 'python', 'python_libs', 'node', 'hyperframes', 'curl',
+  'chrome', 'carpeta', 'env_local', 'elevenlabs', 'autoupdate',
+  'version', 'flow_manual',
+];
+
+// O1: el caché de entorno listo depende del runtime local, nunca de la clave de usuario ni de versión remota.
+export const PIEZAS_ENTORNO_CACHE = [
+  'ffmpeg', 'python', 'python_libs', 'node', 'hyperframes', 'curl',
+  'chrome', 'carpeta', 'env_local', 'autoupdate', 'flow_manual',
+];
+export const FALLO_BACKOFF_MS = 24 * 60 * 60 * 1000;
+
+export function esEntornoListoParaCache(piezas) {
+  return PIEZAS_ENTORNO_CACHE.every((k) => piezas?.[k] === 'ok');
+}
+
+export function enBackoffFallo(fallos, clave, ahoraMs = Date.now(), ttlMs = FALLO_BACKOFF_MS) {
+  const iso = fallos?.[clave]?.at;
+  if (!iso) return false;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) && ahoraMs - ms >= 0 && ahoraMs - ms < ttlMs;
+}
+
+export function registrarFalloInstalacion(fallos, clave, motivo, ahoraMs = Date.now()) {
+  const base = fallos && typeof fallos === 'object' ? { ...fallos } : {};
+  const prev = base[clave] || {};
+  base[clave] = {
+    at: new Date(ahoraMs).toISOString(),
+    intentos: (Number(prev.intentos) || 0) + 1,
+    motivo: sanitizarTexto(motivo || 'fallo').slice(0, 180),
+  };
+  return base;
+}
+
+const ETIQUETAS = {
+  ffmpeg: 'ffmpeg y ffprobe',
+  python: 'Python 3.12 (.venv)',
+  python_libs: 'Librerías Python (cv2, PIL, numpy)',
+  node: 'Node.js 20+',
+  hyperframes: 'HyperFrames',
+  curl: 'curl',
+  chrome: 'Google Chrome',
+  carpeta: 'Carpeta Fabrica DomUP/clips',
+  env_local: 'Archivo .env.local',
+  elevenlabs: 'Clave de ElevenLabs',
+  autoupdate: 'Auto-update marketplace domup',
+  version: 'Versión del plugin al día',
+  flow_manual: 'Conector domup-flow modo manual',
+};
+
+const RE_SECRETO = new RegExp(
+  '(eyJ[A-Za-z0-9_-]{6,}\\.[A-Za-z0-9_-]{4,}|eyJ[A-Za-z0-9_-]{12,}|'
+  + 'sb_' + 'secret_|' + 'sb_' + 'publishable_|'
+  + '(^|[^A-Za-z0-9_])(sk-[A-Za-z0-9_-]{8,}|sk_[A-Za-z0-9_-]{8,}|xi-[A-Za-z0-9_-]{8,})|'
+  + 'Bearer\\s+[A-Za-z0-9._-]{16,})',
+);
+const RE_RUTA_USUARIO = /([A-Za-z]:[/\\]{1,2}Users[/\\]{1,2}[^"\\/\s]+|\/(Users|home)\/[^"/\s]+)/g;
+
+export function sanitizarTexto(txt) {
+  return String(txt || '')
+    .replace(RE_RUTA_USUARIO, '<usuario>')
+    .replace(RE_SECRETO, '<secreto>')
+    .trim();
+}
+
+export function compararVersion(a, b) {
+  const pa = String(a || '').split('.').map((n) => Number.parseInt(n, 10) || 0);
+  const pb = String(b || '').split('.').map((n) => Number.parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d < 0 ? -1 : 1;
+  }
+  return 0;
+}
+
+function asegurarPathMac() {
+  if (!IS_MAC) return;
+  const extras = ['/opt/homebrew/bin', '/opt/homebrew/opt/node@20/bin', '/usr/local/bin'];
+  const actual = (process.env.PATH || '').split(':').filter(Boolean);
+  const faltan = extras.filter((p) => !actual.includes(p));
+  if (faltan.length) {
+    process.env.PATH = [...faltan, ...actual].join(':');
+  }
+}
+
+function expandirVarsWin(raw) {
+  return String(raw || '').replace(/%([^%]+)%/g, (_, k) => process.env[k] || process.env[k.toUpperCase()] || `%${k}%`);
+}
+
+function resolverDocumentos() {
+  if (process.env.CLIPS_DOCS_DIR) return process.env.CLIPS_DOCS_DIR;
+  if (!IS_WIN) return join(homedir(), 'Documents');
+  if (process.env.DOMUP_SANDBOX === '1') return join(homedir(), 'Documents');
+  try {
+    const out = execFileSync(
+      'reg',
+      ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders', '/v', 'Personal'],
+      { encoding: 'utf8', timeout: 3000, windowsHide: true },
+    );
+    const m = out.match(/Personal\s+REG_(?:EXPAND_)?SZ\s+([^\r\n]+)/i);
+    if (m && m[1]) {
+      const p = expandirVarsWin(m[1].trim());
+      if (p) return p;
+    }
+  } catch { /* fallback a USERPROFILE/Documents */ }
+  return join(homedir(), 'Documents');
+}
+
+function recargarPathWindows() {
+  if (!IS_WIN) return;
+  const leerClave = (key) => {
+    try {
+      const out = execFileSync('reg', ['query', key, '/v', 'Path'], { encoding: 'utf8', timeout: 3000, windowsHide: true });
+      const m = out.match(/Path\s+REG_(?:EXPAND_)?SZ\s+([^\r\n]+)/i);
+      return m?.[1] ? expandirVarsWin(m[1].trim()) : '';
+    } catch {
+      return '';
+    }
+  };
+  const partes = [
+    leerClave('HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment'),
+    leerClave('HKCU\\Environment'),
+    process.env.PATH || '',
+  ]
+    .join(';')
+    .split(';')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  process.env.PATH = [...new Set(partes)].join(';');
+}
+
+async function runCmd(bin, args = [], timeout = 6000) {
+  if (IS_WIN && /\.(cmd|bat)$/i.test(bin)) {
+    return runShellBin(bin, args, timeout);
+  }
+  try {
+    const { stdout, stderr } = await execFile(bin, args, {
+      encoding: 'utf8',
+      timeout,
+      maxBuffer: 10 * 1024 * 1024,
+      windowsHide: true,
+    });
+    return { ok: true, stdout: String(stdout || ''), stderr: String(stderr || '') };
+  } catch (e) {
+    return {
+      ok: false,
+      code: e?.code ?? 1,
+      stdout: String(e?.stdout || ''),
+      stderr: String(e?.stderr || e?.message || ''),
+    };
+  }
+}
+
+async function runShellBin(cmd, args = [], timeout = 6000) {
+  if (IS_WIN) {
+    // En Windows comandos como hyperframes.cmd o npm.cmd requieren shell sin array de args (evita DEP0190 en Node 24+)
+    const line = [cmd, ...args].map((a) => (/[\s"&|<>^()]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a)).join(' ');
+    try {
+      const { stdout, stderr } = await execFile(line, [], {
+        encoding: 'utf8',
+        timeout,
+        windowsHide: true,
+        shell: true,
+      });
+      return { ok: true, stdout: String(stdout || ''), stderr: String(stderr || '') };
+    } catch (e) {
+      return { ok: false, stdout: String(e?.stdout || ''), stderr: String(e?.stderr || e?.message || '') };
+    }
+  }
+  return runCmd(cmd, args, timeout);
+}
+
+function leerJsonSeguro(ruta) {
+  try {
+    if (!existsSync(ruta)) return null;
+    return JSON.parse(readFileSync(ruta, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function leerEnvLocal(envFile) {
+  if (!existsSync(envFile)) return {};
+  const out = {};
+  for (const line of readFileSync(envFile, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+    if (m) out[m[1]] = m[2].replace(/^"|"$/g, '').trim();
+  }
+  return out;
+}
+
+function asegurarEnvLocal(workDir, clipsDir, envFile) {
+  mkdirSync(clipsDir, { recursive: true });
+  const prev = leerEnvLocal(envFile);
+  const lines = [
+    `CLIPS_RAIZ=${clipsDir.replace(/\\/g, '/')}`,
+    `CLIPS_ENV_LOCAL=${envFile.replace(/\\/g, '/')}`,
+    `ELEVENLABS_API_KEY=${prev.ELEVENLABS_API_KEY || ''}`,
+  ];
+  for (const [k, v] of Object.entries(prev)) {
+    if (k !== 'CLIPS_RAIZ' && k !== 'CLIPS_ENV_LOCAL' && k !== 'ELEVENLABS_API_KEY') {
+      lines.push(`${k}=${v}`);
+    }
+  }
+  writeFileSync(envFile, lines.join('\n') + '\n', 'utf8');
+  return Boolean(prev.ELEVENLABS_API_KEY);
+}
+
+function asegurarAutoupdate({ aplicar }) {
+  const dir = join(homedir(), '.claude');
+  const archivo = join(dir, 'settings.json');
+  if (!existsSync(archivo)) {
+    if (!aplicar) return 'falta';
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(archivo, JSON.stringify({ extraKnownMarketplaces: { domup: { source: MARKETPLACE_SOURCE, autoUpdate: true } } }, null, 2) + '\n');
+    return 'ok';
+  }
+  const texto = readFileSync(archivo, 'utf8');
+  let cfg = {};
+  if (texto.trim()) {
+    try { cfg = JSON.parse(texto); } catch { return 'error'; }
+  }
+  if (typeof cfg !== 'object' || cfg === null || Array.isArray(cfg)) cfg = {};
+  const extra = cfg.extraKnownMarketplaces && typeof cfg.extraKnownMarketplaces === 'object' && !Array.isArray(cfg.extraKnownMarketplaces)
+    ? cfg.extraKnownMarketplaces : {};
+  const actual = extra.domup && typeof extra.domup === 'object' ? extra.domup : {};
+  if (actual.autoUpdate === true && actual.source) return 'ok';
+  if (!aplicar) return 'falta';
+  if (!existsSync(archivo + '.antes-fabrica')) copyFileSync(archivo, archivo + '.antes-fabrica');
+  extra.domup = { ...actual, source: actual.source ?? MARKETPLACE_SOURCE, autoUpdate: true };
+  cfg.extraKnownMarketplaces = extra;
+  writeFileSync(archivo, JSON.stringify(cfg, null, 2) + '\n');
+  return 'ok';
+}
+
+function encontrarChrome() {
+  if (process.env.FLOW_CHROME_PATH && existsSync(process.env.FLOW_CHROME_PATH)) {
+    return process.env.FLOW_CHROME_PATH;
+  }
+  const cands = IS_WIN
+    ? [
+        join(process.env.ProgramFiles || 'C:\\Program Files', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+        join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+        join(process.env.LocalAppData || join(homedir(), 'AppData', 'Local'), 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      ]
+    : IS_MAC
+    ? [
+        '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+        join(homedir(), 'Applications', 'Google Chrome.app', 'Contents', 'MacOS', 'Google Chrome'),
+      ]
+    : ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium'];
+  return cands.find((p) => existsSync(p)) || null;
+}
+
+async function probarPythonReal(cmd, extraArgs = []) {
+  const probe = 'import sys; print("WINDOWSAPPS" if "WindowsApps" in sys.executable else f"{sys.version_info[0]}.{sys.version_info[1]}|{sys.executable}")';
+  const r = await runCmd(cmd, [...extraArgs, '-c', probe], 5000);
+  if (!r.ok) return null;
+  const line = r.stdout.trim().split(/\r?\n/)[0] || '';
+  if (!line || line === 'WINDOWSAPPS' || line.includes('WindowsApps')) return null;
+  const [ver, exe] = line.split('|');
+  const [maj, min] = (ver || '').split('.').map((n) => Number.parseInt(n, 10) || 0);
+  if (maj < 3 || (maj === 3 && min < 10)) return null;
+  return { cmd, extraArgs, version: ver, exe, es312Plus: maj > 3 || min >= 12 };
+}
+
+async function buscarPythonBase() {
+  const cands = IS_WIN
+    ? [
+        [join(process.env.LocalAppData || join(homedir(), 'AppData', 'Local'), 'Programs', 'Python', 'Python312', 'python.exe'), []],
+        [join(process.env.ProgramFiles || 'C:\\Program Files', 'Python312', 'python.exe'), []],
+        ['py', ['-3.12']],
+        ['py', ['-3']],
+        ['python', []],
+      ]
+    : [
+        ['/opt/homebrew/opt/python@3.12/libexec/bin/python3', []],
+        ['/opt/homebrew/bin/python3.12', []],
+        ['/usr/local/bin/python3.12', []],
+        ['python3.12', []],
+        ['python3', []],
+      ];
+  const resultados = await Promise.all(
+    cands.map(async ([bin, args]) => {
+      if (bin.includes('/') || bin.includes('\\')) {
+        if (!existsSync(bin)) return null;
+      }
+      return probarPythonReal(bin, args);
+    }),
+  );
+  const validos = resultados.filter(Boolean);
+  return validos.find((x) => x.es312Plus) || validos[0] || null;
+}
+
+async function chequearFfmpeg() {
+  const [a, b] = await Promise.all([runCmd('ffmpeg', ['-version']), runCmd('ffprobe', ['-version'])]);
+  return a.ok && b.ok ? 'ok' : 'falta';
+}
+
+async function chequearNode() {
+  const maj = Number.parseInt(process.versions.node.split('.')[0], 10) || 0;
+  if (maj >= 20) return 'ok';
+  const r = await runCmd('node', ['-v']);
+  const m = r.stdout.trim().match(/^v?(\d+)/);
+  return m && Number.parseInt(m[1], 10) >= 20 ? 'ok' : 'falta';
+}
+
+async function chequearHyperframes() {
+  const r = await runShellBin('hyperframes', ['--version'], 6000);
+  return r.ok ? 'ok' : 'falta';
+}
+
+async function chequearCurl() {
+  const r = await runCmd(IS_WIN ? 'curl.exe' : 'curl', ['--version'], 4000);
+  return r.ok ? 'ok' : 'falta';
+}
+
+async function chequearPythonYVenv(venvPy) {
+  if (existsSync(venvPy)) {
+    const [verRes, libsRes] = await Promise.all([
+      probarPythonReal(venvPy),
+      runCmd(venvPy, ['-c', 'import cv2, PIL, numpy'], 6000),
+    ]);
+    if (verRes) {
+      return {
+        python: 'ok',
+        python_libs: libsRes.ok ? 'ok' : 'falta',
+        base: verRes,
+        tieneVenv: true,
+      };
+    }
+  }
+  const base = await buscarPythonBase();
+  return {
+    python: base ? 'ok' : 'falta',
+    python_libs: 'falta',
+    base,
+    tieneVenv: false,
+  };
+}
+
+function chequearFlowManual(pluginVersion) {
+  const req = leerJsonSeguro(join(PLUGIN_ROOT, 'requisitos.json'));
+  const cands = [
+    join(PLUGIN_ROOT, 'vendor', 'google-flow-mcp', 'dist', 'index.js'),
+    join(PLUGIN_ROOT, '..', 'vendor', 'google-flow-mcp', 'dist', 'index.js'),
+  ];
+  const bundle = cands.find((p) => existsSync(p));
+  if (!bundle) return 'falta';
+  const tieneParche = readFileSync(bundle, 'utf8').includes('ensureManualLayout');
+  if (!tieneParche) return 'desactualizada';
+  if (req?.version_minima && pluginVersion && compararVersion(pluginVersion, req.version_minima) < 0) {
+    return 'desactualizada';
+  }
+  return 'ok';
+}
+
+async function chequearVersionRemota(localVersion) {
+  const fetchJson = async (url) => {
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(3500), cache: 'no-store' });
+      return r.ok ? await r.json() : null;
+    } catch {
+      return null;
+    }
+  };
+  const [mk, reqRemote] = await Promise.all([fetchJson(MARKETPLACE_URL), fetchJson(REQUISITOS_URL)]);
+  const pub = (Array.isArray(mk?.plugins) ? mk.plugins : []).find((p) => p?.name === 'fabrica-clips-domup')?.version ?? null;
+  const reqLocal = leerJsonSeguro(join(PLUGIN_ROOT, 'requisitos.json'));
+  const minima = (typeof reqRemote?.version_minima === 'string' && reqRemote.version_minima.trim())
+    || (typeof reqLocal?.version_minima === 'string' && reqLocal.version_minima.trim())
+    || null;
+  const publicada = typeof pub === 'string' && pub.trim() ? pub.trim() : null;
+  let estado = 'ok';
+  if (localVersion && minima && compararVersion(localVersion, minima) < 0) {
+    estado = 'desactualizada';
+  } else if (localVersion && publicada && compararVersion(localVersion, publicada) < 0) {
+    estado = 'desactualizada';
+  }
+  return {
+    estado,
+    publicada,
+    minima,
+    red_ok: Boolean(publicada),
+  };
+}
+
+async function instalarWinget(id, etiqueta, pasosUsuario) {
+  const wCheck = await runCmd('winget', ['--version'], 4000);
+  if (!wCheck.ok) {
+    const motivo = `No encontré winget para instalar ${etiqueta}. Abrí el instalador instalar-fabrica.cmd o instalá ${etiqueta} manualmente.`;
+    pasosUsuario.push(motivo);
+    return { ok: false, motivo };
+  }
+  const r = await runCmd(
+    'winget',
+    ['install', '--id', id, '-e', '--scope', 'user', '--accept-package-agreements', '--accept-source-agreements'],
+    180000,
+  );
+  if (r.ok) return { ok: true, motivo: '' };
+  const combined = `${r.stdout}\n${r.stderr}`;
+  let motivo;
+  if (/elevation|administrator|UAC|0x80070005|Access is denied|permiso/i.test(combined)) {
+    motivo = `Windows pidió permiso de administrador (UAC) para instalar ${etiqueta}. Aceptá la ventana de permiso o ejecutá instalar-fabrica.cmd.`;
+  } else {
+    motivo = `No pude instalar ${etiqueta} solo con winget (${sanitizarTexto(combined).slice(0, 140)}). Ejecutá instalar-fabrica.cmd.`;
+  }
+  pasosUsuario.push(motivo);
+  return { ok: false, motivo };
+}
+
+async function instalarBrew(formula, { cask = false, etiqueta, pasosUsuario }) {
+  const bCheck = await runCmd('brew', ['--version'], 5000);
+  if (!bCheck.ok) {
+    const motivo = `Falta Homebrew para instalar ${etiqueta}. Hacé doble clic en instalar-fabrica.command (pide la contraseña de tu Mac una sola vez).`;
+    pasosUsuario.push(motivo);
+    return { ok: false, motivo };
+  }
+  const args = cask ? ['install', '--cask', formula] : ['install', formula];
+  const r = await runCmd('brew', args, 240000);
+  if (!r.ok) {
+    const motivo = `No pude instalar ${etiqueta} con Homebrew. Ejecutá instalar-fabrica.command.`;
+    pasosUsuario.push(motivo);
+    return { ok: false, motivo };
+  }
+  if (formula === 'node@20') {
+    await runCmd('brew', ['link', '--overwrite', '--force', 'node@20'], 15000);
+  }
+  return { ok: true, motivo: '' };
+}
+
+function lanzarInstaladorEnFondo(workDir, lockFile) {
+  try {
+    if (existsSync(lockFile) && Date.now() - statSync(lockFile).mtimeMs < 15 * 60 * 1000) {
+      return false;
+    }
+    mkdirSync(workDir, { recursive: true });
+    writeFileSync(lockFile, new Date().toISOString(), 'utf8');
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--fondo'], {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    child.unref();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function ejecutarDoctor(opts = {}) {
+  const t0 = Date.now();
+  const ahoraMs = Date.now();
+  asegurarPathMac();
+
+  const soloChequeo = Boolean(opts.soloChequeo);
+  const forzar = Boolean(opts.forzar);
+  const hookMode = Boolean(opts.hook);
+  const fondoMode = Boolean(opts.fondo);
+
+  const pluginJson = leerJsonSeguro(join(PLUGIN_ROOT, '.claude-plugin', 'plugin.json')) || {};
+  const pluginVersion = typeof pluginJson.version === 'string' ? pluginJson.version : '0.0.0';
+
+  const docsDir = resolverDocumentos();
+  const workDir = join(docsDir, 'Fabrica DomUP');
+  const clipsDir = join(workDir, 'clips');
+  const venvDir = join(workDir, '.venv');
+  const venvPy = IS_WIN ? join(venvDir, 'Scripts', 'python.exe') : join(venvDir, 'bin', 'python');
+  const envFile = join(workDir, '.env.local');
+  const cacheFile = join(workDir, '.doctor-estado.json');
+  const lockFondo = join(workDir, '.doctor-fondo.lock');
+
+  const cached = leerJsonSeguro(cacheFile);
+  let fallosInstalacion =
+    cached?.fallos_instalacion && typeof cached.fallos_instalacion === 'object' ? { ...cached.fallos_instalacion } : {};
+
+  // O1: En modo hook, si el caché de entorno de la misma versión está listo, no repetimos chequeos/instalaciones pesadas
+  // (independiente de si falta ELEVENLABS_API_KEY o si hay una versión más nueva remota).
+  if (
+    hookMode &&
+    !forzar &&
+    cached &&
+    cached.plugin_version === pluginVersion &&
+    (cached.entorno_listo === true || esEntornoListoParaCache(cached.piezas))
+  ) {
+    let carpeta = existsSync(clipsDir) ? 'ok' : 'falta';
+    let envLocal = existsSync(envFile) ? 'ok' : 'falta';
+    let elevenlabs = leerEnvLocal(envFile).ELEVENLABS_API_KEY ? 'ok' : 'falta';
+    let autoupdate = asegurarAutoupdate({ aplicar: false });
+    if (!soloChequeo && (carpeta !== 'ok' || envLocal !== 'ok')) {
+      elevenlabs = asegurarEnvLocal(workDir, clipsDir, envFile) ? 'ok' : 'falta';
+      carpeta = existsSync(clipsDir) ? 'ok' : 'falta';
+      envLocal = existsSync(envFile) ? 'ok' : 'falta';
+    }
+    if (!soloChequeo && autoupdate !== 'ok') {
+      autoupdate = asegurarAutoupdate({ aplicar: true });
+    }
+    const piezas = { ...(cached.piezas || {}), carpeta, env_local: envLocal, elevenlabs, autoupdate };
+    const pasosUsuario = [];
+    if (piezas.elevenlabs !== 'ok') {
+      pasosUsuario.push('Pegá tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local (nunca en el chat).');
+    }
+    if (piezas.version !== 'ok') {
+      pasosUsuario.push('Actualizá el plugin: /plugin › Marketplaces › domup › Update marketplace y /reload-plugins.');
+    }
+    const faltantes = Object.entries(piezas)
+      .filter(([, est]) => est !== 'ok')
+      .map(([k, est]) => ({ pieza: k, etiqueta: ETIQUETAS[k] || k, estado: est }));
+    return {
+      ...cached,
+      plugin_version: pluginVersion,
+      entorno_listo: esEntornoListoParaCache(piezas),
+      listo: faltantes.length === 0,
+      piezas,
+      faltantes,
+      pasos_usuario: pasosUsuario.map(sanitizarTexto),
+      desde_cache: true,
+      duracion_ms: Date.now() - t0,
+    };
+  }
+
+  // 1. Chequeos locales + versión remota EN PARALELO
+  const [ffmpeg, node, hyperframes, curl, pyInfo, verInfo] = await Promise.all([
+    chequearFfmpeg(),
+    chequearNode(),
+    chequearHyperframes(),
+    chequearCurl(),
+    chequearPythonYVenv(venvPy),
+    chequearVersionRemota(pluginVersion),
+  ]);
+
+  const chromeBin = encontrarChrome();
+  let chrome = chromeBin ? 'ok' : 'falta';
+  let carpeta = existsSync(clipsDir) ? 'ok' : 'falta';
+  let envLocal = existsSync(envFile) ? 'ok' : 'falta';
+  let elevenlabs = leerEnvLocal(envFile).ELEVENLABS_API_KEY ? 'ok' : 'falta';
+  let autoupdate = asegurarAutoupdate({ aplicar: false });
+  const flowManual = chequearFlowManual(pluginVersion);
+
+  const piezas = {
+    ffmpeg,
+    python: pyInfo.python,
+    python_libs: pyInfo.python_libs,
+    node,
+    hyperframes,
+    curl,
+    chrome,
+    carpeta,
+    env_local: envLocal,
+    elevenlabs,
+    autoupdate,
+    version: verInfo.estado,
+    flow_manual: flowManual,
+  };
+
+  for (const k of ['ffmpeg', 'python', 'python_libs', 'node', 'hyperframes', 'chrome']) {
+    if (piezas[k] === 'ok') delete fallosInstalacion[k];
+  }
+  if (pyInfo.tieneVenv) delete fallosInstalacion.python_venv;
+
+  const pasosUsuario = [];
+  const instaladas = [];
+
+  // 2. Auto-instalación rápida (carpeta, .env.local, auto-update) — corre también en --hook
+  if (!soloChequeo) {
+    if (carpeta !== 'ok' || envLocal !== 'ok') {
+      const tieneKey = asegurarEnvLocal(workDir, clipsDir, envFile);
+      carpeta = existsSync(clipsDir) ? 'ok' : 'falta';
+      envLocal = existsSync(envFile) ? 'ok' : 'falta';
+      elevenlabs = tieneKey ? 'ok' : 'falta';
+      piezas.carpeta = carpeta;
+      piezas.env_local = envLocal;
+      piezas.elevenlabs = elevenlabs;
+      if (carpeta === 'ok') instaladas.push('carpeta');
+      if (envLocal === 'ok') instaladas.push('env_local');
+    }
+
+    if (autoupdate !== 'ok') {
+      autoupdate = asegurarAutoupdate({ aplicar: true });
+      piezas.autoupdate = autoupdate;
+      if (autoupdate === 'ok') instaladas.push('autoupdate');
+    }
+  }
+
+  // 3. Instalaciones pesadas (winget / brew / npm -g / venv / pip): NUNCA bloquean --hook ni reintentan fallos <24h
+  const pesadasFaltantes = ['ffmpeg', 'python', 'node', 'chrome', 'hyperframes', 'python_libs'].filter((k) => piezas[k] !== 'ok');
+  const intentarInstalar = (clave) => forzar || !enBackoffFallo(fallosInstalacion, clave, ahoraMs);
+
+  if (!soloChequeo && !hookMode && pesadasFaltantes.length > 0) {
+    let recargarWin = false;
+    if (IS_WIN) {
+      for (const [piezaKey, wingetId, etiq] of [
+        ['ffmpeg', 'Gyan.FFmpeg', ETIQUETAS.ffmpeg],
+        ['python', 'Python.Python.3.12', 'Python 3.12'],
+        ['node', 'OpenJS.NodeJS.LTS', ETIQUETAS.node],
+        ['chrome', 'Google.Chrome', ETIQUETAS.chrome],
+      ]) {
+        if (piezas[piezaKey] !== 'ok' && intentarInstalar(piezaKey)) {
+          const ri = await instalarWinget(wingetId, etiq, pasosUsuario);
+          if (ri.ok) {
+            recargarWin = true;
+            instaladas.push(piezaKey);
+            delete fallosInstalacion[piezaKey];
+          } else {
+            fallosInstalacion = registrarFalloInstalacion(fallosInstalacion, piezaKey, ri.motivo, ahoraMs);
+          }
+        }
+      }
+      if (recargarWin) {
+        recargarPathWindows();
+        if (piezas.ffmpeg !== 'ok') piezas.ffmpeg = await chequearFfmpeg();
+        if (piezas.node !== 'ok') piezas.node = await chequearNode();
+        if (piezas.chrome !== 'ok') piezas.chrome = encontrarChrome() ? 'ok' : 'falta';
+      }
+    } else if (IS_MAC) {
+      for (const [piezaKey, formula, cask, etiq] of [
+        ['ffmpeg', 'ffmpeg', false, ETIQUETAS.ffmpeg],
+        ['python', 'python@3.12', false, 'Python 3.12'],
+        ['node', 'node@20', false, ETIQUETAS.node],
+        ['chrome', 'google-chrome', true, ETIQUETAS.chrome],
+      ]) {
+        if (piezas[piezaKey] !== 'ok' && intentarInstalar(piezaKey)) {
+          const ri = await instalarBrew(formula, { cask, etiqueta: etiq, pasosUsuario });
+          if (ri.ok) {
+            if (piezaKey === 'node') asegurarPathMac();
+            if (piezaKey === 'ffmpeg') piezas.ffmpeg = await chequearFfmpeg();
+            if (piezaKey === 'node') piezas.node = await chequearNode();
+            if (piezaKey === 'chrome') piezas.chrome = encontrarChrome() ? 'ok' : 'falta';
+            if (piezas[piezaKey] === 'ok' || piezaKey === 'python') instaladas.push(piezaKey);
+            delete fallosInstalacion[piezaKey];
+          } else {
+            fallosInstalacion = registrarFalloInstalacion(fallosInstalacion, piezaKey, ri.motivo, ahoraMs);
+          }
+        }
+      }
+    }
+
+    // HyperFrames global (Windows y Mac)
+    if (piezas.hyperframes !== 'ok' && piezas.node === 'ok' && intentarInstalar('hyperframes')) {
+      const rHf = await runShellBin('npm', ['install', '-g', 'hyperframes', '--no-audit', '--no-fund'], 180000);
+      if (rHf.ok) {
+        piezas.hyperframes = await chequearHyperframes();
+        if (piezas.hyperframes === 'ok') {
+          instaladas.push('hyperframes');
+          delete fallosInstalacion.hyperframes;
+        } else {
+          fallosInstalacion = registrarFalloInstalacion(fallosInstalacion, 'hyperframes', 'hyperframes no quedó en PATH tras npm -g', ahoraMs);
+        }
+      } else {
+        fallosInstalacion = registrarFalloInstalacion(fallosInstalacion, 'hyperframes', rHf.stderr || rHf.stdout || 'npm install -g falló', ahoraMs);
+      }
+    }
+
+    // Python .venv + libs (unificado en Windows y Mac · M1/T13)
+    const pyCheck = await chequearPythonYVenv(venvPy);
+    piezas.python = pyCheck.python;
+    piezas.python_libs = pyCheck.python_libs;
+    if (pyCheck.base && !pyCheck.tieneVenv && intentarInstalar('python_venv')) {
+      const rVenv = await runCmd(pyCheck.base.cmd, [...pyCheck.base.extraArgs, '-m', 'venv', venvDir], 60000);
+      if (rVenv.ok && existsSync(venvPy)) {
+        instaladas.push('python_venv');
+        delete fallosInstalacion.python_venv;
+      } else {
+        fallosInstalacion = registrarFalloInstalacion(fallosInstalacion, 'python_venv', rVenv.stderr || 'no se pudo crear .venv', ahoraMs);
+      }
+    }
+    if (existsSync(venvPy) && piezas.python_libs !== 'ok' && intentarInstalar('python_libs')) {
+      await runCmd(venvPy, ['-m', 'pip', 'install', '--no-input', '--progress-bar', 'off', '--upgrade', 'pip'], 60000);
+      const rPip = await runCmd(venvPy, ['-m', 'pip', 'install', '--no-input', '--progress-bar', 'off', '--upgrade', 'opencv-python', 'pillow', 'numpy'], 240000);
+      if (rPip.ok) {
+        const libsOk = await runCmd(venvPy, ['-c', 'import cv2, PIL, numpy'], 6000);
+        piezas.python_libs = libsOk.ok ? 'ok' : 'falta';
+        if (piezas.python_libs === 'ok') {
+          instaladas.push('python_libs');
+          delete fallosInstalacion.python_libs;
+        } else {
+          fallosInstalacion = registrarFalloInstalacion(fallosInstalacion, 'python_libs', 'imports Python fallaron tras pip', ahoraMs);
+        }
+      } else {
+        fallosInstalacion = registrarFalloInstalacion(fallosInstalacion, 'python_libs', rPip.stderr || 'pip install falló', ahoraMs);
+      }
+    } else if (existsSync(venvPy)) {
+      piezas.python = 'ok';
+    }
+  } else if (!soloChequeo && hookMode && pesadasFaltantes.length > 0) {
+    const instalablesSinBackoff = pesadasFaltantes.filter((k) => intentarInstalar(k));
+    if (instalablesSinBackoff.length > 0 && process.env.CLIPS_DOCTOR_SIN_FONDO !== '1') {
+      const lanzado = lanzarInstaladorEnFondo(workDir, lockFondo);
+      if (lanzado) {
+        pasosUsuario.push(`Instalando en segundo plano: ${instalablesSinBackoff.map((k) => ETIQUETAS[k] || k).join(', ')}.`);
+      }
+    }
+    const enBackoff = pesadasFaltantes.filter((k) => !intentarInstalar(k));
+    if (enBackoff.length > 0) {
+      const inst = IS_WIN ? 'instalar-fabrica.cmd' : 'instalar-fabrica.command';
+      pasosUsuario.push(`Faltan herramientas locales (${enBackoff.map((k) => ETIQUETAS[k] || k).join(', ')}). Si no se instalaron solas, hacé doble clic en ${inst}.`);
+    }
+  }
+
+  for (const k of pesadasFaltantes) {
+    if (piezas[k] !== 'ok' && enBackoffFallo(fallosInstalacion, k, ahoraMs) && fallosInstalacion[k]?.motivo) {
+      pasosUsuario.push(fallosInstalacion[k].motivo);
+    }
+  }
+
+  if (piezas.elevenlabs !== 'ok') {
+    pasosUsuario.push('Pegá tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local (nunca en el chat).');
+  }
+  if (piezas.version !== 'ok') {
+    pasosUsuario.push('Actualizá el plugin: /plugin › Marketplaces › domup › Update marketplace y /reload-plugins.');
+  }
+
+  const faltantes = Object.entries(piezas)
+    .filter(([, est]) => est !== 'ok')
+    .map(([k, est]) => ({ pieza: k, etiqueta: ETIQUETAS[k] || k, estado: est }));
+
+  const resultado = {
+    plugin_version: pluginVersion,
+    publicada: verInfo.publicada,
+    minima: verInfo.minima,
+    red_ok: verInfo.red_ok,
+    checked_at: new Date(ahoraMs).toISOString(),
+    duracion_ms: Date.now() - t0,
+    desde_cache: false,
+    entorno_listo: esEntornoListoParaCache(piezas),
+    listo: faltantes.length === 0,
+    piezas,
+    instaladas,
+    faltantes,
+    pasos_usuario: [...new Set(pasosUsuario)].map(sanitizarTexto),
+    fallos_instalacion: fallosInstalacion,
+  };
+
+  if (!soloChequeo || existsSync(workDir)) {
+    try {
+      mkdirSync(workDir, { recursive: true });
+      writeFileSync(cacheFile, JSON.stringify(resultado, null, 2) + '\n', 'utf8');
+    } catch { /* no bloquear si Documents es solo lectura */ }
+  }
+  if (fondoMode && existsSync(lockFondo)) {
+    try { rmSync(lockFondo, { force: true }); } catch { /* ignore */ }
+  }
+
+  return resultado;
+}
+
+function imprimirHumano(res) {
+  console.log(`Fábrica de clips DomUP · v${res.plugin_version} (${res.duracion_ms} ms)`);
+  for (const k of PIEZAS_VALIDAS) {
+    const est = res.piezas[k];
+    const ico = est === 'ok' ? '✅' : est === 'desactualizada' ? '🟡' : '❌';
+    console.log(`  ${ico} ${ETIQUETAS[k] || k}: ${est}`);
+  }
+  if (res.listo) {
+    console.log('\n✅ Tu fábrica está lista (falta solo confirmar sesión de Google en Flow con flow_status).');
+  } else if (res.pasos_usuario.length) {
+    console.log('\nSiguiente paso:\n  - ' + res.pasos_usuario[0]);
+  }
+}
+
+const isCli = process.argv[1] && resolve(fileURLToPath(import.meta.url)).toLowerCase() === resolve(process.argv[1]).toLowerCase();
+if (isCli) {
+  const args = new Set(process.argv.slice(2));
+  const res = await ejecutarDoctor({
+    hook: args.has('--hook'),
+    fondo: args.has('--fondo'),
+    soloChequeo: args.has('--solo-chequeo'),
+    forzar: args.has('--forzar'),
+  });
+  if (args.has('--hook')) {
+    const resumenPiezas = JSON.stringify(res.piezas);
+    const faltanTxt = res.faltantes.length
+      ? `Faltan ${res.faltantes.length}: ${res.faltantes.map((f) => `${f.etiqueta} (${f.estado})`).join(', ')}.`
+      : 'Todas las piezas locales OK.';
+    const ctx = [
+      `[Fábrica de clips DomUP · doctor v${res.plugin_version} · ${res.duracion_ms} ms${res.desde_cache ? ' (cache)' : ''}]`,
+      faltanTxt,
+      res.pasos_usuario.length ? `Siguiente paso para el vendedor (de a uno): ${res.pasos_usuario[0]}` : '',
+      `Para reportar a DomUP: llamá flow_status (si falta sesión, llamá flow_login para abrir la ventana visible de Flow) y luego flow_estado_reportar(conectado, plugin_version="${res.plugin_version}", piezas=${resumenPiezas}).`,
+    ].filter(Boolean).join('\n');
+    console.log(JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: 'SessionStart',
+        additionalContext: ctx,
+      },
+    }));
+  } else if (args.has('--json')) {
+    console.log(JSON.stringify(res, null, 2));
+  } else {
+    imprimirHumano(res);
+  }
+}

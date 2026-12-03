@@ -5,6 +5,8 @@ description: Arma un clip de MercadoLibre de punta a punta con el método de la 
 
 # Fábrica de clips DomUP · orquestador
 
+> **Auto-chequeo de la fábrica (CLIPS-C85).** En `claude.ai` web sin terminal local, salteá el doctor local y seguí en modo web. En sesión local: si falta `Documentos/Fabrica DomUP/.doctor-estado.json`, si su `plugin_version` no coincide con `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`, si `listo !== true` o si un paso falla por una pieza faltante, corré `node "${CLAUDE_PLUGIN_ROOT}/instalar/doctor.mjs"` antes de seguir. Confirmá la sesión con `flow_status` (si falta sesión, abrí la ventana con `flow_login`; nunca pidas scripts) y reportá a DomUP con `flow_estado_reportar(conectado, plugin_version, piezas, cust_id?)` sin llaves ni rutas con usuario.
+
 Replicá la fábrica de DomUP tal cual corre en producción. Nada se simplifica: 6 escenas de 2 a 3 s (clip de 12 a 18 s sin carátula ni cierre), 3 fotos del producto, hoja de personaje, placas de locación, revisores en cada paso y montaje con carátula, logo a mitad del clip y cierre de marca. La única diferencia con la fábrica es que acá todo corre en la cuenta del vendedor y Flow se maneja desde su Chrome.
 
 ⛔ **ElevenLabs, solo voces** (Diego, 24-Nov). El conector `elevenlabs` también puede generar imágenes y video, pero en la fábrica se usa SOLO para las voces: las imágenes y los videos salen de Google Flow. Si el vendedor pide imágenes o video con ElevenLabs, primero aclarale que eso gasta SUS créditos de ElevenLabs (los mismos de las voces) y esperá su sí explícito antes de generar nada.
@@ -30,7 +32,7 @@ En `claude.ai` la ejecución de código solo descarga imágenes de los dominios 
 2. En **Dominios permitidos** (ejecución de código / salida de red), agregá `jztsnzzmjpwajfptidqc.supabase.co` y `http2.mlstatic.com`.
 3. Guardá y avisame para probar una descarga rápida (`curl -sI` o descarga de prueba de una imagen); si el dominio sigue bloqueado, usá `incluir_imagenes=true` en `clip_receta`, `elenco_estado` y `clip_kit_montaje` para recibir las referencias directo como imágenes del MCP.
 
-Al arrancar, si `flow_status` responde (confirme la sesión o falle) —o si confirmás Flow abierto en Chrome en el modo sin sesión local—, llamá `flow_estado_reportar(conectado, plugin_version, cust_id?)` con el `version` de `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` (si tenés varias cuentas, usá `cuentas` para obtener el `cust_id`; con una sola cuenta es opcional). No mandes nada más: ni la cuenta de Google ni datos de la sesión.
+Al arrancar, si `flow_status` responde (confirme la sesión o falle; si falla por falta de sesión, abrí la ventana visible con `flow_login`) —o si confirmás Flow abierto en Chrome en el modo sin sesión local—, llamá `flow_estado_reportar(conectado, plugin_version, piezas?, cust_id?)` con el `version` de `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` y el mapa `piezas` del `.doctor-estado.json` (sumando `"flow_sesion": conectado ? "ok" : "falta"`). Si tenés varias cuentas, usá `cuentas` para obtener el `cust_id`; con una sola cuenta es opcional. No mandes nada más: ni la cuenta de Google, ni secretos, ni rutas con usuario.
 
 **Versión de la fábrica (CLIPS-C84), en cada trabajo y antes de seguir:** mirá `plugin` en la respuesta de `flow_estado_reportar`.
 - `estado: "al_dia"` o `"desconocida"` → seguí sin decir nada.

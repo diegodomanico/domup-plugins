@@ -22,8 +22,12 @@ const clave = () => process.env.ELEVENLABS_API_KEY
   || (() => { throw new Error('falta ELEVENLABS_API_KEY en .env.local'); })();
 
 function resolverPython() {
+  const baseFabrica = dirname(ENV);
   const cands = [
     process.env.PYTHON_BIN,
+    join(baseFabrica, '.venv', 'Scripts', 'python.exe'),
+    join(baseFabrica, '.venv', 'bin', 'python'),
+    join(homedir(), 'Documents', 'Fabrica DomUP', '.venv', 'Scripts', 'python.exe'),
     join(homedir(), 'Documents', 'Fabrica DomUP', '.venv', 'bin', 'python'),
     'python3',
     'python',

@@ -1,49 +1,56 @@
 ---
 name: instalar-fabrica
-description: Instala la fábrica de clips DomUP (videos cortos de producto para Mercado Libre) en tu computadora (Windows o Mac) igual que en DomUP — ffmpeg, Python con OpenCV y Pillow, Node, HyperFrames y el conector local de Google Flow con la sesión de Google iniciada — y verifica cada pieza sin pedirle comandos al alumno. Usar la primera vez, cuando pidan «instalá la fábrica de clips», «preparame la compu para los clips» o cuando fabrica-clip diga que falta algo.
+description: Instala la fábrica de clips DomUP (videos cortos de producto para Mercado Libre) en tu computadora (Windows o Mac) igual que en DomUP — ffmpeg, Python con OpenCV y Pillow, Node, HyperFrames, Google Chrome y el conector local de Google Flow con la sesión de Google iniciada — y verifica cada pieza sin pedirle comandos al alumno. Usar la primera vez, cuando pidan «instalá la fábrica de clips», «preparame la compu para los clips» o cuando otra habilidad diga que falta algo.
 ---
 
 # Instalar la fábrica de clips en tu computadora
 
+> **Auto-chequeo de la fábrica (CLIPS-C85).** En `claude.ai` web sin terminal local, salteá el doctor local y avisá que en web la fábrica corre con Claude en Chrome sobre Flow y ejecución de código de Claude. En sesión local, corré primero el doctor automático en silencio (`node "${CLAUDE_PLUGIN_ROOT}/instalar/doctor.mjs" --json`) para detectar e instalar solo lo que falta.
+
 La fábrica corre en una **sesión local** (Claude Code o la app de escritorio de Claude con una carpeta conectada), porque el montaje y el conector de Flow corren en la máquina del vendedor, como en la PC de DomUP.
 
-**Paso 0 · Detectá el sistema primero (`get_device_info` / `uname -s` / `process.platform`)** para saber si el alumno está en **Windows** o **Mac (macOS)**, y usá siempre las rutas, el editor y el instalador que corresponden a su sistema.
+**Regla clave:** al alumno **no se le piden comandos de terminal** (ni winget, ni brew, ni pip, ni npm install, ni `npm run login`). El doctor automático instala todo lo que puede solo (`ffmpeg`, `Python 3.12` en `.venv`, `opencv-python/pillow/numpy`, `Node 20+`, `HyperFrames`, `Google Chrome`, carpeta de trabajo, `.env.local` y `autoUpdate` del marketplace `domup`).
 
-**Regla clave:** al alumno **no se le piden comandos de terminal** (ni winget, ni brew, ni pip, ni npm install). Verificá primero en silencio con `get_device_info` / `flow_status` / chequeos internos (`ffmpeg -version`, Python con `import cv2, PIL, numpy`, `node --version`, `hyperframes --version` o `npx hyperframes --version`, `curl`) y mostrá una tabla final ✅/❌:
+## Flujo automático (T1–T4)
 
-| Pieza | Cómo se verifica | Si falta en Windows | Si falta en Mac |
-|---|---|---|---|
-| ffmpeg y ffprobe | `ffmpeg -version` y `ffprobe -version` | Ejecutar `instalar-fabrica.cmd` (doble clic) | Ejecutar `instalar-fabrica.command` (doble clic) o `brew install ffmpeg` por Claude en sesión local |
-| Python 3.12 + librerías (`cv2`, `PIL`, `numpy`) | Win: `python -c "import cv2, PIL, numpy"` · Mac: `~/Documents/Fabrica DomUP/.venv/bin/python -c "import cv2, PIL, numpy"` (o `python3`) | Ejecutar `instalar-fabrica.cmd` (doble clic) | Ejecutar `instalar-fabrica.command` (arma `.venv` por PEP 668) o `brew install python@3.12` + venv por Claude |
-| Node 20+ | `node --version` (v20 o superior) | Ejecutar `instalar-fabrica.cmd` (doble clic) | Ejecutar `instalar-fabrica.command` (`node@20` + `brew link` + `~/.zprofile`) |
-| HyperFrames (efectos del montaje) | `hyperframes --version` (o `npx hyperframes --version`) | `npm install -g hyperframes` o `npx hyperframes` | `npm install -g hyperframes` (en `instalar-fabrica.command`) o `npx hyperframes` |
-| curl (subir cuadros al revisor) | Win: `curl.exe --version` · Mac: `curl --version` | viene con Windows 10/11 | viene con macOS |
-| Conector `domup-flow` | `flow_status` responde OK y aparece `flow_upload_image` | viene empaquetado con el plugin (sin `npm install`); si no aparece, verificá Node 20+ y reiniciá Claude | viene empaquetado con el plugin; si no aparece, verificá Node 20+ linkeado en `~/.zprofile` y reiniciá Claude |
-| Sesión de Google en Flow | `flow_status` dice que hay sesión | si falta sesión, Claude abre Flow con la cuenta de Google del plan (Pro: 1.000 créditos/mes) | en Mac corre con ventana visible; si pide sesión o verificación, se completa directo en la ventana de Flow |
-| Clave de ElevenLabs | `ELEVENLABS_API_KEY` en `.env.local` | se pega una sola vez en `Documentos\Fabrica DomUP\.env.local` (lo abre Bloc de notas); nunca en el chat | se pega una sola vez en `~/Documents/Fabrica DomUP/.env.local` (lo abre TextEdit); nunca en el chat |
-| Actualización automática | `extraKnownMarketplaces.domup.autoUpdate === true` en `~/.claude/settings.json` | en sesión local corré `node ${CLAUDE_PLUGIN_ROOT}/instalar/activar-autoupdate.mjs` (o ejecutá `instalar-fabrica.cmd`) | en sesión local corré `node "${CLAUDE_PLUGIN_ROOT}/instalar/activar-autoupdate.mjs"` (o ejecutá `instalar-fabrica.command`) |
-| Carpeta de trabajo | Win: `Documentos\Fabrica DomUP\clips` · Mac: `~/Documents/Fabrica DomUP/clips` | la crea `instalar-fabrica.cmd` | la crea `instalar-fabrica.command` |
+1. **Correr el doctor:** ejecutá `node "${CLAUDE_PLUGIN_ROOT}/instalar/doctor.mjs" --json` (en Windows o Mac). Si ya está todo instalado, termina en segundos sin reinstalar nada.
+2. **Verificar Flow y reportar a DomUP:** llamá a `flow_status` del conector `domup-flow`.
+   - Si responde sin sesión (`NOT_SIGNED_IN`), llamá a `flow_login` para abrir la ventana visible de Google Flow.
+   - Llamá a `flow_estado_reportar(conectado, plugin_version, piezas, cust_id?)` con el `version` de `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` y el mapa `piezas` del doctor sumando `"flow_sesion": conectado ? "ok" : "falta"` (nunca mandes valores de `.env.local`, cuentas de Google ni rutas con nombre de usuario).
+   - Si `plugin.estado` viene `"atrasada"` o `"bloqueada"`, mostrale `plugin.mensaje` y los `plugin.pasos` (`/plugin` › Marketplaces › domup › Update marketplace y `/reload-plugins`).
+3. **Solo si falta algo que requiere al vendedor (de a UN paso por vez, con el texto exacto):**
+   - **Falta Homebrew en Mac (pide contraseña de la Mac):**
+     > «Abrí `${CLAUDE_PLUGIN_ROOT}/instalar/` y hacé doble clic en **`instalar-fabrica.command`** (si macOS pregunta por seguridad la primera vez: clic derecho → Abrir; cuando pida la contraseña de tu Mac, escribila y presioná Enter). Después cerrá y volvé a abrir Claude.»
+   - **Windows pidió permiso de administrador (UAC) o faltó Node antes del doctor:**
+     > «Abrí `${CLAUDE_PLUGIN_ROOT}/instalar/` y hacé doble clic en **`instalar-fabrica.cmd`** (aceptá el permiso si Windows te lo pide). Cuando termine, cerrá y volvé a abrir Claude.»
+   - **Falta iniciar sesión de Google en Flow (`flow_sesion` = `falta`):**
+     Llamá a `flow_login` para abrir Chrome visible en `flow.google.com` y decile:
+     > «Se abrió Google Flow en Chrome. Iniciá sesión ahí con la cuenta de Google que usás para Flow y avisame cuando ya estés adentro.»
+   - **Falta `ELEVENLABS_API_KEY` en `.env.local` (`elevenlabs` = `falta`):**
+     Abrí el archivo directamente desde tu sesión (Windows: `start "" notepad.exe "<DOCS>\Fabrica DomUP\.env.local"`, Mac: `open -a TextEdit "<DOCS>/Fabrica DomUP/.env.local"`) y decile:
+     > «Te abrí `.env.local`. Pegá tu clave de ElevenLabs en `ELEVENLABS_API_KEY=<tu-clave>`, guardá el archivo y cerralo (nunca la pegues en el chat). Cuando termines, avisame.»
 
-## Si falta alguna pieza (en sesión local)
+## Tabla de piezas (lo que revisa el doctor)
 
-1. **Si falta algo que Claude puede instalar directo en la sesión local** (por ejemplo `hyperframes`, librerías Python en el `.venv`, o un paquete con `brew` / `winget` ya presente y sin pedir sudo interactivo), **instalalo vos mismo primero** antes de mandar al alumno al instalador.
-2. Si falta la instalación base o el entorno completo (o en Mac falta Homebrew / contraseña de administrador), mandalo al instalador de su sistema (sin dictarle comandos de terminal):
-   - **En Windows**:
-     > «Abrí la carpeta del plugin en `${CLAUDE_PLUGIN_ROOT}/instalar/` y hacé doble clic en **`instalar-fabrica.cmd`**. Cuando termine (y pegues tu `ELEVENLABS_API_KEY` en el Bloc de notas que te abre), cerrá y volvé a abrir Claude.»
-   - **En Mac (macOS)**:
-     > «Abrí la carpeta del plugin en `${CLAUDE_PLUGIN_ROOT}/instalar/` y hacé doble clic en **`instalar-fabrica.command`** (si te pide la contraseña de tu Mac para instalar Homebrew, escribila y presioná Enter; si macOS pregunta por seguridad la primera vez, clic derecho → Abrir). Cuando termine (y pegues tu `ELEVENLABS_API_KEY` en TextEdit), cerrá y volvé a abrir Claude.»
+| Pieza | Clave en `piezas` | Qué verifica |
+|---|---|---|
+| ffmpeg y ffprobe | `ffmpeg` | `ffmpeg -version` y `ffprobe -version` |
+| Python 3.12 (`.venv`) | `python` | `<Documentos>/Fabrica DomUP/.venv` (Win `.venv\Scripts\python.exe` · Mac `.venv/bin/python`, nunca alias vacío `WindowsApps`) |
+| Librerías Python | `python_libs` | `import cv2, PIL, numpy` dentro del `.venv` |
+| Node 20+ | `node` | `node -v` >= 20 |
+| HyperFrames | `hyperframes` | `hyperframes --version` (instalado con `npm install -g hyperframes`) |
+| curl | `curl` | `curl.exe --version` (Win) / `curl --version` (Mac) |
+| Google Chrome | `chrome` | Chrome instalado o `FLOW_CHROME_PATH` válido |
+| Carpeta de trabajo | `carpeta` | `<Documentos>/Fabrica DomUP/clips` |
+| Archivo `.env.local` | `env_local` | `<Documentos>/Fabrica DomUP/.env.local` con `CLIPS_RAIZ` y `CLIPS_ENV_LOCAL` |
+| Clave de ElevenLabs | `elevenlabs` | `ELEVENLABS_API_KEY` cargada en `.env.local` |
+| Auto-update del marketplace | `autoupdate` | `extraKnownMarketplaces.domup.autoUpdate === true` en `~/.claude/settings.json` |
+| Versión al día | `version` | `plugin.json` al día contra `domup-plugins` en GitHub |
+| Modo manual de Flow (C83) | `flow_manual` | `version >= requisitos.json.version_minima` y `ensureManualLayout` en el bundle |
+| Sesión de Google en Flow | `flow_sesion` | Confirmada por `flow_status` del conector `domup-flow` |
 
-## Reporte de conexión a DomUP
+## Respuesta final corta al vendedor (T4)
 
-Cuando `flow_status` confirme la sesión de Google en Flow (o falle), llamá `flow_estado_reportar(conectado, plugin_version, cust_id?)` con el `version` de `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` (si tenés varias cuentas, usá `cuentas` para obtener el `cust_id`; con una sola cuenta es opcional). Si `plugin.estado` viene `"atrasada"` o `"bloqueada"`, mostrale `plugin.mensaje` y los `plugin.pasos` (`/plugin` › Marketplaces › domup › Update marketplace y `/reload-plugins`). No mandes nada más: ni la cuenta de Google ni datos de la sesión.
-
-## Variables de `.env.local`
-
-El instalador deja `.env.local` (`Documentos\Fabrica DomUP\.env.local` en Windows · `~/Documents/Fabrica DomUP/.env.local` en Mac) solo con:
-- `CLIPS_RAIZ=<Documentos>/Fabrica DomUP/clips`
-- `CLIPS_ENV_LOCAL=<Documentos>/Fabrica DomUP/.env.local`
-- `ELEVENLABS_API_KEY=<tu-clave>` (la pega el alumno en Bloc de notas / TextEdit)
-
-`SHORTS_MTL` y `CLIPS_SKILL_SCRIPTS` **no** se fijan en `.env.local` porque se resuelven relativos a `${CLAUDE_PLUGIN_ROOT}` para que las actualizaciones del plugin entren solas.
-
-Sin sesión local (solo claude.ai en el navegador), la fábrica igual corre con Claude en Chrome sobre Flow y el montaje se hace en la ejecución de código de Claude; decíselo al vendedor y seguí.
+Mostrá una tabla ✅/❌ con las piezas y cerrá con UNA sola línea:
+- Si todo está ✅: **«Tu fábrica está lista.»**
+- Si falta un paso humano: indicá **solo ese único paso siguiente** con las instrucciones exactas de arriba.

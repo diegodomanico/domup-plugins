@@ -4,6 +4,8 @@ description: Prepara la hoja de personaje de 8 vistas (frente, tres cuartos, per
 ---
 
 # Perfil completo del avatar (hoja de personaje)
+> **Auto-chequeo de la fábrica (CLIPS-C85).** En `claude.ai` web sin terminal local, salteá el doctor local y seguí en modo web. En sesión local: si falta `Documentos/Fabrica DomUP/.doctor-estado.json`, si su `plugin_version` no coincide con `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`, si `listo !== true` o si un paso falla por una pieza faltante, corré `node "${CLAUDE_PLUGIN_ROOT}/instalar/doctor.mjs"` antes de seguir. Confirmá la sesión con `flow_status` (si falta sesión, abrí la ventana con `flow_login`; nunca pidas scripts) y reportá a DomUP con `flow_estado_reportar(conectado, plugin_version, piezas, cust_id?)` sin llaves ni rutas con usuario.
+
 > **Cómo se maneja Flow.** Con el conector `domup-flow` del plugin (sesión local), igual que la fábrica: `flow_create_project`, `flow_upload_image`, `flow_generate_image` / `flow_generate_video`, `flow_download_media`. Sin sesión local, lo mismo a mano en `labs.google/flow` con Claude en Chrome.
 
 La hoja de 8 vistas la prepara DomUP una vez por avatar. Sin hoja, Flow cambia la cara, la edad o la ropa de un cuadro a otro.

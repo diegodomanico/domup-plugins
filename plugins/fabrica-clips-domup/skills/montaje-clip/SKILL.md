@@ -5,6 +5,8 @@ description: Monta el clip final de MercadoLibre con el script de montaje de la 
 
 ## ⛔ Procedimiento obligatorio
 
+> **Auto-chequeo de la fábrica (CLIPS-C85).** En `claude.ai` web sin terminal local, salteá el doctor local y seguí en modo web. En sesión local: si falta `Documentos/Fabrica DomUP/.doctor-estado.json`, si su `plugin_version` no coincide con `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`, si `listo !== true` o si un paso falla por una pieza faltante, corré `node "${CLAUDE_PLUGIN_ROOT}/instalar/doctor.mjs"` antes de seguir. Confirmá la sesión con `flow_status` (si falta sesión, abrí la ventana con `flow_login`; nunca pidas scripts) y reportá a DomUP con `flow_estado_reportar(conectado, plugin_version, piezas, cust_id?)` sin llaves ni rutas con usuario.
+
 - **Siempre con el kit de la fábrica y HyperFrames**: se monta con `clip_kit_montaje(cust_id?, clip_ref?, item_id?)` + `${CLAUDE_PLUGIN_ROOT}/fabrica/montaje/montar.py` (y su plantilla `build-vq.mjs` con las animaciones de HyperFrames: logo a mitad del clip, rótulos/efectos, subtítulos y cierre animado de marca, más la pista de música de la marca), nunca sin animaciones ni sin música, y nunca con un proyecto inventado de HyperFrames o Remotion.
 - **Con sesión local** (Claude Code o app de escritorio con carpeta): Claude corre todo él mismo y deja el MP4 en la carpeta del clip (`entrega/<item>-<pedido>.mp4`).
 - **Sin sesión local** (`claude.ai` en el navegador o el panel lateral de Chrome): el render corre en la ejecución de código de Claude y se entrega el MP4 en el chat. **Prohibido pasarle al vendedor zips o bloques de comandos.** Si falta HyperFrames o el entorno en ejecución de código y falla, no se improvisa un proyecto ni se piden zips o comandos: se le indica abrir **Claude Code** o la **app de escritorio** con su carpeta y se sigue ahí.
@@ -33,8 +35,8 @@ El montaje es `${CLAUDE_PLUGIN_ROOT}/fabrica/montaje/montar.py`, el mismo que co
    - Corré `node ${CLAUDE_PLUGIN_ROOT}/fabrica/lib/ubicar-producto-puro.mjs cuadros <carpeta del clip>` → extrae `montaje-cajas/eN.jpg` (720×1280).
    - Mirá cada cuadro con `Read` (o en subagente localizador) y guardá `{ "1": [x0, y0, x1, y1], ... }` en `cajas-tmp.json`, luego corré `node ${CLAUDE_PLUGIN_ROOT}/fabrica/lib/ubicar-producto-puro.mjs guardar <carpeta del clip> cajas-tmp.json`.
 2. **Correr `montar.py`** (HyperFrames se resuelve directo sin `shell=True`, sin generar `.ps1`):
-   - En Windows: `python ${CLAUDE_PLUGIN_ROOT}/fabrica/montaje/montar.py <carpeta del clip>`
-   - En Mac: `~/Documents/Fabrica\ DomUP/.venv/bin/python ${CLAUDE_PLUGIN_ROOT}/fabrica/montaje/montar.py <carpeta del clip>` (o `python3` si tiene `cv2`, `PIL`, `numpy`)
+   - En Windows: `"%USERPROFILE%\Documents\Fabrica DomUP\.venv\Scripts\python.exe" "${CLAUDE_PLUGIN_ROOT}/fabrica/montaje/montar.py" <carpeta del clip>` (o el Python de `Documentos\Fabrica DomUP\.venv\Scripts\python.exe`)
+   - En Mac: `~/Documents/Fabrica\ DomUP/.venv/bin/python "${CLAUDE_PLUGIN_ROOT}/fabrica/montaje/montar.py" <carpeta del clip>` (o `python3` si tiene `cv2`, `PIL`, `numpy`)
    con las variables de `.env.local` cargadas y `MARCA_JSON` apuntando al `marca.json` que imprimió `marca-auto.mjs`. Sale `entrega/<item>-<pedido>.mp4` y `montaje/linea.json`.
 3. **Control puro obligatorio antes de `clip_revisar(paso="final")`**:
    - Corré `node ${CLAUDE_PLUGIN_ROOT}/fabrica/lib/controles-puros.mjs clip <carpeta del clip>` (`controlarClip` puro: verifica receta de voces, huecos ≤ 0,8 s, transcripción del audio final contra el guion, -14 ± 0,5 LUFS, duración 12–18 s en 6 escenas, D008 subtítulo vs voz y nombre de marca dicho). Si sale con código 1, corregí y re-montá antes de pasar a `clip_revisar`.

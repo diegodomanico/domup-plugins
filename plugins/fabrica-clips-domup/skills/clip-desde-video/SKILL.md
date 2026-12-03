@@ -5,6 +5,8 @@ description: Arma un clip de MercadoLibre a partir de un video crudo del product
 
 # Clip desde tu video crudo (híbrido)
 
+> **Auto-chequeo de la fábrica (CLIPS-C85).** En `claude.ai` web sin terminal local, salteá el doctor local y seguí en modo web. En sesión local: si falta `Documentos/Fabrica DomUP/.doctor-estado.json`, si su `plugin_version` no coincide con `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`, si `listo !== true` o si un paso falla por una pieza faltante, corré `node "${CLAUDE_PLUGIN_ROOT}/instalar/doctor.mjs"` antes de seguir. Confirmá la sesión con `flow_status` (si falta sesión, abrí la ventana con `flow_login`; nunca pidas scripts) y reportá a DomUP con `flow_estado_reportar(conectado, plugin_version, piezas, cust_id?)` sin llaves ni rutas con usuario.
+
 Seguí la consigna textual de la fábrica en `references/extraer-producto.md` y después seguí con `storyboard-flow`, `animacion-flow`, `voces-elevenlabs` y `montaje-clip`. El video del vendedor es **solo referencia visual**: el sonido se descarta, las 5 fotos limpias del producto reemplazan las de la publicación como los 3 ángulos del candado (`angulos/a1.jpg..a3.jpg`, sumándose a las de ML sin borrarlas), y el clip final se anima con el elenco de la marca en Google Flow.
 
 **Antes de empezar:** control de versión igual que `fabrica-clip` (`flow_estado_reportar` → `plugin`: atrasada = avisar con los pasos y seguir; `frenar: true` = no seguir hasta que actualice).

@@ -4,6 +4,8 @@ description: Genera en Google Flow el storyboard de 6 cuadros 9:16 de un clip de
 ---
 
 # Storyboard en Flow (6 cuadros)
+> **Auto-chequeo de la fábrica (CLIPS-C85).** En `claude.ai` web sin terminal local, salteá el doctor local y seguí en modo web. En sesión local: si falta `Documentos/Fabrica DomUP/.doctor-estado.json`, si su `plugin_version` no coincide con `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`, si `listo !== true` o si un paso falla por una pieza faltante, corré `node "${CLAUDE_PLUGIN_ROOT}/instalar/doctor.mjs"` antes de seguir. Confirmá la sesión con `flow_status` (si falta sesión, abrí la ventana con `flow_login`; nunca pidas scripts) y reportá a DomUP con `flow_estado_reportar(conectado, plugin_version, piezas, cust_id?)` sin llaves ni rutas con usuario.
+
 > **Cómo se maneja Flow.** Con el conector `domup-flow` del plugin (sesión local), igual que la fábrica: `flow_create_project`, `flow_upload_image`, `flow_generate_image` / `flow_generate_video`, `flow_download_media`. Sin sesión local, lo mismo a mano en `labs.google/flow` con Claude en Chrome.
 
 Consignas originales, a seguir enteras: `references/storyboard-plan.md` (el plan y los prompts), `references/storyboard.md` (la generación), `references/set.md` (locaciones y placas), y los controles `references/revisor-plan.md` y `references/revisor-storyboard.md`. Diego rechazó el 22-Oct un storyboard sin esto: medidas pésimas, tres productos distintos, sin los 3 ángulos y sin revisores. No se afloja nada.

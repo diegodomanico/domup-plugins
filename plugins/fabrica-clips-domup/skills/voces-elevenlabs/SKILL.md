@@ -5,6 +5,8 @@ description: Genera con el conector de ElevenLabs las voces de un clip de Mercad
 
 # Voces con ElevenLabs
 
+> **Auto-chequeo de la fábrica (CLIPS-C85).** En `claude.ai` web sin terminal local, salteá el doctor local y seguí en modo web. En sesión local: si falta `Documentos/Fabrica DomUP/.doctor-estado.json`, si su `plugin_version` no coincide con `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`, si `listo !== true` o si un paso falla por una pieza faltante, corré `node "${CLAUDE_PLUGIN_ROOT}/instalar/doctor.mjs"` antes de seguir. Confirmá la sesión con `flow_status` (si falta sesión, abrí la ventana con `flow_login`; nunca pidas scripts) y reportá a DomUP con `flow_estado_reportar(conectado, plugin_version, piezas, cust_id?)` sin llaves ni rutas con usuario.
+
 ⛔ **ElevenLabs, solo voces** (Diego, 24-Nov). El conector `elevenlabs` también puede generar imágenes y video, pero en la fábrica se usa SOLO para las voces (y la música local de marca con `marca-auto.mjs` cuando falta `musica_url_firmada`); las imágenes y los videos salen de Google Flow. Las claves quedan en `.env.local` del cliente (el MCP nunca devuelve llaves). Si `api.elevenlabs.io` está bloqueado en red (`claude.ai`), habilitá el dominio o corré el paso en sesión local.
 
 1. Llamá a `clip_receta` (o `elenco_estado`) y `clip_kit_montaje(cust_id?, clip_ref?, item_id?)` → anotá `voz_id` de cada personaje del elenco y verificá si `kit.cierre.cierre_audio_url_firmada` viene informada.

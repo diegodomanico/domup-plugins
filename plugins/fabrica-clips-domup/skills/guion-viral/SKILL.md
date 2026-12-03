@@ -5,6 +5,8 @@ description: Escribe 3 guiones de 6 escenas para el clip de una publicación de 
 
 # Guion desde virales + preguntas + reseñas
 
+> **Auto-chequeo de la fábrica (CLIPS-C85).** En `claude.ai` web sin terminal local, salteá el doctor local y seguí en modo web. En sesión local: si falta `Documentos/Fabrica DomUP/.doctor-estado.json`, si su `plugin_version` no coincide con `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`, si `listo !== true` o si un paso falla por una pieza faltante, corré `node "${CLAUDE_PLUGIN_ROOT}/instalar/doctor.mjs"` antes de seguir. Confirmá la sesión con `flow_status` (si falta sesión, abrí la ventana con `flow_login`; nunca pidas scripts) y reportá a DomUP con `flow_estado_reportar(conectado, plugin_version, piezas, cust_id?)` sin llaves ni rutas con usuario.
+
 La consigna completa de la fábrica está en `references/guiones.md` y el control en `references/revisor-sentido.md`. Leelas enteras antes de escribir. Este archivo dice cómo correrlas en la cuenta del vendedor.
 
 ## 1 · La materia prima

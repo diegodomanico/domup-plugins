@@ -11,6 +11,12 @@ import urllib.parse
 import json, os, shutil, subprocess, glob, re, sys
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
+if sys.platform == 'darwin':
+    _p = os.environ.get('PATH', '')
+    for _d in ('/opt/homebrew/bin', '/opt/homebrew/opt/node@20/bin', '/usr/local/bin'):
+        if _d not in _p.split(':'):
+            _p = _d + ':' + _p
+    os.environ['PATH'] = _p
 A = os.environ.get('SHORTS_MTL', os.path.join(AQUI, '..', '..', 'vendor', 'shorts-mtl')) + '/assets'
 AIRE, AIRE_MAX, S0, MIN_ESC, OUTRO = 0.3, 0.8, 0.2, 1.8, 4.1   # aire 0,3 s (23-Oct: con 0,2 la narración sonaba apurada)
 
@@ -771,7 +777,7 @@ def main(d):
     if marca.get('logo_sin_tarjeta'):
         if recortar_blanco(mc['logo'], f'{D}/logo-recortado.png'): mc['logo'] = f'{D}/logo-recortado.png'
         os.environ['LOGO_SIN_TARJETA'] = '1'
-    run(['python', f'{AQUI}/caratula.py', f'{d}/{man[car["cuadro"] - 1]["archivo"]}', f'{d}/{car["foto"]}', car['pregunta'], car['nombre'],
+    run([sys.executable, f'{AQUI}/caratula.py', f'{d}/{man[car["cuadro"] - 1]["archivo"]}', f'{d}/{car["foto"]}', car['pregunta'], car['nombre'],
          CAR, mc['logo'], ','.join(str(x) for x in mc.get('color', [176, 18, 23]))])
     run(['ffmpeg', '-y', '-loglevel', 'error', '-loop', '1', '-t', '0.6', '-i', CAR, '-f', 'lavfi', '-t', '0.6', '-i', 'anullsrc=r=48000:cl=stereo',
          '-i', OUT, '-filter_complex', '[0:v]scale=720:1280,fps=30,setsar=1,format=yuv420p[cv];[2:v]fps=30,setsar=1,format=yuv420p[mv];[cv][1:a][mv][2:a]concat=n=2:v=1:a=1[v][a]',

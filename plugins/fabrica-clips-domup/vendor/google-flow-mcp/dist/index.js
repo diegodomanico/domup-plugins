@@ -181609,6 +181609,28 @@ var FlowBrowser = class {
     this.opts = opts;
   }
   async launchForLogin() {
+    if (this.opts.cdpUrl) {
+      const page2 = await this.connect();
+      await page2.bringToFront().catch(() => {
+      });
+      return page2;
+    }
+    if (this.context && !this.opts.headless) {
+      const existing = this.page && !this.page.isClosed() ? this.page : this.context.pages()[0] ?? await this.context.newPage();
+      if (!existing.url().startsWith(FLOW_ORIGIN)) {
+        await existing.goto(FLOW_ORIGIN + "/?hl=en", { waitUntil: "domcontentloaded" });
+      }
+      await existing.bringToFront().catch(() => {
+      });
+      this.page = existing;
+      return existing;
+    }
+    if (this.context) {
+      await this.context.close().catch(() => {
+      });
+      this.context = void 0;
+      this.page = void 0;
+    }
     const opts = { ...this.opts, headless: false };
     mkdirSync2(opts.profileDir, { recursive: true });
     this.context = await chromium.launchPersistentContext(opts.profileDir, {
@@ -181620,6 +181642,8 @@ var FlowBrowser = class {
     });
     const page = this.context.pages()[0] ?? await this.context.newPage();
     await page.goto(FLOW_ORIGIN + "/?hl=en", { waitUntil: "domcontentloaded" });
+    await page.bringToFront().catch(() => {
+    });
     this.page = page;
     return page;
   }
@@ -181661,7 +181685,7 @@ var FlowBrowser = class {
       await page.goto(FLOW_ORIGIN + "/?hl=en", { waitUntil: "domcontentloaded" });
     }
     if (page.url().includes("accounts.google.com") || page.url().includes("/about")) {
-      throw new Error("NOT_SIGNED_IN: the browser used by google-flow-mcp is not signed in to Flow. " + (this.opts.cdpUrl ? "Sign in to flow.google.com in the Chrome you attached via FLOW_CDP_URL." : "Run `npm run login` once and sign in, then restart the MCP."));
+      throw new Error("NOT_SIGNED_IN: el navegador de domup-flow no tiene sesi\xF3n activa en Google Flow. " + (this.opts.cdpUrl ? "Inici\xE1 sesi\xF3n en flow.google.com en el Chrome conectado por FLOW_CDP_URL." : "Us\xE1 la herramienta flow_login para abrir la ventana visible, inici\xE1 sesi\xF3n con tu cuenta de Google y reintent\xE1 con flow_status."));
     }
     await page.waitForFunction(() => !!window.WIZ_global_data?.SNlM0e, null, { timeout: 3e4 });
     await page.evaluate(BRIDGE_JS);
@@ -183526,6 +183550,22 @@ server2.registerTool("flow_status", {
   inputSchema: {},
   annotations: { readOnlyHint: true }
 }, wrap(async () => ({ ...await flow.status(), credits: await flow.credits() })));
+server2.registerTool("flow_login", {
+  title: "Open Flow login window",
+  description: "Open a visible Chrome window on flow.google.com so the user can sign in with their Google account without terminal commands.",
+  inputSchema: {}
+}, wrap(async () => {
+  const page = await browser.launchForLogin();
+  const signedIn = await page.waitForFunction(() => !!window.WIZ_global_data?.SNlM0e, null, { timeout: 2500 }).then(() => true).catch(() => false);
+  return {
+    opened: true,
+    signed_in: signedIn,
+    url: page.url(),
+    message: signedIn
+      ? "Ya hay sesi\xF3n activa en Google Flow."
+      : "Se abri\xF3 Google Flow en Chrome. Inici\xE1 sesi\xF3n con tu cuenta de Google en esa ventana y luego verific\xE1 con flow_status."
+  };
+}));
 server2.registerTool("flow_screenshot", {
   title: "Capture Flow browser screenshot",
   description: "Take a scaled-down PNG screenshot of the Flow browser tab to inspect the current UI state.",
