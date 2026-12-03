@@ -679,6 +679,13 @@ def main(d):
            'outro': {**o, 'marca': marca['marca_outro']}}
     # Cierre v2 (Diego, 29-Oct: «el cierre con el último cuadro desenfocado, el producto y botones de CTA», aprobado en el ep16c):
     # una capa arriba del outro cuando la marca trae la frase de cierre y no la apaga explícitamente.
+    # Cierre con emoción (Diego, 29-Oct): el último cuadro de la historia congelado de fondo, la frase de cierre palabra por palabra
+    # al ritmo de la voz, el logo grande con su animación, la foto del producto y la música que sube. Los tiempos de cada palabra
+    # salen de la transcripción de la toma del cierre (como los subtítulos).
+    # Apagado hasta que Diego lo apruebe (29-Oct: «no abriría la puerta hasta no validar que el logo quede bien y el cierre
+    # quede bien»): se prende con CLIPS_CIERRE_V2=1 para la prueba, o con «cierre_v2»: true en la marca cuando esté aprobado.
+    # Cierre v2 aprobado por Diego para todas las marcas (29-Oct, video de los bidones). Una marca puede volver al viejo con
+    # "cierre_v2": false, y CLIPS_CIERRE_V2=0 lo apaga para una prueba. Con sin_cierre (CLIPS-C80) no hay cierre.
     CIERRE_V2 = (not sin_cierre) and os.environ.get('CLIPS_CIERRE_V2', '1') != '0' and marca.get('cierre_v2', True) is not False
     ci = None if sin_cierre else next((f for f in frases if f['escena'] == 'cierre'), None)
     if ci and CIERRE_V2:
@@ -730,6 +737,9 @@ def main(d):
         hd = next((p for p in [marca.get('logo_hd'), *glob.glob(os.path.join(os.path.dirname(marca['assets'][0]), 'logo-hd.png'))] if p and os.path.exists(p)), None) if marca.get('assets') else None
         if hd: shutil.copy(hd, f'{D}/motion/logo-hd.png')
         # logo cuadrado para la escena del medio (donde el cuadrado pestañea): sale de la carpeta del logo si existe
+        # Logo en bloque (Diego, 29-Oct: «separar Venti y Maku en dos líneas, que quede más cuadrado»): si la marca tiene
+        # logo-cuadrado.png, va en el cierre y, centrado en un cuadrado, en la tarjeta de la mitad del clip, donde el apaisado
+        # quedaba chiquito.
         cuad = os.path.join(os.path.dirname(marca['assets'][0]), 'logo-cuadrado.png') if marca.get('assets') else None
         if cuad and os.path.exists(cuad):
             from PIL import Image
