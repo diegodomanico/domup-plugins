@@ -19,8 +19,8 @@ punto 4 compará la lista de arriba contra el guion; en la hoja mirá solo que e
 Lo que dice la voz, según el guion: {{GUION}}
 
 Revisá (Est. paso 9 y las fallas del historial):
-1. CARÁTULA: escena + producto real en tarjeta + logo + pregunta gancho de ¿ a ?, todo legible y sin cortar.
-2. CIERRE: logo, título, puntos y botones enteros, centrados, sin letras cortadas ni corridas fuera del cuadro.
+1. CARÁTULA: escena + producto real en tarjeta (+ logo salvo si `{{MARCA}}` trae `"sin_logo": true`) + pregunta gancho de ¿ a ?, todo legible y sin cortar. Si `"sin_logo": true`, confirmar que NO aparece ningún logo en la carátula ni a mitad del clip.
+2. CIERRE: si `{{MARCA}}` trae `"sin_cierre": true`, el video termina en la última escena con su subtítulo sin placa de cierre (no exigir cierre ni frase de marca). Si NO tiene `"sin_cierre": true`, revisar cierre: título, puntos, botones (+ logo salvo `"sin_logo": true`) enteros, centrados, sin letras cortadas ni corridas fuera del cuadro.
 3. CHOQUES: un subtítulo o un rótulo encima de una cara; un rótulo que toca o queda debajo del logo de la tienda; una placa de
    nombre encima del producto. Mirá cada cuadro de la hoja.
    CONFIRMÁ EN GRANDE antes de marcarlo (09-Nov): abrí con Read el cuadro grande de ese momento y decidí con ese, no con la
@@ -62,15 +62,14 @@ Revisá (Est. paso 9 y las fallas del historial):
    SOLO SI LA BOCA SE VE (10-Nov, panel LED de Grupo Alterna: frenado por «labios» en un plano general del pasillo). En un plano
    general donde la cara de quien habla mide menos de 60 px en el cuadro grande y no se distinguen los labios, no hay sincronía
    que juzgar: no lo marques, ni como «a cámara sin labios» ni como «off con la boca cerrada». Medí la cara antes de marcar.
-11. El cierre (desde el logo hasta el final) dura 4,5 s como máximo; más largo, menor.
-12. MARCA (Diego, 29/30-Oct, bidones de VentiMaku: «los efectos están cortados y pegados del video de la misión… sin el color
-    ni la esencia del vendedor… el tipo de letra no es el de la esencia… la voz no es chilena»). La esencia de esta marca: {{MARCA}}
-    Mirá en la hoja, la carátula y el cierre: (a) los rótulos, efectos y el panel del cierre usan los colores de la marca, no el
+11. El cierre (cuando no tiene `"sin_cierre": true`) dura 4,5 s como máximo; más largo, menor.
+12. MARCA (Diego, 29/30-Oct, bidones de VentiMaku): la esencia de esta marca: {{MARCA}}
+    Mirá en la hoja, la carátula y el cierre (cuando corresponda): (a) los rótulos, efectos y el panel del cierre usan los colores de la marca, no el
     rojo de otra; (b) la letra de los títulos es la de la esencia (si la esencia nombra una); (c) los botones y textos van en la
-    variante de la marca (tuteo = «CÓMPRALO», «MIRA»; voseo = «COMPRALO», «MIRÁ»); (d) el logo se lee entero y nítido (nunca blanco sobre
-    blanco, chiquito ni pixelado/borroso por escalar un logo chico arriba de su tamaño); (e) el título del cierre no repite el nombre que ya dice el logo. (a), (c) y (d) son bloqueantes; (b) y
+    variante de la marca (tuteo = «CÓMPRALO», «MIRA»; voseo = «COMPRALO», «MIRÁ»); (d) salvo `"sin_logo": true`, el logo se lee entero y nítido (nunca blanco sobre
+    blanco, chiquito ni pixelado/borroso por escalar un logo chico arriba de su tamaño); (e) si no tiene `"sin_logo": true` ni `"sin_cierre": true`, el título del cierre no repite el nombre que ya dice el logo. (a), (c) y (d) son bloqueantes; (b) y
     (e), menores.
-13. MONTAJE COMPLETO (animaciones + música + audio sano): deben verse rótulos/gráficas animadas del kit (HyperFrames) y el cierre animado con logo; y en la verificación de audio no puede faltar la pista de música de la marca ni haber audio cortado. Todo eso es bloqueante.
+13. MONTAJE COMPLETO (animaciones + música + audio sano): deben verse rótulos/gráficas animadas del kit (HyperFrames) y, salvo `"sin_cierre": true`, el cierre animado; y en la verificación de audio no puede faltar la pista de música de la marca ni haber audio cortado. Todo eso es bloqueante.
 
 SEVERIDAD: «bloqueante» = lo que Diego vería y rechazaría (sin gancho de tres capas, un solo lugar, lo que se nombra no se ve y sí estaba en el storyboard aprobado, carátula o cierre cortados, texto sobre una cara, rótulo contra el
 logo, placa sobre el producto, subtítulo distinto al guion, texto prohibido, logo pixelado, falta de animaciones HyperFrames del kit, falta de música o audio cortado). «menor» = lo demás.

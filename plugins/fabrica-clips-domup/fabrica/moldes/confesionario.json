@@ -9,7 +9,7 @@
   {"beat": "historia", "que": "escenas 2 a 4 en la casa: lo que pasó, con un giro (algo sale mal)", "fx": ["subtitulos", "chips"]},
   {"beat": "resuelve", "que": "escena 5: el producto lo resuelve", "fx": ["chips"]},
   {"beat": "confiesa_remate", "que": "escena 6 de vuelta en el CONFESIONARIO: el remate con gracia", "fx": ["cartel_personaje"]},
-  {"beat": "cierre", "que": "cierre de la marca", "fx": ["cierre_marca"]}
+  {"beat": "cierre", "que": "cierre de la marca (se omite si sin_cierre=true)", "fx": ["cierre_marca"], "omitir_con": "sin_cierre"}
  ],
  "tono": "reality show, cómplice, con humor; narración en off de un personaje fijo si la marca lo tiene",
  "requiere": "retrato de confesionario del personaje que confiesa (se genera una vez por marca: cabina roja con el personaje sentado)",

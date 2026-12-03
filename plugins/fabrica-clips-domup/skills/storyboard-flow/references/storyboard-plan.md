@@ -79,10 +79,12 @@ ${CLAUDE_PLUGIN_ROOT}/vendor/shorts-mtl/assets/historial-rechazos.md (las fallas
      inventar un lugar que rompe el mundo.
    - Los retratos del elenco pueden tener otro fondo: el fondo del retrato presenta al personaje, el set es donde actúa.
 3f. LOS 6 CUADROS SON LA HISTORIA, NUNCA UNA PLACA DE MARCA (29-Oct, duda D026: en Grupo Alterna el cuadro 6 era un fondo azul de
-   la marca y Flow lo animó como un plato que se achica). El logo, el color de la marca y la frase de cierre los pone el montaje
+   la marca y Flow lo animó como un plato que se achica). El logo (salvo `sin_logo`), el color de la marca y la frase de cierre (salvo `sin_cierre`) los pone el montaje
    después, sobre el último cuadro de la historia congelado. Aunque la esencia describa cómo cierra la marca, el cuadro 6 es el
-   remate de la historia con los personajes y el producto.
-3g. LOGO DE LA MARCA (Diego, 24-Nov): si el pedido trae "logo": "logo.png" (o existe logo.png en la carpeta, copiado desde el kit
+   remate de la historia con los personajes y el producto. Si `pedido.sin_cierre` es true, el clip termina en la escena 6 sin cierre de marca.
+3g. LOGO DE LA MARCA (Diego, 24-Nov / CLIPS-C80):
+   - Si `pedido.sin_logo` es true (`esencia.sin_logo: true`): **PROHIBIDO mostrar, pedir o dibujar logos, isotipos o carteles de la marca** en la locación, en la ropa o en la carátula. Dejá `"logo": null` en todos los cuadros y sumá en todos los prompts: `no logos, no brand signs, no emblems, no watermarks`.
+   - Si `pedido.sin_logo` es false y el pedido trae "logo": "logo.png" (o existe logo.png en la carpeta, copiado desde el kit
    de la marca), al menos 1 cuadro muestra el logo REAL de la marca en un objeto de la locación que tenga sentido ahí (bolsa,
    caja, taza, cuaderno, cartel chico en la pared), nunca sobre el producto y nunca tapando una cara. Ese logo se pasa a Flow
    como referencia en el paso siguiente (subido con nombre único <pedido>-logo.png). En el prompt de ese cuadro va textual:

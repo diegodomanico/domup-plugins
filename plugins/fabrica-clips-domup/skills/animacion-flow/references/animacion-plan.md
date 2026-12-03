@@ -94,7 +94,7 @@ ESCRIBÍ anim-plan.json con este formato EXACTO:
               "foto": "<la foto del producto más limpia, fondo liso y sin textos, de fotos/>",
               "nombre": "<NOMBRE CORTO DEL PRODUCTO, en mayúsculas, hasta 28 caracteres>"},
  "placas": [{"escena": <n>, "personaje": "<slot>"}],
- "cierre_voz": {"personaje": "<slot con voz>", "texto": "<esencia.cierre textual>", "decir": "<con la tilde del voseo si hace falta>"},
+ "cierre_voz": {"personaje": "<slot con voz>", "texto": "<esencia.cierre textual; si pedido.sin_cierre es true, omitir o dejar null>"},
  "chips": [{"escena": <n>, "txt": "<2 a 4 palabras en MAYÚSCULAS, hasta 20 caracteres, beneficio verificable>", "big": true|false}],
  "enfasis": ["<palabra de una frase que se resalta en el subtítulo>"],
  "efectos": [{"escena": <n>, "tipo": "<paso|checks|contador|sello|timer|brillo|sacudida|punch>", "en": <segundos desde el inicio de la escena, 0 a 2>,
@@ -110,9 +110,8 @@ ESCRIBÍ anim-plan.json con este formato EXACTO:
 - La voz de Flow NO queda nunca en el clip: la frase «a cámara» que dice Flow solo da el movimiento de labios y el ritmo; el
   programa la cambia por la voz de ElevenLabs del personaje (cambio de voz) y, si al transcribirla cambió una palabra, la
   reemplaza por texto a voz. Por eso: una sola frase a cámara por escena, corta (1 a 2 s), y las frases en off van aparte.
-- CARÁTULA (Diego, 18-Oct y 23-Oct-2026: «la primera imagen tenía que ser como preparada, con el producto, el logo y la
-  pregunta»): es el primer cuadro del video y la miniatura. Se arma sola con el cuadro elegido (uno donde se ve el producto y los
-  personajes en el momento del problema o del festejo), la foto real del producto en una tarjeta y el logo de la tienda. La
+- CARÁTULA (Diego, 18-Oct y 23-Oct-2026): es el primer cuadro del video y la miniatura. Se arma sola con el cuadro elegido (uno donde se ve el producto y los
+  personajes en el momento del problema o del festejo), la foto real del producto en una tarjeta y el logo de la tienda (salvo cuando `pedido.sin_logo` es true: en ese caso va sin logo). La
   pregunta le habla al que mira, en la variante de idioma de la esencia (pedido.esencia.variante_idioma; 14-Nov: una marca de tuteo salió con la carátula en voseo), sobre el problema que el producto resuelve (voseo «¿TE TRAGÁS|LA PILETA?»; tuteo o neutro «¿TE TRAGAS|LA ALBERCA?», sin «vos», «tenés», «mirá» ni «querés»); hasta 14
   letras por renglón; empieza con ¿ y termina con ?.
 - chips: uno por escena como máximo (hasta 7); el de la escena 1 es SIEMPRE «big»: es la capa de texto del gancho (3 a 7 palabras que

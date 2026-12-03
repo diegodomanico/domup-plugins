@@ -188,8 +188,10 @@ export async function controlarClip(dir, pedido) {
           return mp4s.length ? join(dir, 'entrega', mp4s[0]) : join(dir, 'entrega', `${itemId || 'clip'}.mp4`);
         } catch { return join(dir, 'entrega', `${itemId || 'clip'}.mp4`); }
       })();
+  const sinLogo = Boolean(pedido?.sin_logo || pedido?.esencia?.sin_logo);
+  const sinCierre = Boolean(pedido?.sin_cierre || pedido?.esencia?.sin_cierre);
   if (!existsSync(out)) errores.push('no está el MP4 de la entrega');
-  if (!existsSync(join(dir, 'montaje', 'caratula.png'))) errores.push('falta la carátula (producto + logo + pregunta) como primer cuadro');
+  if (!existsSync(join(dir, 'montaje', 'caratula.png'))) errores.push(sinLogo ? 'falta la carátula (producto + pregunta) como primer cuadro' : 'falta la carátula (producto + logo + pregunta) como primer cuadro');
   if (errores.length) return { ok: false, errores, temprano: true };
   const huecoMax = Math.max(0, ...linea.huecos);
   if (huecoMax > 0.8) errores.push(`hay un silencio de ${huecoMax} s entre frases; el máximo es 0,8 s (narración permanente)`);
@@ -204,7 +206,7 @@ export async function controlarClip(dir, pedido) {
   if (!(Math.abs(lufs + 14) <= 0.5)) errores.push(`volumen ${lufs} LUFS; tiene que ser -14 ± 0,5`);
   const d = +spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', out], { encoding: 'utf8' }).stdout.trim();
   if (d > 60) errores.push(`dura ${d.toFixed(1)} s; un clip de ML va hasta 60 s`);
-  if ((plan.escenas || []).length === 6) { const c = d - 4.7; if (c < 12 || c > 18.5) errores.push(`el contenido dura ${c.toFixed(1)} s sin carátula ni cierre; con 6 escenas va de 12 a 18 s (acortar o alargar frases)`); }
+  if ((plan.escenas || []).length === 6) { const extraCierre = sinCierre ? 0 : (linea.outro ?? 4.1); const c = d - (0.6 + extraCierre); if (c < 12 || c > 18.5) errores.push(`el contenido dura ${c.toFixed(1)} s sin carátula ni cierre; con 6 escenas va de 12 a 18 s (acortar o alargar frases)`); }
   try {
     const W = JSON.parse(readFileSync(join(dir, 'montaje', 'edicion', 'words.json'), 'utf8'));
     const vozSola = join(dir, 'montaje', 'voz.wav');
@@ -214,7 +216,7 @@ export async function controlarClip(dir, pedido) {
       spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', vozSola, '-ac', '1', '-ar', '16000', '-b:a', '64k', vmp3]);
       try { oidoSub = await transcribir(vmp3); reloj = (t) => t; } catch { oidoSub = oido; }
     }
-    if (!reloj) { const v = linea.reel / Math.max(0.1, d - 0.6 - (linea.outro || 4.1)); reloj = (t) => (v > 0.9 && v < 1.5 ? 0.6 + t / v : 0.6 + t); }
+    if (!reloj) { const v = linea.reel / Math.max(0.1, d - 0.6 - (linea.outro ?? 4.1)); reloj = (t) => (v > 0.9 && v < 1.5 ? 0.6 + t / v : 0.6 + t); }
     const norma = (t) => palabrasEnLetras(String(t)).join('');
     let j = 0, peor = null;
     for (let iw = 0; iw < W.length; iw++) {
@@ -239,7 +241,7 @@ export async function controlarClip(dir, pedido) {
   const sinVocalFinal = sm.length >= 7 && /[aeiou]$/.test(sm) && so.includes(sm.slice(0, -1));
   const cierreAprobado = pedido?.cierre_audio?.archivo && existsSync(pedido.cierre_audio.archivo);
   const planLaDice = sonido([esperado, plan.cierre_voz?.texto || ''].join(' ')).includes(sm);
-  if (marca && planLaDice && !so.includes(sm) && !sinVocalFinal && !cierreAprobado)
+  if (marca && !sinCierre && planLaDice && !so.includes(sm) && !sinVocalFinal && !cierreAprobado)
     errores.push(`la marca «${marca}» no se oye bien dicha en el audio final`);
   writeFileSync(join(dir, 'entrega', 'controles.json'), JSON.stringify({ lufs, duracion: d, hueco_max: huecoMax, oido: oido.texto, errores }, null, 1));
   return { ok: !errores.length, errores, out, lufs, duracion: d, hueco_max: huecoMax, oido: oido.texto };

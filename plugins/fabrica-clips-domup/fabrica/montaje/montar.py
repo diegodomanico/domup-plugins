@@ -282,6 +282,10 @@ def main(d):
     _op = json.load(open(f'{d}/montaje-opciones.json', encoding='utf8')) if os.path.exists(f'{d}/montaje-opciones.json') else {}
     if _op.get('musica') and os.path.exists(_op['musica']): marca['musica'] = _op['musica']; print('música del pedido (ajuste):', _op['musica'])
     if _op.get('logo_sin_tarjeta'): marca['logo_sin_tarjeta'] = True
+    sin_logo = bool(pedido.get('sin_logo') or (pedido.get('esencia') or {}).get('sin_logo') or marca.get('sin_logo') or _op.get('sin_logo'))
+    sin_cierre = bool(pedido.get('sin_cierre') or (pedido.get('esencia') or {}).get('sin_cierre') or marca.get('sin_cierre') or _op.get('sin_cierre'))
+    if sin_cierre:
+        frases = [f for f in frases if f.get('escena') != 'cierre']
     elenco = {e['slot']: e for e in pedido['elenco']}
     D = f'{d}/montaje'; E = f'{D}/edicion'
     OUT = f'{d}/entrega/{pedido["item"]["id"]}-{pedido["id"]}.mp4'
@@ -343,7 +347,7 @@ def main(d):
     # El cierre dura lo que dura su frase (30-Oct, Herramental Babilonia: la frase de 4,8 s en un cierre fijo de 4,1 s cortaba la
     # voz en «Mirá la…» y el título quedaba a medias). Mínimo 4,1 s; si la frase es más larga, el cierre se estira y deja 0,7 s de aire.
     ci0 = next((f for f in frases if f['escena'] == 'cierre'), None)
-    outro = max(OUTRO, round(ci0['t'] + ci0['dur'] - REEL + 0.7, 2)) if ci0 else OUTRO
+    outro = 0.0 if sin_cierre else (max(OUTRO, round(ci0['t'] + ci0['dur'] - REEL + 0.7, 2)) if ci0 else OUTRO)
     if outro > OUTRO: print(f'cierre estirado a {outro:.2f} s para que entre la frase entera')
     total = round(REEL + outro, 2)
     fr_esc = [f for f in frases if f['escena'] != 'cierre']
@@ -420,10 +424,13 @@ def main(d):
     # arriba (200) y el logo, que va en esa escena, quedó pisado por «PIERDES»; el revisor final frenó el clip terminado. El logo va
     # primero a una escena cuyo subtítulo no toca su lugar; si ninguna, la regla de antes.
     _orden_n = [e['n'] for e in esc]
-    _libre = lambda n: not choca((40, subs_top[_orden_n.index(n)] - 10, 680, subs_top[_orden_n.index(n)] + 125), [LOGO_CAJA])
-    medio_n = next((n for n in (4, 3, 5, 2, 6) if n in ini and n in _orden_n and n not in con_chip and _libre(n)), None) \
-        or next((n for n in (4, 3, 5, 2) if n in ini and n not in con_chip), 4)
-    medio = ini[medio_n]; logo_t = [round(medio['ini'] + 0.1, 2), round(medio['fin'] - 0.1, 2)]
+    if sin_logo:
+        logo_t = [0, 0]
+    else:
+        _libre = lambda n: not choca((40, subs_top[_orden_n.index(n)] - 10, 680, subs_top[_orden_n.index(n)] + 125), [LOGO_CAJA])
+        medio_n = next((n for n in (4, 3, 5, 2, 6) if n in ini and n in _orden_n and n not in con_chip and _libre(n)), None) \
+            or next((n for n in (4, 3, 5, 2) if n in ini and n not in con_chip), 4)
+        medio = ini[medio_n]; logo_t = [round(medio['ini'] + 0.1, 2), round(medio['fin'] - 0.1, 2)]
     # Dónde está el producto al empezar cada escena (09-Nov, cámara domo de VentiMaku 7714cd89: el rótulo «CÁMARA DOMO WI-FI» cayó
     # justo encima de la cámara y su flecha apuntaba a los brazos de Héctor; el revisor final frenó el clip). El storyboard ya lo
     # midió: manifest[n].medida.caja, en píxeles del panel. Se pasa a 720x1280. Sin medida, no se sabe y la flecha no se dibuja.
@@ -460,7 +467,7 @@ def main(d):
     # franja de arriba (200) llega hasta y=325 y el logo ocupa hasta y=234. En las escenas donde se ve el logo, el subtítulo no va
     # en una franja que lo pise: se busca otra libre de caras, del logo y del producto; si no hay, libre de caras y del logo.
     for _i, e in enumerate(esc):
-        if e['fin'] < logo_t[0] or e['ini'] > logo_t[1]: continue
+        if sin_logo or e['fin'] < logo_t[0] or e['ini'] > logo_t[1]: continue
         if not choca((40, subs_top[_i] - 10, 680, subs_top[_i] + 125), [LOGO_CAJA]): continue
         _pc = prod_caja.get(e['n']); _base = list(caras[e['n']]) + [LOGO_CAJA]
         _alt = next((t for t in (740, 660, 300, 560) if not choca((40, t - 10, 680, t + 125), _base + ([_pc] if _pc else []))), None)
@@ -471,7 +478,7 @@ def main(d):
     for c in plan.get('chips', [])[:7]:
         e = ini[c['escena']]; alto = 170 if c.get('big') else 64; ancho = 600 if c.get('big') else min(640, 40 + 22 * len(c['txt']))
         x1 = 360 - ancho / 2; sub = subs_top[c['escena'] - 1]
-        con_logo = not (e['fin'] < logo_t[0] or e['ini'] > logo_t[1])
+        con_logo = (not sin_logo) and (not (e['fin'] < logo_t[0] or e['ini'] > logo_t[1]))
         # Caras solo del tramo en que se ve el chip (31-Oct: con la cara protegida más grande, mentón y cuello, el chip del gancho
         # de VentiMaku f4d1697b no entraba midiendo la escena entera). Se suman dos alturas más (arriba de todo y bien abajo).
         dur_c = min(2.7 if c.get('big') else 1.6, e['fin'] - e['ini'] - 0.2)
@@ -664,20 +671,16 @@ def main(d):
     chips = [{k: v for k, v in c.items() if k not in ('escena', 'alto', 'x1', 'ancho')} for c in chips]
     o = plan['outro']
     cfg = {'reel': REEL, 'od': outro, 'cuts': cuts, 'words': 'edicion/words.json',
+           'sin_logo': sin_logo, 'sin_cierre': sin_cierre,
            'enfasis': {re.sub(r'[^a-z0-9ñ]', '', w.lower()): True for w in plan.get('enfasis', [])},
            'emojis': {}, 'subs_top': subs_top, 'chips': chips,
            'fx': fx + [{'tipo': 'punch', 't': round(REEL - 0.6, 2), 'd': 0.6, 's': 1.2, 'ox': 50, 'oy': 42}],
            'logo_t': logo_t,
            'outro': {**o, 'marca': marca['marca_outro']}}
-    # Cierre con emoción (Diego, 29-Oct): el último cuadro de la historia congelado de fondo, la frase de cierre palabra por palabra
-    # al ritmo de la voz, el logo grande con su animación, la foto del producto y la música que sube. Los tiempos de cada palabra
-    # salen de la transcripción de la toma del cierre (como los subtítulos).
-    # Apagado hasta que Diego lo apruebe (29-Oct: «no abriría la puerta hasta no validar que el logo quede bien y el cierre
-    # quede bien»): se prende con CLIPS_CIERRE_V2=1 para la prueba, o con «cierre_v2»: true en la marca cuando esté aprobado.
-    # Cierre v2 aprobado por Diego para todas las marcas (29-Oct, video de los bidones). Una marca puede volver al viejo con
-    # "cierre_v2": false, y CLIPS_CIERRE_V2=0 lo apaga para una prueba.
-    CIERRE_V2 = os.environ.get('CLIPS_CIERRE_V2', '1') != '0' and marca.get('cierre_v2', True) is not False
-    ci = next((f for f in frases if f['escena'] == 'cierre'), None)
+    # Cierre v2 (Diego, 29-Oct: «el cierre con el último cuadro desenfocado, el producto y botones de CTA», aprobado en el ep16c):
+    # una capa arriba del outro cuando la marca trae la frase de cierre y no la apaga explícitamente.
+    CIERRE_V2 = (not sin_cierre) and os.environ.get('CLIPS_CIERRE_V2', '1') != '0' and marca.get('cierre_v2', True) is not False
+    ci = None if sin_cierre else next((f for f in frases if f['escena'] == 'cierre'), None)
     if ci and CIERRE_V2:
         pal = [{'t': w['t'], 's': w['s']} for w in subtitulos([{**ci, 'escena': 0}])]
         # El logo ya dice la marca: el título no la repite (Diego, 30-Oct: «no reiteremos»). La voz sí la dice.
@@ -718,31 +721,38 @@ def main(d):
     if not os.path.isdir(f'{D}/motion'):
         run([_bin('hyperframes'), 'init', 'motion', '--video', 'edicion/corte.mp4', '--non-interactive'], cwd=D)
     shutil.copy(f'{E}/corte.mp4', f'{D}/motion/corte.mp4')
-    for f in [f'{A}/grano.png', *marca['assets']]: shutil.copy(f, f'{D}/motion/')
+    for f in [f'{A}/grano.png', *(marca.get('assets') or [] if not sin_logo else [])]:
+        if f and os.path.exists(f): shutil.copy(f, f'{D}/motion/')
     # cierre: el último cuadro de la historia, la foto del producto y el logo en alta si la marca lo tiene
     run(['ffmpeg', '-y', '-loglevel', 'error', '-sseof', '-0.15', '-i', f'{E}/corte.mp4', '-frames:v', '1', '-q:v', '2', f'{D}/motion/ultimo.jpg'])
     if os.path.exists(f'{d}/angulos/a1.jpg'): shutil.copy(f'{d}/angulos/a1.jpg', f'{D}/motion/producto.jpg')
-    hd = next((p for p in [marca.get('logo_hd'), *glob.glob(os.path.join(os.path.dirname(marca['assets'][0]), 'logo-hd.png'))] if p and os.path.exists(p)), None) if marca.get('assets') else None
-    if hd: shutil.copy(hd, f'{D}/motion/logo-hd.png')
-    # Logo en bloque (Diego, 29-Oct: «separar Venti y Maku en dos líneas, que quede más cuadrado»): si la marca tiene
-    # logo-cuadrado.png, va en el cierre y, centrado en un cuadrado, en la tarjeta de la mitad del clip, donde el apaisado
-    # quedaba chiquito.
-    cuad = os.path.join(os.path.dirname(marca['assets'][0]), 'logo-cuadrado.png') if marca.get('assets') else None
-    if cuad and os.path.exists(cuad):
-        from PIL import Image
-        shutil.copy(cuad, f'{D}/motion/logo-hd.png')
-        lg = Image.open(cuad).convert('RGBA'); lado = max(lg.size)
-        sq = Image.new('RGBA', (lado, lado), (255, 255, 255, 0)); sq.paste(lg, ((lado - lg.width) // 2, (lado - lg.height) // 2), lg)
-        for n in ('logo-sq-abierto.png', 'logo-sq-cerrado.png'): sq.save(f'{D}/motion/{n}')
+    if not sin_logo:
+        hd = next((p for p in [marca.get('logo_hd'), *glob.glob(os.path.join(os.path.dirname(marca['assets'][0]), 'logo-hd.png'))] if p and os.path.exists(p)), None) if marca.get('assets') else None
+        if hd: shutil.copy(hd, f'{D}/motion/logo-hd.png')
+        # logo cuadrado para la escena del medio (donde el cuadrado pestañea): sale de la carpeta del logo si existe
+        cuad = os.path.join(os.path.dirname(marca['assets'][0]), 'logo-cuadrado.png') if marca.get('assets') else None
+        if cuad and os.path.exists(cuad):
+            from PIL import Image
+            shutil.copy(cuad, f'{D}/motion/logo-hd.png')
+            lg = Image.open(cuad).convert('RGBA'); lado = max(lg.size)
+            sq = Image.new('RGBA', (lado, lado), (255, 255, 255, 0)); sq.paste(lg, ((lado - lg.width) // 2, (lado - lg.height) // 2), lg)
+            for n in ('logo-sq-abierto.png', 'logo-sq-cerrado.png'): sq.save(f'{D}/motion/{n}')
     run(['node', 'build.mjs', 'config.json'], cwd=D)
     marca_en_html(f'{D}/motion/index.html', es, f'{D}/motion')
-    fondo_logo(f'{D}/motion', marca.get('acento'), _contraste_blanco)
-    if marca.get('logo_sin_tarjeta'): logo_sin_tarjeta(f'{D}/motion')
+    if not sin_logo:
+        # el logo va en una tarjeta blanca; si es claro, cambia a oscura para que se lea; «logo sin tarjeta» lo recorta blanco y le da contorno
+        fondo_logo(f'{D}/motion', marca.get('acento'), _contraste_blanco)
+        if marca.get('logo_sin_tarjeta'): logo_sin_tarjeta(f'{D}/motion')
     for f in glob.glob(f'{D}/motion/renders/*.mp4'): os.remove(f)
     run([_bin('hyperframes'), 'render', '--quality', 'high'], cwd=f'{D}/motion')
     ren = sorted(glob.glob(f'{D}/motion/renders/*.mp4'))[-1]
     # 4. mezcla: voz + música con sidechain + efectos, -14 LUFS
-    ev = [('pop', 0.2)] + [('whoosh', c - 0.08) for c in cuts] + [('pop', p['t'] + 0.05) for p in fx] + [('boom', cfg['logo_t'][0]), ('boom', REEL)]
+    # el boom en logo_t[0] marca cuando aparece el logo y en REEL cuando arranca la placa de cierre (22-Oct)
+    ev = [('pop', 0.2)] + [('whoosh', c - 0.08) for c in cuts] + [('pop', p['t'] + 0.05) for p in fx]
+    if not sin_logo:
+        ev.append(('boom', cfg['logo_t'][0]))
+    if not sin_cierre:
+        ev.append(('boom', REEL))
     sfx = {'whoosh': (f'{A}/whoosh.wav', 0.14), 'pop': (f'{A}/pop.wav', 0.22), 'boom': (f'{A}/boom.wav', 0.3)}
     ins = ['-i', ren, '-i', f'{D}/voz.wav', '-i', marca['musica']]
     # La música baja a la mitad mientras se dice la marca (24-Oct, máscara de zombie: con la música entera el control oyó
@@ -761,24 +771,31 @@ def main(d):
     fc.append(''.join(lab) + f'amix=inputs={len(lab)}:normalize=0:duration=first,atrim=0:{total},loudnorm=I=-14:TP=-1.5:LRA=9[o]')
     run(['ffmpeg', '-y', '-loglevel', 'error', *ins, '-filter_complex', ';'.join(fc), '-map', '0:v', '-map', '[o]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', str(total), OUT])
     V = marca.get('velocidad', 1.13)
-    # El cierre NO se acelera (Diego, 29-Oct: «la voz no es chilena, es argentina»: la toma D, apurada un 13 %, perdía la
-    # cadencia chilena). Se acelera la historia hasta REEL y el cierre queda a velocidad real.
-    fc_v = (f'[0:v]split[h][c];[h]trim=0:{REEL},setpts=(PTS-STARTPTS)/{V}[hv];[c]trim={REEL},setpts=PTS-STARTPTS[cv];'
-            f'[0:a]asplit[ha][ca];[ha]atrim=0:{REEL},asetpts=PTS-STARTPTS,atempo={V}[hav];[ca]atrim={REEL},asetpts=PTS-STARTPTS[cav];'
-            f'[hv][hav][cv][cav]concat=n=2:v=1:a=1[v][a]')
+    if sin_cierre:
+        fc_v = f'[0:v]setpts=(PTS-STARTPTS)/{V}[v];[0:a]atempo={V}[a]'
+    else:
+        # El cierre NO se acelera (Diego, 29-Oct: «la voz no es chilena, es argentina»: la toma D, apurada un 13 %, perdía la
+        # cadencia chilena). Se acelera la historia hasta REEL y el cierre queda a velocidad real.
+        fc_v = (f'[0:v]split[h][c];[h]trim=0:{REEL},setpts=(PTS-STARTPTS)/{V}[hv];[c]trim={REEL},setpts=PTS-STARTPTS[cv];'
+                f'[0:a]asplit[ha][ca];[ha]atrim=0:{REEL},asetpts=PTS-STARTPTS,atempo={V}[hav];[ca]atrim={REEL},asetpts=PTS-STARTPTS[cav];'
+                f'[hv][hav][cv][cav]concat=n=2:v=1:a=1[v][a]')
     run(['ffmpeg', '-y', '-loglevel', 'error', '-i', OUT, '-filter_complex', fc_v,
          '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-crf', '17', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', OUT + '.v.mp4'])
     os.replace(OUT + '.v.mp4', OUT)
-    # carátula (Diego, 18-Oct; olvidada en el clip v2 del 23-Oct): cuadro de la historia + foto real del producto + logo +
-    # pregunta gancho sobre franja de color, con el contraste medido. Es el primer cuadro y la miniatura.
+    # carátula: cuadro de la historia + foto real del producto (+ logo salvo sin_logo) + pregunta gancho sobre franja de color.
     man = json.load(open(f'{d}/paneles/manifest.json', encoding='utf8'))
     car = plan['caratula']; CAR = f'{D}/caratula.png'
     mc = dict(marca['caratula'])
-    if marca.get('logo_sin_tarjeta'):
-        if recortar_blanco(mc['logo'], f'{D}/logo-recortado.png'): mc['logo'] = f'{D}/logo-recortado.png'
-        os.environ['LOGO_SIN_TARJETA'] = '1'
+    if sin_logo:
+        logo_car = 'none'
+    else:
+        if marca.get('logo_sin_tarjeta') and mc.get('logo'):
+            # cuando el logo va recortado en el cierre, en la carátula también sale sin tarjeta blanca (12-Nov)
+            if recortar_blanco(mc['logo'], f'{D}/logo-recortado.png'): mc['logo'] = f'{D}/logo-recortado.png'
+            os.environ['LOGO_SIN_TARJETA'] = '1'
+        logo_car = mc.get('logo') or 'none'
     run([sys.executable, f'{AQUI}/caratula.py', f'{d}/{man[car["cuadro"] - 1]["archivo"]}', f'{d}/{car["foto"]}', car['pregunta'], car['nombre'],
-         CAR, mc['logo'], ','.join(str(x) for x in mc.get('color', [176, 18, 23]))])
+         CAR, logo_car, ','.join(str(x) for x in mc.get('color', [176, 18, 23]))])
     run(['ffmpeg', '-y', '-loglevel', 'error', '-loop', '1', '-t', '0.6', '-i', CAR, '-f', 'lavfi', '-t', '0.6', '-i', 'anullsrc=r=48000:cl=stereo',
          '-i', OUT, '-filter_complex', '[0:v]scale=720:1280,fps=30,setsar=1,format=yuv420p[cv];[2:v]fps=30,setsar=1,format=yuv420p[mv];[cv][1:a][mv][2:a]concat=n=2:v=1:a=1[v][a]',
          '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-crf', '17', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', OUT + '.c.mp4'])

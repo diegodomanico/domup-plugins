@@ -92,39 +92,55 @@ print(f'{w}x{h}')
 export async function marcaDelPedido(pedido, raiz, log = console.log) {
   const aqui = join(import.meta.dirname, '..');
   const tienda = pedido.official_store_id ?? pedido.item?.official_store_id ?? 0;
+  const es = pedido.esencia || {};
+  const sinLogo = Boolean(pedido.sin_logo ?? es.sin_logo ?? pedido.kit?.sin_logo);
+  const sinCierre = Boolean(pedido.sin_cierre ?? es.sin_cierre ?? pedido.kit?.sin_cierre);
   for (const f of [`${pedido.cust_id}-${tienda}.json`, `${pedido.cust_id}.json`]) {
     const ruta = join(aqui, 'marcas', f);
-    if (existsSync(ruta)) return ruta;
+    if (existsSync(ruta) && !sinLogo && !sinCierre) return ruta;
   }
   const dir = join(raiz, '_marcas', `${pedido.cust_id}-${tienda}`);
   const ruta = join(dir, 'marca.json');
-  if (existsSync(ruta)) return ruta;
+  if (existsSync(ruta)) {
+    try {
+      const prev = JSON.parse(readFileSync(ruta, 'utf8'));
+      if (Boolean(prev.sin_logo) === sinLogo && Boolean(prev.sin_cierre) === sinCierre && (sinLogo || prev.caratula?.logo)) {
+        return ruta;
+      }
+    } catch { /* regenerar marca.json */ }
+  }
   mkdirSync(dir, { recursive: true });
-  const es = pedido.esencia || {};
-  const nombreMarca = es.nombre_marca || pedido.nombre_marca;
-  const logoUrl = es.logo_url || pedido.logo_url;
+  const nombreMarca = es.nombre_marca || pedido.nombre_marca || 'Marca';
+  const logoUrl = sinLogo ? null : (es.logo_url || pedido.logo_url);
   const musicaUrlFirmada = es.musica_url_firmada || pedido.musica_url_firmada || null;
-  if (!nombreMarca) throw new Error('la marca no tiene nombre cargado: no se puede armar el cierre');
-  if (!logoUrl) throw new Error(`la marca «${nombreMarca}» no tiene logo cargado (ni en domup.app ni en ML): el clip lleva el logo`);
-  // logo: se baja y se pasa a PNG SIN agrandarlo por encima de su tamaño nativo (evita pixelado)
-  const r = await fetch(logoUrl);
-  if (!r.ok) throw new Error(`no se pudo bajar el logo de la marca (${r.status})`);
-  const origLogo = join(dir, 'logo-original');
-  writeFileSync(origLogo, Buffer.from(await r.arrayBuffer()));
-  const logo = join(dir, 'logo.png');
-  const cv = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', origLogo, '-vf', "scale='min(512,iw)':'min(512,ih)':force_original_aspect_ratio=decrease", logo], { encoding: 'utf8' });
-  if (cv.status !== 0) throw new Error(`el logo no se pudo convertir a PNG: ${cv.stderr.slice(-200)}`);
-  // la plantilla busca el logo con el nombre de Veoquiero (ojo abierto / cerrado): mismo archivo, así no «pestañea»
-  for (const n of ['logo-sq-abierto.png', 'logo-sq-cerrado.png']) copyFileSync(logo, join(dir, n));
-  const pyBin = resolverPython();
-  const col = spawnSync(pyBin, ['-c', PY_COLOR, logo], { encoding: 'utf8' });
-  if (col.status !== 0) throw new Error(`no se pudo medir el color del logo: ${col.stderr.slice(-200)}`);
-  const lineasCol = col.stdout.trim().split(/\r?\n/);
-  const color = lineasCol[0].split(',').map(Number);
-  const [logoW, logoH] = (lineasCol[1] || '0x0').split('x').map(Number);
-  const logoChico = logoW > 0 && logoH > 0 && Math.max(logoW, logoH) < 512;
-  if (logoChico) {
-    log(`⚠️ logo chico (${logoW}x${logoH} px < 512 px): no se escala arriba de su tamaño para evitar pixelado; cargá un logo >= 512 px en domup.app`);
+  if (!nombreMarca && !sinCierre) throw new Error('la marca no tiene nombre cargado: no se puede armar el cierre');
+  if (!sinLogo && !logoUrl) throw new Error(`la marca «${nombreMarca}» no tiene logo cargado (ni en domup.app ni en ML): el clip lleva el logo`);
+  let color = [29, 29, 31];
+  const hexEs = /^#[0-9a-fA-F]{6}$/.test(String(es.colores?.primario || '').trim()) ? String(es.colores.primario).trim() : null;
+  if (hexEs) color = [1, 3, 5].map((i) => parseInt(hexEs.slice(i, i + 2), 16));
+  let logo = null;
+  let logoW = 0, logoH = 0, logoChico = false;
+  if (!sinLogo && logoUrl) {
+    // logo: se baja y se pasa a PNG SIN agrandarlo por encima de su tamaño nativo (evita pixelado)
+    const r = await fetch(logoUrl);
+    if (!r.ok) throw new Error(`no se pudo bajar el logo de la marca (${r.status})`);
+    const origLogo = join(dir, 'logo-original');
+    writeFileSync(origLogo, Buffer.from(await r.arrayBuffer()));
+    logo = join(dir, 'logo.png');
+    const cv = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', origLogo, '-vf', "scale='min(512,iw)':'min(512,ih)':force_original_aspect_ratio=decrease", logo], { encoding: 'utf8' });
+    if (cv.status !== 0) throw new Error(`el logo no se pudo convertir a PNG: ${cv.stderr.slice(-200)}`);
+    // la plantilla busca el logo con el nombre de Veoquiero (ojo abierto / cerrado): mismo archivo, así no «pestañea»
+    for (const n of ['logo-sq-abierto.png', 'logo-sq-cerrado.png']) copyFileSync(logo, join(dir, n));
+    const pyBin = resolverPython();
+    const col = spawnSync(pyBin, ['-c', PY_COLOR, logo], { encoding: 'utf8' });
+    if (col.status !== 0) throw new Error(`no se pudo medir el color del logo: ${col.stderr.slice(-200)}`);
+    const lineasCol = col.stdout.trim().split(/\r?\n/);
+    color = lineasCol[0].split(',').map(Number);
+    [logoW, logoH] = (lineasCol[1] || '0x0').split('x').map(Number);
+    logoChico = logoW > 0 && logoH > 0 && Math.max(logoW, logoH) < 512;
+    if (logoChico) {
+      log(`⚠️ logo chico (${logoW}x${logoH} px < 512 px): no se escala arriba de su tamaño para evitar pixelado; cargá un logo >= 512 px en domup.app`);
+    }
   }
   // música: primero la del kit firmado (clip_kit_montaje), y solo si falta se genera con ElevenLabs
   const musica = join(dir, 'musica.mp3');
@@ -143,21 +159,23 @@ export async function marcaDelPedido(pedido, raiz, log = console.log) {
       writeFileSync(musica, Buffer.from(await m.arrayBuffer()));
     }
   }
-  const hex = '#' + color.map((v) => v.toString(16).padStart(2, '0')).join('');
+  const hex = hexEs && sinLogo ? hexEs : ('#' + color.map((v) => v.toString(16).padStart(2, '0')).join(''));
   const marca = {
-    _nota: `Armada sola el ${new Date().toISOString().slice(0, 10)} con el logo y la esencia de ${nombreMarca} (lib/marca-auto.mjs). Se puede reemplazar por una hecha a mano en marcas/${pedido.cust_id}-${tienda}.json.`,
+    _nota: `Armada sola el ${new Date().toISOString().slice(0, 10)} con la esencia de ${nombreMarca} (lib/marca-auto.mjs). Se puede reemplazar por una hecha a mano en marcas/${pedido.cust_id}-${tienda}.json.`,
     plantilla: 'montaje/build-vq.mjs',
-    assets: [join(dir, 'logo-sq-abierto.png'), join(dir, 'logo-sq-cerrado.png')].map((p) => p.replace(/\\/g, '/')),
+    sin_logo: sinLogo,
+    sin_cierre: sinCierre,
+    assets: logo ? [join(dir, 'logo-sq-abierto.png'), join(dir, 'logo-sq-cerrado.png')].map((p) => p.replace(/\\/g, '/')) : [],
     musica: musica.replace(/\\/g, '/'),
     musica_pedido: pedidoMusica,
-    marca_outro: `TIENDA OFICIAL ${nombreMarca.toUpperCase()}`,
+    marca_outro: `TIENDA OFICIAL ${String(nombreMarca).toUpperCase()}`,
     velocidad: 1.13,
     acento: hex,
     ...(logoW && logoH ? { logo_px: [logoW, logoH], logo_chico: logoChico } : {}),
-    caratula: { logo: logo.replace(/\\/g, '/'), color },
+    caratula: { logo: logo ? logo.replace(/\\/g, '/') : null, color },
   };
   writeFileSync(ruta, JSON.stringify(marca, null, 1), 'utf8');
-  log(`marca: identidad armada sola para ${nombreMarca} (color ${hex}, logo ${logoW}x${logoH}, ${musicaUrlFirmada ? 'música del kit' : 'música nueva'}) en ${dir}`);
+  log(`marca: identidad armada sola para ${nombreMarca} (color ${hex}, ${sinLogo ? 'sin logo' : `logo ${logoW}x${logoH}`}${sinCierre ? ', sin cierre' : ''}, ${musicaUrlFirmada ? 'música del kit' : 'música nueva'}) en ${dir}`);
   return ruta;
 }
 

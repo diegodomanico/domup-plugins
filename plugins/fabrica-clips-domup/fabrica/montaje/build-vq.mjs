@@ -13,7 +13,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 
 const C = JSON.parse(readFileSync(process.argv[2], 'utf8'));
-const W = 720, H = 1280, REEL = C.reel, OD = C.od || 4.1, DUR = +(REEL + OD).toFixed(2);
+const W = 720, H = 1280, REEL = C.reel, SIN_LOGO = Boolean(C.sin_logo), SIN_CIERRE = Boolean(C.sin_cierre), OD = SIN_CIERRE ? 0 : (C.od ?? 4.1), DUR = +(REEL + OD).toFixed(2);
 const words = JSON.parse(readFileSync(C.words, 'utf8')); // [{t,s,e}] ya con offsets del clip
 const norm = (x) => x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9ñ]/g, '');
 const sceneOf = (t) => C.cuts.filter((c) => t >= c).length;
@@ -211,9 +211,9 @@ let fxHtml = '', fxCamHtml = '', fxJs = '';
 // Gráficas achicadas (30-Oct): montar.py manda «zoom» cuando a tamaño normal no entraban; se aplica al contenedor de la gráfica.
 (C.fx || []).forEach((f, i) => { if (f.zoom) fxHtml = fxHtml.replace(`id="fx${i}" style="`, `id="fx${i}" style="zoom:${f.zoom};`); });
 const chipHtml = (C.chips || []).map((c, i) => `<div class="chip${c.big ? ' big' : ''}${c.small ? ' small' : ''}" id="chip${i}"${c.top != null ? ` style="top:${c.top}px"` : ''}>${c.txt}</div>`).join('\n      ');
-const O = C.outro;
+const O = C.outro || { eyebrow: '', titulo: '', puntos: [], cta1: '', cta2: '', marca: '' };
 // Cierre con emoción (29-Oct) y repertorio de animaciones del logo: cada marca elige una (marca.json → logo_anim).
-const CI = C.cierre && (C.cierre.palabras || []).length ? C.cierre : null;
+const CI = !SIN_CIERRE && C.cierre && (C.cierre.palabras || []).length ? C.cierre : null;
 // Repertorio v2 del logo (Diego, 29-Oct: «las animaciones son muy muy básicas»; mockup aprobado
 // https://claude.ai/artifact/5S9uXoorEz6ugMvMuR31Ty). Capas en #c2fx (anillos, chispas, trazo) y #c2bars (cortinas), con los
 // colores de la marca. T = momento en que entra el logo.
@@ -255,7 +255,7 @@ const LOGO_ANIM = {
 // Los puntos del cierre no cortan renglón: si uno es largo, se salía por la derecha (22-Oct, set de arte: «Marcadores, crayones
 // y acuarelas» cortado; en la v1 ya rozaba el borde). Medido en el render: Montserrat 800 ocupa ~0,56 em por letra y el texto
 // arranca en x=152; se deja 24 px de margen. La letra se achica (igual para los 3) hasta que el más largo entre.
-const PT_MAX = Math.max(...O.puntos.map((p) => p.length));
+const PT_MAX = O.puntos?.length ? Math.max(...O.puntos.map((p) => p.length)) : 10;
 // En MAYÚSCULAS cada letra ocupa ~0,68 em, no 0,56 (26-Oct, luces LED: «APP, CABLE Y CONTROL REMOTO» perdió la última O).
 const ANCHO_LETRA = O.puntos.some((p) => p === p.toUpperCase()) ? 0.68 : 0.56;
 const PT_SIZE = Math.min(34, Math.floor((720 - 152 - 24) / (PT_MAX * ANCHO_LETRA)));
@@ -437,19 +437,19 @@ const html = `<!doctype html>
       <div id="subs">
         ${subsHtml}
       </div>
-      <div id="logo"><img src="logo-sq-abierto.png" alt="Veoquiero" /><img class="cerr" src="logo-sq-cerrado.png" alt="" /></div>
-      <div id="outro">
+      ${SIN_LOGO ? '' : '<div id="logo"><img src="logo-sq-abierto.png" alt="Veoquiero" /><img class="cerr" src="logo-sq-cerrado.png" alt="" /></div>'}
+      ${SIN_CIERRE ? '' : `<div id="outro">
         <div class="o-grid"></div>
-        <div class="o-logo" id="ologo"><div class="o-ring r1"></div><div class="o-ring r2"></div><div class="o-ring r3"></div><img src="logo-sq-abierto.png" alt="Veoquiero" /><img class="cerr" src="logo-sq-cerrado.png" alt="" /></div>
+        ${SIN_LOGO ? '' : '<div class="o-logo" id="ologo"><div class="o-ring r1"></div><div class="o-ring r2"></div><div class="o-ring r3"></div><img src="logo-sq-abierto.png" alt="Veoquiero" /><img class="cerr" src="logo-sq-cerrado.png" alt="" /></div>'}
         <div class="o-eyebrow" id="oeyebrow">${O.eyebrow}</div>
         <div class="o-titulo" id="otitulo">${O.titulo}</div>
-        <div class="o-pts">${O.puntos.map((p, i) => `<div class="o-pt" id="opt${i}" style="font-size:${PT_SIZE}px"><span class="ck">✓</span>${p}</div>`).join('')}</div>
+        <div class="o-pts">${(O.puntos || []).map((p, i) => `<div class="o-pt" id="opt${i}" style="font-size:${PT_SIZE}px"><span class="ck">✓</span>${p}</div>`).join('')}</div>
         <div class="o-cta1" id="octa1">${O.cta1}<span class="shine"></span></div>
         <div class="o-cta2" id="octa2">${O.cta2}</div>
         <div class="o-marca" id="omarca">${O.marca}</div>
-      </div>
+      </div>`}
       ${CI ? `<div id="c2"><img id="c2bg" src="ultimo.jpg" alt="" /><div id="c2grad"></div>
-        <div id="c2col"><div id="c2logo"><img src="${existsSync('motion/logo-hd.png') ? 'logo-hd.png' : 'logo-sq-abierto.png'}" alt="" /><span class="shine"></span></div>
+        <div id="c2col">${SIN_LOGO ? '' : `<div id="c2logo"><img src="${existsSync('motion/logo-hd.png') ? 'logo-hd.png' : 'logo-sq-abierto.png'}" alt="" /><span class="shine"></span></div>`}
         <div id="c2frase"${CI.palabras.map((p) => p.t).join(' ').length > 48 ? ' style="font-size:52px"' : ''}>${CI.palabras.map((p, i) => `<span id="c2w${i}">${esc(p.t.replace(/[,]+$/, ''))}</span>`).join('')}</div>
         <div id="c2fx">${[0, 1, 2].map((i) => `<div class="c2ring" id="c2r${i}"></div>`).join('')}${DOTS.map((i) => `<div class="c2dot${i % 3 ? '' : ' m'}" id="c2d${i}"></div>`).join('')}<svg id="c2trazo" viewBox="0 0 528 278"><rect x="3" y="3" width="522" height="272" rx="30" pathLength="1"/></svg></div><div id="c2bars">${[0, 1, 2].map((i) => `<div class="c2bar" id="c2b${i}" style="top:${i * 90}px"></div>`).join('')}</div><div id="c2flash"></div>
         <div id="c2fila">${existsSync('motion/producto.jpg') ? '<div id="c2prod"><img src="producto.jpg" alt="" /></div>' : ''}
@@ -489,18 +489,18 @@ const html = `<!doctype html>
           if (w.enf) { tl.set("#" + w.id, { color: "#fff", backgroundColor: "#E61B1F", webkitTextStroke: "0px #000" }, w.s); }
         });
       });
-      tl.fromTo("#logo", { opacity: 0, scale: 0.8 }, { opacity: 0.9, scale: 1, duration: 0.3, ease: "back.out(2)" }, ${C.logo_t[0]});
-      tl.to("#logo", { opacity: 0, duration: 0.25 }, ${C.logo_t[1]});
       const BLINK = (sel, t) => { tl.set(sel, { opacity: 1 }, t); tl.set(sel, { opacity: 0 }, t + 0.13); };
-      BLINK("#logo .cerr", ${C.logo_t[0]} + 0.55); BLINK("#logo .cerr", ${C.logo_t[0]} + 1.25);
-      BLINK("#ologo .cerr", OS + 1.05); BLINK("#ologo .cerr", OS + 2.5);
+      ${!SIN_LOGO && C.logo_t ? `tl.fromTo("#logo", { opacity: 0, scale: 0.8 }, { opacity: 0.9, scale: 1, duration: 0.3, ease: "back.out(2)" }, ${C.logo_t[0]});
+      tl.to("#logo", { opacity: 0, duration: 0.25 }, ${C.logo_t[1]});
+      BLINK("#logo .cerr", ${C.logo_t[0]} + 0.55); BLINK("#logo .cerr", ${C.logo_t[0]} + 1.25);` : ''}
+      ${SIN_CIERRE ? '' : `${SIN_LOGO ? '' : 'BLINK("#ologo .cerr", OS + 1.05); BLINK("#ologo .cerr", OS + 2.5);'}
       tl.fromTo("#dip", { opacity: 0 }, { opacity: 1, duration: 0.08 }, OS - 0.08);
       tl.set("#outro", { opacity: 1 }, OS);
       tl.to("#dip", { opacity: 0, duration: 0.2 }, OS);
-      tl.fromTo("#ologo", { scale: 0.4, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.45, ease: "back.out(1.8)" }, OS + 0.02);
+      ${SIN_LOGO ? '' : `tl.fromTo("#ologo", { scale: 0.4, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.45, ease: "back.out(1.8)" }, OS + 0.02);
       tl.fromTo(".o-ring.r1", { rotation: 0 }, { rotation: 300, duration: OD, ease: "none" }, OS);
       tl.fromTo(".o-ring.r2", { rotation: 0 }, { rotation: -240, duration: OD, ease: "none" }, OS);
-      tl.fromTo(".o-ring.r3", { rotation: 0 }, { rotation: 180, duration: OD, ease: "none" }, OS);
+      tl.fromTo(".o-ring.r3", { rotation: 0 }, { rotation: 180, duration: OD, ease: "none" }, OS);`}
       tl.fromTo("#oeyebrow", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.25 }, OS + 0.25);
       tl.fromTo("#otitulo", { opacity: 0, scale: 1.15 }, { opacity: 1, scale: 1, duration: 0.3, ease: "power3.out" }, OS + 0.35);
       [0, 1, 2].forEach((i) => tl.fromTo("#opt" + i, { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.22 }, OS + 0.65 + i * 0.18));
@@ -508,15 +508,15 @@ const html = `<!doctype html>
       tl.fromTo("#octa1 .shine", { x: 0 }, { x: 880, duration: 0.7, ease: "power1.inOut" }, OS + 1.65);
       tl.fromTo("#octa1", { scale: 1 }, { scale: 1.04, duration: 0.25, yoyo: true, repeat: 3, ease: "sine.inOut" }, OS + 1.9);
       tl.fromTo("#octa2", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.28, ease: "back.out(2)" }, OS + 1.45);
-      tl.fromTo("#omarca", { opacity: 0 }, { opacity: 1, duration: 0.3 }, OS + 1.7);
+      tl.fromTo("#omarca", { opacity: 0 }, { opacity: 1, duration: 0.3 }, OS + 1.7);`}
       ${CI ? `// cierre con emoción: tapa al cierre de siempre
       const W2 = ${JSON.stringify(CI.palabras.map((p) => p.s))};
       tl.set("#c2", { opacity: 1 }, OS);
       tl.fromTo("#c2bg", { scale: 1, filter: "blur(0px) brightness(1)" }, { scale: 1.1, duration: OD, ease: "none" }, OS);
       tl.to("#c2bg", { filter: "blur(6px) brightness(0.85)", duration: 0.7, ease: "power2.out" }, OS + 0.15);
       tl.fromTo("#c2grad", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power2.out" }, OS + 0.1);
-      ${LOGO_ANIM[CI.logo_anim] || LOGO_ANIM.pop}
-      tl.fromTo("#c2logo .shine", { x: 0 }, { x: 900, duration: 0.8, ease: "power1.inOut" }, OS + 1.0);
+      ${SIN_LOGO ? '' : `${LOGO_ANIM[CI.logo_anim] || LOGO_ANIM.pop}
+      tl.fromTo("#c2logo .shine", { x: 0 }, { x: 900, duration: 0.8, ease: "power1.inOut" }, OS + 1.0);`} 
       W2.forEach((s, i) => tl.fromTo("#c2w" + i, { opacity: 0, y: 26, scale: 0.9 }, { opacity: 1, y: 0, scale: 1, duration: 0.18, ease: "back.out(2)" }, s));
       // El cierre dura ~3,6 s en el MP4 (4,1 s antes de acelerar) y la frase ocupa casi todo: el producto y los botones entran
       // mientras se dice, no después (la primera prueba los dejó afuera del video).

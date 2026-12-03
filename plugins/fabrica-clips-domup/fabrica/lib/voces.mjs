@@ -267,9 +267,10 @@ export async function voces(dir, log = console.log) {
       writeFileSync(join(dir, 'anim-plan.json'), JSON.stringify(plan, null, 1));
     }
   }
+  const sinCierre = Boolean(pedido?.sin_cierre || es?.sin_cierre || pedido?.kit?.sin_cierre);
   const out = [], fallas = [];
-  // El cierre de la marca va como una «escena» más (n = 'cierre'): se dice sobre la placa final.
-  const items = [...plan.escenas, ...(plan.cierre_voz ? [{ n: 'cierre', frases: [{ ...plan.cierre_voz, modo: 'off' }] }] : [])];
+  // El cierre de la marca va como una «escena» más (n = 'cierre'): se dice sobre la placa final salvo si sin_cierre=true.
+  const items = [...plan.escenas, ...(!sinCierre && plan.cierre_voz ? [{ n: 'cierre', frases: [{ ...plan.cierre_voz, modo: 'off' }] }] : [])];
   // RECETA DE LOS EPISODIOS APROBADOS (ep16/ep17, 23-Oct-2026): la voz en off de cada personaje sale de UNA sola llamada con
   // todas sus frases separadas por « ... », para que ElevenLabs las diga como un relato y no como frases sueltas de robot
   // («habla como un robot de antes», Diego, v2 de la máscara). Después se corta en los silencios entre frases.

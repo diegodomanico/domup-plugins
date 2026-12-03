@@ -54,11 +54,10 @@ Revisá cuadro por cuadro y después ENTRE cuadros:
    «bloqueante». (25-Oct, luces LED: en el cuadro 4 las barras de 25 cm se veían de unos 40 contra el celular y pasó, porque
    la medición automática solo mide los cuadros con la cara de frente.)
 3. PERSONAJES iguales a su retrato (cara, pelo, ropa, edad). Ningún personaje que no esté en los retratos.
-4. Sin textos, letras ni marcas de agua. El único logo permitido es el de la marca, igual a su referencia ({{LOGO}}): en un objeto
-   de la locación que tenga sentido ahí (nunca sobre el producto ni tapando una cara) y, si el vestuario lo pide, bordado chico
-   en el pecho del avatar. Si hay logo cargado en {{LOGO}}, es falla BLOQUEANTE si ningún cuadro muestra el logo de la marca en
-   la locación, o si el logo aparece deformado, inventado o con letras inventadas. Si {{LOGO}} indica «sin logo cargado», NO
-   frenes por falta de logo y anotalo en "notas" como «sin logo cargado».
+4. Sin textos, letras ni marcas de agua.
+   - Si {{LOGO}} indica «sin logo (marca configurada sin_logo...)»: NO debe aparecer ningún logo, escudo ni cartel de marca en los cuadros (si la IA dibujó o inventó un logo legible o de marca, marcalo como falla BLOQUEANTE).
+   - Si hay logo cargado en {{LOGO}}: el único logo permitido es el de la marca, igual a su referencia ({{LOGO}}), en un objeto de la locación que tenga sentido ahí (nunca sobre el producto ni tapando una cara) y, si el vestuario lo pide, bordado chico en el pecho del avatar. Es falla BLOQUEANTE si ningún cuadro muestra el logo de la marca en la locación, o si el logo aparece deformado, inventado o con letras inventadas.
+   - Si {{LOGO}} indica «sin logo cargado»: NO frenes por falta de logo y anotalo en "notas" como «sin logo cargado».
 4b. LO QUE SE NOMBRA SE VE (05-Nov, antes solo lo miraba el revisor del video final, cuando ya no tiene arreglo barato): cada
    personaje, objeto o acción que nombra el texto de un cuadro («hasta el gato», «la micro SD», «alguien en el muro») se ve en
    ESE cuadro o en el de al lado. Si el guion lo nombra y ningún cuadro lo muestra: bloqueante.
