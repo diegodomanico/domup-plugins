@@ -46,7 +46,7 @@ La fábrica corre en una **sesión local** (Claude Code o la app de escritorio d
 | Clave de ElevenLabs | `elevenlabs` | `ELEVENLABS_API_KEY` cargada en `.env.local` |
 | Auto-update del marketplace | `autoupdate` | `extraKnownMarketplaces.domup.autoUpdate === true` en `~/.claude/settings.json` |
 | Versión al día | `version` | `plugin.json` al día contra `domup-plugins` en GitHub |
-| Modo manual de Flow (C83) | `flow_manual` | `version >= requisitos.json.version_minima` y `ensureManualLayout` en el bundle |
+| Modo manual de Flow (C83/C90) | `flow_manual` | `version >= requisitos.json.version_minima`, `ensureManualLayout` y `flow_doctor` en el bundle |
 | Sesión de Google en Flow | `flow_sesion` | Confirmada por `flow_status` del conector `domup-flow` |
 
 ## Respuesta final corta al vendedor (T4)

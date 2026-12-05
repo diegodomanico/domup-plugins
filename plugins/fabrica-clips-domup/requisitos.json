@@ -1,4 +1,4 @@
 {
-  "version_minima": "1.261203.550",
-  "motivo": "Tu fábrica propia ahora arma carruseles de 12 fotos y retoques (CLIPS-C86: habilidad fotos-carrusel y herramientas fotos_propia_*)"
+  "version_minima": "1.261205.340",
+  "motivo": "Corrección del conector de Flow para el layout compacto (CLIPS-C90: interruptor Flow Agent en barra inferior, desplegable de proporción, flow_doctor y registro de flow_build; incluye CLIPS-C91)"
 }

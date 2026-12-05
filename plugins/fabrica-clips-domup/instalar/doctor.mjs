@@ -362,7 +362,7 @@ async function chequearPythonYVenv(venvPy) {
   };
 }
 
-function chequearFlowManual(pluginVersion) {
+export function chequearFlowManual(pluginVersion) {
   const req = leerJsonSeguro(join(PLUGIN_ROOT, 'requisitos.json'));
   const cands = [
     join(PLUGIN_ROOT, 'vendor', 'google-flow-mcp', 'dist', 'index.js'),
@@ -370,7 +370,8 @@ function chequearFlowManual(pluginVersion) {
   ];
   const bundle = cands.find((p) => existsSync(p));
   if (!bundle) return 'falta';
-  const tieneParche = readFileSync(bundle, 'utf8').includes('ensureManualLayout');
+  const contenido = readFileSync(bundle, 'utf8');
+  const tieneParche = contenido.includes('ensureManualLayout') && contenido.includes('flow_doctor');
   if (!tieneParche) return 'desactualizada';
   if (req?.version_minima && pluginVersion && compararVersion(pluginVersion, req.version_minima) < 0) {
     return 'desactualizada';
