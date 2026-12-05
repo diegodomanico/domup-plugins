@@ -14,9 +14,9 @@ La fábrica de clips de DomUP, la misma que corre para los clientes, en el Claud
 | `animacion-flow` | 6 tramos de 4 s en Flow con los bloques fijos de la fábrica |
 | `voces-elevenlabs` | Las frases con la voz de cada personaje |
 | `montaje-clip` | El MP4 final con las reglas de montaje de la fábrica |
-| `galeria-desde-clip` | Fotos 2 a 12 y portada B para el Laboratorio |
+| `galeria-desde-clip` | Portada 01 (solo producto en fondo blanco puro), fotos 2 a 12 y portada B con avatar (`01b`) |
 | `instalar-fabrica` | Deja lista tu computadora en Windows (`instalar/instalar-fabrica.cmd`) o Mac (`instalar/instalar-fabrica.command`) con doble clic y verifica `domup-flow`. Pedilo con «instalá la fábrica de clips» |
-| `subir-fotos-publicacion` | Carga las fotos de su Flow directo en la publicación, con respaldo y deshacer |
+| `subir-fotos-publicacion` | Valida fondo blanco de la portada, carga en orden explícito y verifica el orden en ML con respaldo y deshacer |
 
 ⛔ ElevenLabs se usa solo para voces. Imágenes o video con ElevenLabs gastan tus créditos: Claude te avisa y espera tu sí.
 

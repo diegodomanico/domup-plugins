@@ -11,10 +11,10 @@ en la carpeta actual.
 PEDIDO (JSON: publicación, fotos, ficha con medidas, esencia de la marca, elenco con retratos, guion elegido):
 {{PEDIDO}}
 
-QUÉ ES ESTO (Diego, 28-Oct-2026): «tomar la lógica de las imágenes para e-commerce pensadas para Mercado Libre y amalgamarla
+QUÉ ES ESTO (Diego, 28-Oct-2026; actualizado CLIPS-C91): «tomar la lógica de las imágenes para e-commerce pensadas para Mercado Libre y amalgamarla
 con los avatars»: el carrusel de 12 fotos de la publicación, hecho con el MISMO elenco, la misma casa y el mismo producto que
-el storyboard del video. El avatar presenta el producto primero en las fotos y después en el video. Es disruptivo: nadie en
-Mercado Libre tiene la misma cara en las fotos y en el clip.
+el storyboard del video. La portada (`01`) va siempre SOLO el producto sobre fondo blanco puro (#FFFFFF, como exige Mercado Libre)
+y el avatar presenta y usa el producto desde la foto 2 (`02..12`) y en la Portada B alternativa (`01b`) para pruebas en el Laboratorio.
 
 LO QUE YA ESTÁ EN ESTA CARPETA (usalo, no lo rehagas): producto.md (candado de producto), medidas.md (frases de escala),
 angulos/ (las 3 fotos del producto), fotos/ (todas las fotos reales), plan.json (casa_lock, producto_lock, rasgos del elenco),
@@ -66,20 +66,17 @@ python ${CLAUDE_PLUGIN_ROOT}/vendor/shorts-mtl/scripts/prevuelo.py --lint "<prom
    R7 CADA FOTO SUMA ALGO NUEVO (Diego, 31-Oct: «tienen que agregar valor, cada imagen tiene que agregar un valor»). Son 12, pero
       ninguna repite el mensaje de otra: antes de generar, escribí en carrusel.md, por pieza, QUÉ le dice al comprador que ninguna
       otra le dice. Si dos dicen lo mismo, una se cambia. Una pieza floja no se saca: se rehace mejor.
-   01 PORTADA · RAZÓN · fondo blanco liso de estudio, el producto entero al 70 % del alto, centrado, con sombra suave, Y el avatar
-      de la marca RECONOCIBLE al costado: la cara entera, mirando a cámara, sosteniendo o junto al producto sin taparlo (Diego,
-      31-Oct: «la 1 tiene que tener el avatar reconocible para proteger la imagen de que la copien otros vendedores»: es el sello
-      de la marca). Nunca la cara cortada por el borde. Sin texto ni logo. También la 01b sin persona, de reserva.
-      CÓMO SE ARMA LA 01 (09-Nov-2026: 12 carruseles de VEO.QUIERO frenados porque la 01 salía con Vero sosteniendo el producto en
-      la mano, chico, al 18-30 % del alto; o grande en la mano y entonces fuera de escala). El producto va APOYADO EN PRIMER PLANO,
-      cerca de cámara (sobre una superficie blanca o un pedestal), entero, llenando el 70 % del alto o el 85 % del ancho; el avatar
-      va DETRÁS del producto, más lejos de cámara, con la cara entera y reconocible, asomado o inclinado hacia él, señalándolo o
-      con las manos a los costados. NO lo sostiene en la mano, salvo que el producto mida más de 60 cm. Pedilo así en el prompt:
-      «product in the close foreground on a white surface, filling most of the frame; the person behind it, further from the
-      camera, whole face visible». Medí en la imagen que salió: si el producto no llega, regenerá ANTES de seguir con las demás.
-      NO LAS INVIERTAS (04-Nov-2026: en VEO.QUIERO salió la 01 con la valija sola y la 01b con Vero, y el revisor frenó el carrusel
-      entero después de gastar USD 14): 01 = CON el avatar; 01b = SOLO el producto. Antes de escribir carrusel.json, abrí las dos y
-      confirmalo; si quedaron al revés, renombralas.
+   01 PORTADA · RAZÓN · SOLO EL PRODUCTO sobre fondo blanco puro digitalizado (#FFFFFF), sin persona ni avatar, sin texto, sin
+      logo y sin íconos (regla de imagen principal de Mercado Libre: fondo blanco puro y limpio en todo el borde y las 4
+      esquinas, R,G,B >= 238 en >= 90 % de los píxeles). El producto entero en primer plano al 70 % del alto del cuadro
+      (si es ancho y bajo y no puede: al 85 % del ancho), centrado, con sombra suave de apoyo natural y nada cortado.
+   01b PORTADA B / CON AVATAR (alternativa para el Laboratorio A/B o para pasar a posición 2): fondo blanco liso de estudio,
+      el producto apoyado en primer plano al 70 % del alto o 85 % del ancho, Y el avatar de la marca RECONOCIBLE DETRÁS del
+      producto, más lejos de cámara, con la cara entera mirando a cámara, asomado o señalándolo (sin sostenerlo chico en la
+      mano ni cortar la cara). Sin texto ni logo. Esta versión NO va en 01.jpg: queda en 01b.jpg (Portada B del Laboratorio) o
+      pasa a posición 2 si el vendedor la elige dentro de la galería.
+      NO LAS INVIERTAS (CLIPS-C91): 01 = SOLO el producto sobre fondo blanco puro (SIN avatar); 01b = CON el avatar.
+      Antes de escribir carrusel.json, abrí las dos y confirmalo; si quedaron al revés, renombralas y nunca dejes al avatar en 01.jpg.
    02 LA OCASIÓN CUMBRE · EMOCIÓN · el momento por el que se compra (de la receta), en su lugar real y en su mejor versión: el
       producto en uso y bien visible, el lugar espectacular, la persona disfrutando. Es la foto que hace soñar.
    03 EL BENEFICIO CON SU DATO · RAZÓN · el atributo más fuerte de la ficha mostrado de cerca (material, tecnología, función),
@@ -149,7 +146,7 @@ python ${CLAUDE_PLUGIN_ROOT}/vendor/shorts-mtl/scripts/prevuelo.py --lint "<prom
    - Texto: leé cada pieza final y verificá que el titular y las medidas sean exactamente los de carrusel.md.
 
 5. SALIDA
-   - carrusel/01.jpg, carrusel/01b.jpg, carrusel/02.jpg … carrusel/12.jpg (finales, con texto).
+   - carrusel/01.jpg (portada: SOLO producto sobre fondo blanco puro #FFFFFF, sin avatar), carrusel/01b.jpg (alternativa CON avatar para Portada B / posición 2), carrusel/02.jpg … carrusel/12.jpg (finales, con texto).
    - carrusel.jpg: hoja de contacto con las 13 en grilla y su número debajo.
    - carrusel.json y carrusel.md (lo que se reusó y lo que se regeneró).
    SI FLOW CONTESTA «PUBLIC_ERROR_UNUSUAL_ACTIVITY» (su chequeo anti-robot): no esperes ni reintentes, no pruebes otro modelo ni

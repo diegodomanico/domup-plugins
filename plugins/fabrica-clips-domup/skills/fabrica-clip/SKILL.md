@@ -70,8 +70,8 @@ Guardá todo en una carpeta de trabajo de la sesión (`clip-<item>/`) con un `pe
 | 4 | `animacion-flow` | 6 tramos animados de 4 s en Flow | `clip_revisar(paso="escenas")` |
 | 5 | `voces-elevenlabs` | las frases de cada personaje con su `voz_id` y el cierre | duración por escena ≤ 3,5 s |
 | 6 | `montaje-clip` | el MP4 final con carátula, subtítulos, logo, cierre y audio a -14 LUFS | `clip_revisar(paso="final")` |
-| 7 | `galeria-desde-clip` | fotos 2 a 12 y la portada B para el Laboratorio | revisor de fotos |
-| 8 | `subir-fotos-publicacion` | carga las fotos en la publicación con respaldo, su OK y deshacer | `item` antes y después |
+| 7 | `galeria-desde-clip` | portada 01 (solo producto en fondo blanco puro), fotos 2 a 12 y portada B con avatar (`01b`) | revisor de fotos + fondo blanco |
+| 8 | `subir-fotos-publicacion` | valida fondo blanco de `01`, carga en orden explícito con respaldo/OK y verifica el orden en `item` | fondo blanco + `item` antes y después |
 
 El vendedor decide 3 veces, como en la fábrica: la publicación, el guion y el storyboard. Y da un OK más, publicación por publicación, antes de cargar las fotos. El resto lo hace Claude solo, mostrando cada resultado.
 

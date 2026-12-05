@@ -31,12 +31,14 @@ description: Arma carruseles de 12 fotos verticales (1125x2000 px, 9:16) y resue
 2. **Leer contexto completo:** llamá `clip_receta(cust_id?, item_id, incluir_imagenes=true)` (y si hace falta detalle de marca o locaciones, `marca_estado` y `elenco_estado`). Usá las fotos reales de la publicación elegidas, los retratos/hoja del elenco aprobado, el logo y los colores/tipografía del kit.
 3. **Planificar las 12 piezas (`01` a `12`)** siguiendo `references/fotos-plan.md` y `references/fotos.md`:
    - Formato obligatorio **vertical 9:16 de 1125×2000 px** en todas las piezas (también portada `01`).
-   - Prompts en inglés, una generación por vez (2 variantes si está disponible tu modelo de imagen), referenciando las fotos reales del producto y las vistas de la hoja de personaje/locación subidas con `flow_upload_image`.
+   - **Portada `01` siempre en fondo blanco puro (`#FFFFFF`), solo el producto sin persona ni avatar;** la alternativa con avatar va en `01b` (Portada B del Laboratorio o posición 2 si se suma al set).
+   - Prompts en inglés, una generación por vez (2 variantes si está disponible tu modelo de imagen), referenciando las fotos reales del producto y (para `01b` y `02..12`) las vistas de la hoja de personaje/locación subidas con `flow_upload_image`.
 4. **Componer con la fábrica local:**
    - Guardá las bases descargadas (`flow_download_media`) y el archivo `carrusel.json` en tu carpeta de trabajo (`Documentos/Fabrica DomUP/clips/...` o `${CLAUDE_PLUGIN_ROOT}` como raíz de scripts).
-   - Ejecutá `python "${CLAUDE_PLUGIN_ROOT}/fabrica/montaje/componer_fotos.py" <carpeta> <logo.png> <color_hex> <nombre_marca>` para generar las 12 placas finales (`carrusel/01.jpg` a `carrusel/12.jpg`, 1125×2000 px).
+   - Ejecutá `python "${CLAUDE_PLUGIN_ROOT}/fabrica/montaje/componer_fotos.py" <carpeta> <logo.png> <color_hex> <nombre_marca>` para generar las placas finales (`carrusel/01.jpg` a `carrusel/12.jpg`, 1125×2000 px).
 5. **Revisar antes de entregar:**
-   - Aplicá los criterios de `references/revisor-fotos.md`, validá con `clip_revisar` (subiendo con `clip_revisar_subir` si los archivos están locales) y corré `clips_diagnosticar_fotos(cust_id?, item_id, imagenes)` antes de entregar para detectar posibles moderaciones de ML.
+   - Verificá que `carrusel/01.jpg` pase el umbral de fondo blanco puro (`python "${CLAUDE_PLUGIN_ROOT}/fabrica/lib/verificar_fondo_blanco.py" <carpeta>/carrusel/01.jpg`: borde 5 % y 4 esquinas 8 %×8 % con >= 90 % de píxeles RGB >= 238).
+   - Aplicá los criterios de `references/revisor-fotos.md`, validá con `clip_revisar` (subiendo con `clip_revisar_subir` si los archivos están locales) y corré `clips_diagnosticar_fotos(cust_id?, item_id, imagenes)` (`01` con `tipo="thumbnail"`) antes de entregar para detectar posibles moderaciones de ML.
    - Si una pieza falla el control visual (producto alterado, texto/logo fuera de lugar o mal encuadre), rehacé solo esa pieza antes de continuar.
 6. **Subir por URL firmada y entregar a «Para revisar»:**
    - Pedí las 12 URLs firmadas con `fotos_propia_subir_urls(cust_id?, carrusel_id, extension="jpg")`.

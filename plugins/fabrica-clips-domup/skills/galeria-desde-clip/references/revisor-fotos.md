@@ -44,11 +44,12 @@ LOS CRITERIOS (cada uno puede ser bloqueante)
    CÓMO SE MIDE LA PORTADA (09-Nov: 12 carruseles de Veoquiero frenados por dos reglas que no se podían cumplir juntas). El
    producto «llena» la portada si llega al 65 % del alto O al 80 % del ancho del cuadro, lo que llegue primero: un producto ancho
    y bajo (una tartera, un cartel, un set apaisado) no puede llegar al 65 % del alto en un cuadro vertical. Se mide el producto
-   entero, con sus cables y accesorios. En la 01 el producto va EN PRIMER PLANO, cerca de cámara, apoyado, y el avatar DETRÁS:
-   por la perspectiva se ve más grande que en la mano y eso es lo pedido. Por eso en la 01 NO se compara el tamaño del producto
-   contra la cabeza, los hombros o el cuerpo de la persona (el criterio 2 mira ahí forma, color y piezas, no tamaño). Sí es
-   bloqueante en la 01 que la persona lo SOSTENGA en las manos y se vea de otro tamaño que el real: la corrección es apoyarlo
-   adelante, no achicarlo. RAZÓN (impares): el producto es lo más grande y ocupa el 35 % del cuadro o más; si no,
+   entero, con sus cables y accesorios. En la 01 (portada principal) el producto va SOLO sobre fondo blanco puro (#FFFFFF),
+   sin persona ni avatar. En la 01b (Portada B con avatar) el producto va EN PRIMER PLANO, cerca de cámara, apoyado, y el avatar
+   DETRÁS: por la perspectiva se ve más grande que en la mano y eso es lo pedido. Por eso en la 01b NO se compara el tamaño del
+   producto contra la cabeza, los hombros o el cuerpo de la persona (el criterio 2 mira ahí forma, color y piezas, no tamaño). Sí
+   es bloqueante en la 01b que la persona lo SOSTENGA en las manos y se vea de otro tamaño que el real: la corrección es
+   apoyarlo adelante, no achicarlo. RAZÓN (impares): el producto es lo más grande y ocupa el 35 % del cuadro o más; si no,
    bloqueante. EMOCIÓN (pares): la persona PUEDE ser más grande; el producto tiene que estar entero o casi, nítido y reconocible,
    en uso, y ocupar el 20 % del cuadro o más; si no, bloqueante. Escribí el % en la falla.
 8. REPETICIÓN (v2): personas en más de 6 piezas, un integrante en más de 3, o dos piezas con la misma persona, la misma ropa y
@@ -66,9 +67,11 @@ LOS CRITERIOS (cada uno puede ser bloqueante)
    peces de colores en agua clara). Si no se ve la cumbre en ninguna: bloqueante. Ningún texto cortado por el borde ni encimado.
 12. CADA FOTO SUMA (v3, Diego 31-Oct): si dos piezas le dicen lo mismo al comprador (mismo mensaje, misma escena con otro
    encuadre), la más floja es bloqueante: hay que reemplazarla por una que aporte algo nuevo.
-13. PORTADA CON EL AVATAR (Diego, 31-Oct: sello anti copia): la 01 LLEVA al avatar reconocible, con la cara entera. Nunca recomiendes
-   sacarlo ni usar la 01b en su lugar (la 01b es de reserva). Si el avatar está mal integrado (recorte pegado, bordes difusos),
-   pedí regenerar la 01 con la persona y el producto en la misma foto.
+13. PORTADA EN FONDO BLANCO PURO SIN AVATAR (CLIPS-C91): la 01 lleva SIEMPRE el producto solo sobre fondo blanco puro (#FFFFFF,
+   sin persona ni avatar, sin texto ni logo; bordes y 4 esquinas blancos limpios para aprobar Mercado Libre). Es bloqueante si
+   la 01 tiene una persona/avatar o fondo oscuro/escena en bordes o esquinas. La versión CON avatar va en 01b (Portada B del
+   Laboratorio o posición 2): si 01 y 01b quedaron invertidas, pedí intercambiarlas o regenerar la 01 limpia. Si en la 01b
+   el avatar está mal integrado (recorte pegado, bordes difusos), pedí regenerar la 01b con la persona y el producto en la misma foto.
 6. COHERENCIA: el titular dice lo que se ve; las medidas son las de la ficha; el chiste (si hay) se entiende. Si no, menor.
 
 RESPUESTA CORTA (09-Nov: cuatro veredictos se perdieron porque la respuesta era tan larga que se cortó y solo llegó el final).
