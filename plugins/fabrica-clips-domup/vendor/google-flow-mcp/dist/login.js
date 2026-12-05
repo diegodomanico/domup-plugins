@@ -160110,12 +160110,12 @@ var request2 = import_index.default.request;
 var _electron = import_index.default._electron;
 var _android = import_index.default._android;
 
-// ../AppData/Local/Temp/flow-bundle-stage-pv2xF5/browser.js
+// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/browser.js
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
 
-// ../AppData/Local/Temp/flow-bundle-stage-pv2xF5/bridge.js
+// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/bridge.js
 var BRIDGE_JS = String.raw`
 (() => {
   if (window.__flowMcp && window.__flowMcp.version === 3) return 'present';
@@ -160178,7 +160178,7 @@ var BRIDGE_JS = String.raw`
 })()
 `;
 
-// ../AppData/Local/Temp/flow-bundle-stage-pv2xF5/browser.js
+// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/browser.js
 var FLOW_ORIGIN = "https://flow.google.com";
 function optionsFromEnv() {
   const profileDir2 = process.env.FLOW_PROFILE_DIR || join(homedir(), ".google-flow-mcp", "profile");
@@ -160274,6 +160274,18 @@ var FlowBrowser = class {
     }
     throw new Error("unreachable");
   }
+  currentProjectId() {
+    return this.page?.url().match(/\/project\/([0-9a-f-]+)/i)?.[1];
+  }
+  /** Download bytes using Chromium's authenticated context (proxy/cookies/TLS fallback). */
+  async downloadBytes(url, timeoutMs = 3e4) {
+    const page2 = await this.ready();
+    const res = await page2.context().request.get(url, { timeout: timeoutMs });
+    if (!res.ok()) {
+      throw new Error(`Browser download failed (${res.status()}) for ${url.split("?")[0]}`);
+    }
+    return new Uint8Array(await res.body());
+  }
   async close() {
     if (this.opts.cdpUrl)
       return;
@@ -160282,7 +160294,7 @@ var FlowBrowser = class {
   }
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-pv2xF5/login.js
+// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/login.js
 var opts = optionsFromEnv();
 if (opts.cdpUrl) {
   console.log("FLOW_CDP_URL is set: the MCP uses your own Chrome, so no separate login is needed.");

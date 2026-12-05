@@ -21,14 +21,15 @@ La fábrica corre en una **sesión local** (Claude Code o la app de escritorio d
 3. **Solo si falta algo que requiere al vendedor (de a UN paso por vez, con el texto exacto):**
    - **Falta Homebrew en Mac (pide contraseña de la Mac):**
      > «Abrí `${CLAUDE_PLUGIN_ROOT}/instalar/` y hacé doble clic en **`instalar-fabrica.command`** (si macOS pregunta por seguridad la primera vez: clic derecho → Abrir; cuando pida la contraseña de tu Mac, escribila y presioná Enter). Después cerrá y volvé a abrir Claude.»
-   - **Windows pidió permiso de administrador (UAC) o faltó Node antes del doctor:**
-     > «Abrí `${CLAUDE_PLUGIN_ROOT}/instalar/` y hacé doble clic en **`instalar-fabrica.cmd`** (aceptá el permiso si Windows te lo pide). Cuando termine, cerrá y volvé a abrir Claude.»
+   - **Windows pidió permiso de administrador (UAC), antivirus (ej. Avast) bloqueó `instalar-fabrica.cmd`, o faltó Node antes del doctor:**
+     > «Abrí `${CLAUDE_PLUGIN_ROOT}/instalar/` y hacé doble clic en **`instalar-fabrica.cmd`** (aceptá el permiso si Windows te lo pide; si tu antivirus lo pone en cuarentena, restauralo y agregá excepción a la carpeta del plugin). Cuando termine, cerrá y volvé a abrir Claude.»
+   - **Carpeta de Documentos con OneDrive (Windows):** el doctor detecta automáticamente `OneDrive\Documentos\Fabrica DomUP` (o `Documents\Fabrica DomUP`) vía el registro de Windows. Si usás la app de escritorio con carpeta conectada, conectá esa misma carpeta real en el chat antes de empezar un clip.
    - **Falta iniciar sesión de Google en Flow (`flow_sesion` = `falta`):**
      Llamá a `flow_login` para abrir Chrome visible en `flow.google.com` y decile:
      > «Se abrió Google Flow en Chrome. Iniciá sesión ahí con la cuenta de Google que usás para Flow y avisame cuando ya estés adentro.»
-   - **Falta `ELEVENLABS_API_KEY` en `.env.local` (`elevenlabs` = `falta`):**
-     Abrí el archivo directamente desde tu sesión (Windows: `start "" notepad.exe "<DOCS>\Fabrica DomUP\.env.local"`, Mac: `open -a TextEdit "<DOCS>/Fabrica DomUP/.env.local"`) y decile:
-     > «Te abrí `.env.local`. Pegá tu clave de ElevenLabs en `ELEVENLABS_API_KEY=<tu-clave>`, guardá el archivo y cerralo (nunca la pegues en el chat). Cuando termines, avisame.»
+   - **Falta o fue rechazada `ELEVENLABS_API_KEY` en `.env.local` (`elevenlabs` = `falta` | `error`):**
+     Abrí el archivo directamente desde tu sesión (Windows: `start "" notepad.exe "<DOCS>\Fabrica DomUP\.env.local"`, Mac: `open -a TextEdit "<DOCS>/Fabrica DomUP/.env.local"`) y decile (aclarando que para uso comercial corresponde ElevenLabs Starter):
+     > «Te abrí `.env.local`. Pegá tu clave de ElevenLabs en `ELEVENLABS_API_KEY=<tu-clave>` (plan Starter si todavía no tenés cuenta paga), guardá el archivo y cerralo (nunca la pegues en el chat). Cuando termines, avisame.»
 
 ## Tabla de piezas (lo que revisa el doctor)
 

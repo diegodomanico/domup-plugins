@@ -127,6 +127,9 @@ ${CLAUDE_PLUGIN_ROOT}/vendor/shorts-mtl/assets/historial-rechazos.md (las fallas
      (en un techo, una pared, un mueble), el prompt nombra un objeto de referencia de tamaño conocido al lado («about the
      size of a dinner plate next to a standard light switch») y una persona en el mismo plano para comparar. Mejor todavía:
      ese cuadro va en plano cercano (la mano a la par del producto), no en plano general del ambiente.
+   - PRODUCTO DE ASIENTO EN AUTO (05-Dic, cojín coxis de VentiMaku c4): si el producto va sobre un asiento de auto,
+     NUNCA encuadrarlo desde el lado donde el apoyabrazos central lo tapa. Mostrarlo desde una vista lateral despejada o
+     sostenido en manos del personaje antes/después de apoyarlo, con todo el producto visible.
    - ACCIÓN FINA CON LAS MANOS (mismo caso: «aprieta los clips laterales» salió con los clips abiertos). Flow no dibuja bien
      un mecanismo en movimiento. El cuadro muestra un ESTADO, no el gesto: el producto ya colocado, o en la mano antes de
      colocarlo, con el mecanismo como está en la foto real. Si la acción es imprescindible, se elige la foto del producto que

@@ -11,7 +11,9 @@ Replicá la fábrica de DomUP tal cual corre en producción. Nada se simplifica:
 
 ⛔ **ElevenLabs, solo voces** (Diego, 24-Nov). El conector `elevenlabs` también puede generar imágenes y video, pero en la fábrica se usa SOLO para las voces: las imágenes y los videos salen de Google Flow. Si el vendedor pide imágenes o video con ElevenLabs, primero aclarale que eso gasta SUS créditos de ElevenLabs (los mismos de las voces) y esperá su sí explícito antes de generar nada.
 
-## Paso 0 · Chequeo de la cocina (antes de gastar una moneda)
+## Paso 0 · Chequeo único de «cocina lista» (antes de gastar una moneda)
+
+Corré `node "${CLAUDE_PLUGIN_ROOT}/instalar/doctor.mjs" --json` (en sesión local) y verificá `flow_doctor` en Flow. Mostrá siempre al inicio: **versión del plugin instalada** (leída de `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`) y si la actualización automática (`autoupdate`) está activa. **Validá ElevenLabs ANTES de escribir el guion o gastar créditos en Flow:** en sesión local `piezas.elevenlabs === "ok"` (el doctor prueba `GET /v1/user` si hay clave); en `claude.ai` verificando `creative_list_voices`. Si falta o da error, frená acá y resolvelo con `instalar-fabrica` antes del guion.
 
 Verificá y decí en una tabla qué está y qué falta, con el arreglo de cada uno:
 
@@ -51,7 +53,9 @@ En el mismo `clip-<item>/config.json`, apenas arranca el clip (si todavía no ex
 
 **Latido de arranque obligatorio**: apenas tengas `clip_ref` y `plugin_version` (tanto al iniciar como al retomar un clip), llamá a `clip_registrar_paso(cust_id?, clip_ref, paso="inicio", estado="ok", item_id, detalle={ plugin_version })`. Este latido actualiza el estado de fábrica propia en domup.app; si falla, avisá y seguí.
 
-## Paso 1 · La receta
+## Paso 1 · Elegir publicación (si el vendedor no pasó una) y pedir la receta
+
+Si el vendedor pide elegir la publicación «más relevante sin clip», llamá a `clips_estado(cust_id?)` y elegí de **`candidatas_sin_clip.items`**: ya viene filtrada **excluyendo publicaciones con 0 ventas** y ordenada por **ventas de los últimos 30 días y visitas de los últimos 30 días** (nunca propongas una publicación con 0 ventas salvo que toda la cuenta tenga 0 ventas).
 
 Llamá `clip_receta(item_id, cust_id, clip_ref)`. Es la fuente de verdad: trae los 6 bloques de la receta vigente (guion, candado de producto, storyboard, prompts de Flow, montaje y controles), el producto con sus fotos reales y atributos verificados, la marca de terceros que no se puede usar, el elenco con retratos, semillas y `voz_id`, las 2 locaciones con sus 3 placas y su `lock_en`, el vestuario y el logo. Si la receta avisa que el setup no está completo, frená y guiá a completarlo antes de seguir.
 

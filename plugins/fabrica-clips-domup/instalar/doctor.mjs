@@ -605,6 +605,20 @@ export async function ejecutarDoctor(opts = {}) {
       if (autoupdate === 'ok') instaladas.push('autoupdate');
     }
   }
+  if (!soloChequeo && !hookMode && piezas.elevenlabs === 'ok') {
+    const elKey = String(leerEnvLocal(envFile).ELEVENLABS_API_KEY || '').trim();
+    if (elKey) {
+      try {
+        const rEl = await fetch('https://api.elevenlabs.io/v1/user', {
+          headers: { 'xi-api-key': elKey },
+          signal: AbortSignal.timeout(4000),
+        });
+        if (rEl.status === 401 || rEl.status === 403) {
+          piezas.elevenlabs = 'error';
+        }
+      } catch { /* sin red no invalidar una clave cargada */ }
+    }
+  }
 
   // 3. Instalaciones pesadas (winget / brew / npm -g / venv / pip): NUNCA bloquean --hook ni reintentan fallos <24h
   const pesadasFaltantes = ['ffmpeg', 'python', 'node', 'chrome', 'hyperframes', 'python_libs'].filter((k) => piezas[k] !== 'ok');
@@ -727,7 +741,9 @@ export async function ejecutarDoctor(opts = {}) {
     }
   }
 
-  if (piezas.elevenlabs !== 'ok') {
+  if (piezas.elevenlabs === 'error') {
+    pasosUsuario.push('Tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local fue rechazada por ElevenLabs (revisala o generá una nueva en ElevenLabs antes del guion, nunca en el chat).');
+  } else if (piezas.elevenlabs !== 'ok') {
     pasosUsuario.push('Pegá tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local (nunca en el chat).');
   }
   if (piezas.version !== 'ok') {

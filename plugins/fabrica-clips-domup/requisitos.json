@@ -1,4 +1,4 @@
 {
-  "version_minima": "1.261205.340",
-  "motivo": "Corrección del conector de Flow para el layout compacto (CLIPS-C90: interruptor Flow Agent en barra inferior, desplegable de proporción, flow_doctor y registro de flow_build; incluye CLIPS-C91)"
+  "version_minima": "1.261205.375",
+  "motivo": "Corrección de revisores con logo/candado y numeración por escena, candidatas sin 0 ventas, y descarga robusta en Flow (CLIPS-C93; incluye C90 y C91)"
 }

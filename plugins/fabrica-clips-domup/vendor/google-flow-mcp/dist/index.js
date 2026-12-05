@@ -181517,12 +181517,12 @@ var request2 = import_index2.default.request;
 var _electron = import_index2.default._electron;
 var _android = import_index2.default._android;
 
-// ../AppData/Local/Temp/flow-bundle-stage-pv2xF5/browser.js
+// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/browser.js
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { mkdirSync as mkdirSync2 } from "node:fs";
 
-// ../AppData/Local/Temp/flow-bundle-stage-pv2xF5/bridge.js
+// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/bridge.js
 var BRIDGE_JS = String.raw`
 (() => {
   if (window.__flowMcp && window.__flowMcp.version === 3) return 'present';
@@ -181585,7 +181585,7 @@ var BRIDGE_JS = String.raw`
 })()
 `;
 
-// ../AppData/Local/Temp/flow-bundle-stage-pv2xF5/browser.js
+// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/browser.js
 var FLOW_ORIGIN = "https://flow.google.com";
 function optionsFromEnv() {
   const profileDir2 = process.env.FLOW_PROFILE_DIR || join(homedir(), ".google-flow-mcp", "profile");
@@ -181681,6 +181681,18 @@ var FlowBrowser = class {
     }
     throw new Error("unreachable");
   }
+  currentProjectId() {
+    return this.page?.url().match(/\/project\/([0-9a-f-]+)/i)?.[1];
+  }
+  /** Download bytes using Chromium's authenticated context (proxy/cookies/TLS fallback). */
+  async downloadBytes(url, timeoutMs = 3e4) {
+    const page = await this.ready();
+    const res = await page.context().request.get(url, { timeout: timeoutMs });
+    if (!res.ok()) {
+      throw new Error(`Browser download failed (${res.status()}) for ${url.split("?")[0]}`);
+    }
+    return new Uint8Array(await res.body());
+  }
   async close() {
     if (this.opts.cdpUrl)
       return;
@@ -181689,12 +181701,90 @@ var FlowBrowser = class {
   }
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-pv2xF5/flow.js
+// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/flow.js
 import { appendFileSync, copyFileSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { basename, extname, join as join3, resolve } from "node:path";
+import { tmpdir as tmpdir2 } from "node:os";
+import { basename, extname, join as join4, resolve as resolve2 } from "node:path";
 
-// ../AppData/Local/Temp/flow-bundle-stage-pv2xF5/protocol.js
+// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/export.js
+import { spawn } from "node:child_process";
+import { mkdirSync as mkdirSync3, createWriteStream, writeFileSync } from "node:fs";
+import { join as join2, resolve } from "node:path";
+import { homedir as homedir2, tmpdir } from "node:os";
+import { Readable } from "node:stream";
+import { pipeline as pipeline2 } from "node:stream/promises";
+var defaultOutDir = () => process.env.FLOW_OUTPUT_DIR || join2(homedir2(), "FlowExports");
+async function downloadTo(url, fileName, outDir, opts) {
+  const dir = resolve(outDir ?? defaultOutDir());
+  mkdirSync3(dir, { recursive: true });
+  const path = join2(dir, fileName);
+  const fetchFn = opts?.fetchImpl ?? fetch;
+  const timeoutMs = opts?.timeoutMs ?? 3e4;
+  let lastErr;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const r = await fetchFn(url, { signal: AbortSignal.timeout(timeoutMs) });
+      if (!r.ok || !r.body) {
+        throw new Error(`Download failed (${r.status}) for ${url.split("?")[0]}`);
+      }
+      await pipeline2(Readable.fromWeb(r.body), createWriteStream(path));
+      return path;
+    } catch (err) {
+      lastErr = err;
+      if (attempt === 0)
+        await new Promise((res) => setTimeout(res, 700));
+    }
+  }
+  if (opts?.fallback) {
+    const bytes = await opts.fallback(url);
+    writeFileSync(path, bytes);
+    return path;
+  }
+  throw lastErr instanceof Error ? lastErr : new Error(String(lastErr || "Download failed"));
+}
+function run(cmd, args) {
+  return new Promise((res, rej) => {
+    const p = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
+    let out = "";
+    let err = "";
+    p.stdout.on("data", (d) => out += d);
+    p.stderr.on("data", (d) => err += d);
+    p.on("error", (e) => rej(new Error(`${cmd} not available: ${e.message}. Install ffmpeg and make sure it is on PATH.`)));
+    p.on("close", (code) => code === 0 ? res(out) : rej(new Error(`${cmd} exited ${code}: ${err.slice(-800)}`)));
+  });
+}
+async function probe2(path) {
+  const out = await run("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,width,height", "-of", "json", path]);
+  const streams = JSON.parse(out).streams;
+  const v = streams.find((s) => s.codec_type === "video");
+  return { width: v?.width ?? 720, height: v?.height ?? 1280, hasAudio: streams.some((s) => s.codec_type === "audio") };
+}
+async function exportScene(urls, o) {
+  const work = join2(tmpdir(), `flow-mcp-${Date.now()}`);
+  mkdirSync3(work, { recursive: true });
+  const raw = await Promise.all(urls.map((u, i) => downloadTo(u, `clip${String(i).padStart(3, "0")}.mp4`, work)));
+  const first = await probe2(raw[0]);
+  const W = o.width ?? first.width;
+  const H = o.height ?? first.height;
+  const norm = [];
+  for (const [i, f] of raw.entries()) {
+    const info = await probe2(f);
+    const out = join2(work, `norm${String(i).padStart(3, "0")}.mp4`);
+    const vf = `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24`;
+    const args = info.hasAudio ? ["-y", "-i", f, "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-video_track_timescale", "24000", "-c:a", "aac", "-ar", "48000", "-ac", "2", out] : ["-y", "-i", f, "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-shortest", "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-video_track_timescale", "24000", "-c:a", "aac", "-ar", "48000", "-ac", "2", out];
+    await run("ffmpeg", args);
+    norm.push(out);
+  }
+  const list = join2(work, "list.txt");
+  writeFileSync(list, norm.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join("\n"));
+  const dir = resolve(o.outDir ?? defaultOutDir());
+  mkdirSync3(dir, { recursive: true });
+  const outPath = join2(dir, `${o.name}.mp4`);
+  await run("ffmpeg", ["-y", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", "-movflags", "+faststart", outPath]);
+  return { path: outPath, clips: urls.length, width: W, height: H };
+}
+
+// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/protocol.js
 var RPC = {
   // projects
   listProjects: "UpteDb",
@@ -182107,10 +182197,10 @@ function extractA2uiText(raw) {
   return [...new Set(out)].join("\n");
 }
 
-// ../AppData/Local/Temp/flow-bundle-stage-pv2xF5/ui.js
-import { mkdirSync as mkdirSync3, writeFileSync } from "node:fs";
-import { homedir as homedir2 } from "node:os";
-import { join as join2 } from "node:path";
+// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/ui.js
+import { mkdirSync as mkdirSync4, writeFileSync as writeFileSync2 } from "node:fs";
+import { homedir as homedir3 } from "node:os";
+import { join as join3 } from "node:path";
 var GEN_RPCS = /rpcids=(MZZa6b|YhhmEf|eb1hJf|nprQif|jIps6|fZytfe|ogiZ0b)\b/;
 var STREAM_CHAT = /FlowCreationAgentService\/StreamChat/;
 var AGENT_LAYOUT_OPT_OUT_KEY = "flow-agent-centric-layout-opted-out";
@@ -182500,10 +182590,10 @@ var FlowUi = class {
   /** Guarda una captura de la pantalla en ~/.google-flow-mcp/capturas y devuelve solo el nombre del archivo. */
   async saveFailureScreenshot(prefijo) {
     try {
-      const dir = join2(homedir2(), ".google-flow-mcp", "capturas");
-      mkdirSync3(dir, { recursive: true });
+      const dir = join3(homedir3(), ".google-flow-mcp", "capturas");
+      mkdirSync4(dir, { recursive: true });
       const nombre = `${prefijo}-${(/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-")}.png`;
-      writeFileSync(join2(dir, nombre), await this.page.screenshot({ type: "png" }));
+      writeFileSync2(join3(dir, nombre), await this.page.screenshot({ type: "png" }));
       return nombre;
     } catch {
       return "(no se pudo guardar la captura)";
@@ -183056,7 +183146,7 @@ var FlowUi = class {
   }
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-pv2xF5/flow.js
+// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/flow.js
 var MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 var VALID_UPLOAD_EXT = /* @__PURE__ */ new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
 var FlowError = class extends Error {
@@ -183066,7 +183156,7 @@ var FlowError = class extends Error {
     this.details = details;
   }
 };
-var DIR_CONTADOR = process.env.FLOW_CONTADOR_DIR || join3(process.cwd(), ".flow-contador").split(String.fromCharCode(92)).join("/");
+var DIR_CONTADOR = process.env.FLOW_CONTADOR_DIR || join4(process.cwd(), ".flow-contador").split(String.fromCharCode(92)).join("/");
 var TOPE_IMAGENES = Number(process.env.FLOW_TOPE_IMAGENES_DIA ?? 1e3);
 function cuentaFlow() {
   if (process.env.FLOW_CUENTA)
@@ -183078,7 +183168,7 @@ function cuentaFlow() {
     return "fotos-b";
   return b;
 }
-var rutaContador = () => join3(DIR_CONTADOR, `flow-imagenes-${cuentaFlow()}.jsonl`);
+var rutaContador = () => join4(DIR_CONTADOR, `flow-imagenes-${cuentaFlow()}.jsonl`);
 function imagenes24h() {
   try {
     const desde = Date.now() - 24 * 36e5;
@@ -183139,7 +183229,7 @@ var FlowClient = class {
     const r = await this.browser.evaluate("rpc", rpcId, payload, sourcePath);
     if (r.error) {
       const code = Array.isArray(r.error) ? r.error[0] : r.error;
-      const hint = code === 3 ? " (INVALID_ARGUMENT: payload rejected; Flow may have changed its API)" : code === 7 ? " (PERMISSION_DENIED)" : code === 8 ? " (RESOURCE_EXHAUSTED: out of credits or rate limited)" : code === "NOT_SIGNED_IN" ? " (sign in to flow.google.com in the MCP browser)" : "";
+      const hint = code === 3 ? " (INVALID_ARGUMENT: payload rejected; Flow may have changed its API)" : code === 5 ? " (NOT_FOUND: media_id no encontrado; si pasaste workflowId, pas\xE1 media_id o project_id)" : code === 7 ? " (PERMISSION_DENIED)" : code === 8 ? " (RESOURCE_EXHAUSTED: out of credits or rate limited)" : code === "NOT_SIGNED_IN" ? " (sign in to flow.google.com in the MCP browser)" : "";
       throw new FlowError(`Flow RPC ${rpcId} failed: ${JSON.stringify(r.error)}${hint}`, r.raw);
     }
     return r.data;
@@ -183422,8 +183512,47 @@ var FlowClient = class {
       }
     });
   }
-  async getMedia(mediaId) {
-    return parseMedia(await this.rpc(RPC.getMedia, [mediaId]));
+  async getMedia(mediaId, projectId2) {
+    const cleanId = String(mediaId ?? "").trim();
+    if (!cleanId)
+      throw new FlowError("media_id vac\xEDo.");
+    const srcPath = projectId2 ? `/project/${projectId2}` : void 0;
+    try {
+      return parseMedia(await this.rpc(RPC.getMedia, [cleanId], srcPath));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!/failed:\s*\[5\]/i.test(msg))
+        throw err;
+      await sleep(1200);
+      try {
+        return parseMedia(await this.rpc(RPC.getMedia, [cleanId], srcPath));
+      } catch (err2) {
+        const msg2 = err2 instanceof Error ? err2.message : String(err2);
+        if (!/failed:\s*\[5\]/i.test(msg2))
+          throw err2;
+        const pid = projectId2 || this.browser.currentProjectId?.();
+        if (pid) {
+          const c = await this.contents(pid).catch(() => null);
+          const matchWf = c?.workflows?.find((w) => w.workflowId === cleanId && w.mediaId);
+          const matchMed = c?.media?.find((m) => m.workflowId === cleanId && m.mediaId);
+          const resolvedId = matchWf?.mediaId || matchMed?.mediaId;
+          if (resolvedId && resolvedId !== cleanId) {
+            return parseMedia(await this.rpc(RPC.getMedia, [resolvedId], `/project/${pid}`));
+          }
+        }
+        throw err2;
+      }
+    }
+  }
+  async downloadMedia(mediaId, outDir, projectId2) {
+    const m = await this.getMedia(mediaId, projectId2);
+    const url = m.videoUrl ?? m.imageUrl;
+    if (!url)
+      throw new FlowError("This media has no downloadable URL yet (still generating?).");
+    const finalId = m.mediaId || mediaId;
+    return downloadTo(url, finalId + (m.videoUrl ? ".mp4" : ".png"), outDir, {
+      fallback: (u) => this.browser.downloadBytes(u)
+    });
   }
   /** Upload local image files into a Flow project via the shared browser tab. */
   async uploadImages(o) {
@@ -183443,7 +183572,7 @@ var FlowClient = class {
         errores.push({ path: origPath, error: "Empty file path." });
         continue;
       }
-      const absPath = resolve(origPath);
+      const absPath = resolve2(origPath);
       let targetName;
       if (o.names) {
         const raw = String(o.names[i] ?? "").trim();
@@ -183522,9 +183651,9 @@ var FlowClient = class {
       let tmpDir;
       try {
         if (o.names || toUpload.some((u) => basename(u.absPath) !== u.targetName)) {
-          tmpDir = mkdtempSync(join3(tmpdir(), "flow-upload-"));
+          tmpDir = mkdtempSync(join4(tmpdir2(), "flow-upload-"));
           for (const u of toUpload) {
-            const dst = join3(tmpDir, u.targetName);
+            const dst = join4(tmpDir, u.targetName);
             copyFileSync(u.absPath, dst);
             u.uploadPath = dst;
           }
@@ -183769,67 +183898,7 @@ var FlowClient = class {
   static _uuid = newUuid;
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-pv2xF5/export.js
-import { spawn } from "node:child_process";
-import { mkdirSync as mkdirSync4, createWriteStream, writeFileSync as writeFileSync2 } from "node:fs";
-import { join as join4, resolve as resolve2 } from "node:path";
-import { homedir as homedir3, tmpdir as tmpdir2 } from "node:os";
-import { Readable } from "node:stream";
-import { pipeline as pipeline2 } from "node:stream/promises";
-var defaultOutDir = () => process.env.FLOW_OUTPUT_DIR || join4(homedir3(), "FlowExports");
-async function downloadTo(url, fileName, outDir) {
-  const dir = resolve2(outDir ?? defaultOutDir());
-  mkdirSync4(dir, { recursive: true });
-  const path = join4(dir, fileName);
-  const r = await fetch(url);
-  if (!r.ok || !r.body)
-    throw new Error(`Download failed (${r.status}) for ${url.split("?")[0]}`);
-  await pipeline2(Readable.fromWeb(r.body), createWriteStream(path));
-  return path;
-}
-function run(cmd, args) {
-  return new Promise((res, rej) => {
-    const p = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
-    let out = "";
-    let err = "";
-    p.stdout.on("data", (d) => out += d);
-    p.stderr.on("data", (d) => err += d);
-    p.on("error", (e) => rej(new Error(`${cmd} not available: ${e.message}. Install ffmpeg and make sure it is on PATH.`)));
-    p.on("close", (code) => code === 0 ? res(out) : rej(new Error(`${cmd} exited ${code}: ${err.slice(-800)}`)));
-  });
-}
-async function probe2(path) {
-  const out = await run("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,width,height", "-of", "json", path]);
-  const streams = JSON.parse(out).streams;
-  const v = streams.find((s) => s.codec_type === "video");
-  return { width: v?.width ?? 720, height: v?.height ?? 1280, hasAudio: streams.some((s) => s.codec_type === "audio") };
-}
-async function exportScene(urls, o) {
-  const work = join4(tmpdir2(), `flow-mcp-${Date.now()}`);
-  mkdirSync4(work, { recursive: true });
-  const raw = await Promise.all(urls.map((u, i) => downloadTo(u, `clip${String(i).padStart(3, "0")}.mp4`, work)));
-  const first = await probe2(raw[0]);
-  const W = o.width ?? first.width;
-  const H = o.height ?? first.height;
-  const norm = [];
-  for (const [i, f] of raw.entries()) {
-    const info = await probe2(f);
-    const out = join4(work, `norm${String(i).padStart(3, "0")}.mp4`);
-    const vf = `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24`;
-    const args = info.hasAudio ? ["-y", "-i", f, "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-video_track_timescale", "24000", "-c:a", "aac", "-ar", "48000", "-ac", "2", out] : ["-y", "-i", f, "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-shortest", "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-video_track_timescale", "24000", "-c:a", "aac", "-ar", "48000", "-ac", "2", out];
-    await run("ffmpeg", args);
-    norm.push(out);
-  }
-  const list = join4(work, "list.txt");
-  writeFileSync2(list, norm.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join("\n"));
-  const dir = resolve2(o.outDir ?? defaultOutDir());
-  mkdirSync4(dir, { recursive: true });
-  const outPath = join4(dir, `${o.name}.mp4`);
-  await run("ffmpeg", ["-y", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", "-movflags", "+faststart", outPath]);
-  return { path: outPath, clips: urls.length, width: W, height: H };
-}
-
-// ../AppData/Local/Temp/flow-bundle-stage-pv2xF5/index.js
+// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/index.js
 var browser = new FlowBrowser(optionsFromEnv());
 var flow = new FlowClient(browser);
 var DEFAULT_MAX_CREDITS = Number(process.env.FLOW_MAX_CREDITS_PER_CALL ?? 20);
@@ -184064,9 +184133,9 @@ server2.registerTool("flow_video_status", {
 server2.registerTool("flow_get_media", {
   title: "Get media",
   description: "An image or video with a fresh signed URL.",
-  inputSchema: { media_id: external_exports.string() },
+  inputSchema: { media_id: external_exports.string(), project_id: projectId.optional() },
   annotations: { readOnlyHint: true }
-}, wrap(({ media_id }) => flow.getMedia(media_id)));
+}, wrap(({ media_id, project_id }) => flow.getMedia(media_id, project_id)));
 server2.registerTool("flow_upload_image", {
   title: "Upload images to project",
   description: "Upload 1 to 20 local image files (max 20 MB each) into a Flow project library using the shared browser session. Returns { subidas, errores }.",
@@ -184079,14 +184148,10 @@ server2.registerTool("flow_upload_image", {
 server2.registerTool("flow_download_media", {
   title: "Download media",
   description: "Download an image or video to a local file. Returns the path.",
-  inputSchema: { media_id: external_exports.string(), out_dir: external_exports.string().optional() }
-}, wrap(async ({ media_id, out_dir }) => {
-  const m = await flow.getMedia(media_id);
-  const url = m.videoUrl ?? m.imageUrl;
-  if (!url)
-    throw new FlowError("This media has no downloadable URL yet (still generating?).");
-  return { path: await downloadTo(url, media_id + (m.videoUrl ? ".mp4" : ".png"), out_dir) };
-}));
+  inputSchema: { media_id: external_exports.string(), out_dir: external_exports.string().optional(), project_id: projectId.optional() }
+}, wrap(async ({ media_id, out_dir, project_id }) => ({
+  path: await flow.downloadMedia(media_id, out_dir, project_id)
+})));
 server2.registerTool("flow_create_scene", {
   title: "Create scene",
   description: "Create an empty scene (timeline) in a project.",

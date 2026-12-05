@@ -186,15 +186,15 @@ export function guardiaAnimacion(dir) {
     if (Object.keys(p).some((k) => !['escena', 'personaje'].includes(k))) malos.push(`placa de ${p.personaje}: lleva solo escena y personaje (el nombre sale del elenco; sin edad ni rol)`);
   });
   (a.chips || []).forEach((c) => {
-    if (c.big && String(c.txt).split(/<br\s*\/?>/).some((l) => l.length > 14)) malos.push(`chip «${c.txt}»: más de 14 letras por renglón`);
-    if (PROHIBIDO.test(c.txt)) malos.push(`chip «${c.txt}»: promete o deriva afuera`);
+    if (c.big && String(c.txt).split(/<br\s*\/?>/).some((l) => l.length > 14)) malos.push(`chip «${c.txt}»: cada renglón con <br> debe tener <= 14 letras (acortalo o agregá <br>)`);
+    if (PROHIBIDO.test(c.txt)) malos.push(`chip «${c.txt}»: promete o deriva afuera (sacá precio/envío/redes)`);
   });
-  if ((a.chips || []).length > 7) malos.push('más de 7 chips');
+  if ((a.chips || []).length > 7) malos.push('más de 7 chips (dejá como máximo 7, uno por escena)');
   // Capa de TEXTO del triple gancho (30-Oct, espejo de Lemirk: el plan la omitió y la frenó el revisor de sentido al final).
   { const c1 = (a.chips || []).find((c) => c.escena === 1);
-    if (!c1 || !c1.big) malos.push('escena 1: falta el chip «big» del gancho (capa de texto: 3 a 7 palabras que afilan la primera frase sin repetirla)');
-    else { const n = String(c1.txt).replace(/<br\s*\/?>/g, ' ').trim().split(/\s+/).length; if (n < 2 || n > 7) malos.push(`chip del gancho «${c1.txt}»: ${n} palabras; van de 3 a 7`); } }
-  (a.chips || []).forEach((c) => { if (String(c.txt).replace(/<br\s*\/?>/g, ' ').length > 20) malos.push(`chip «${c.txt}»: más de 20 caracteres (ep04)`); });
+    if (!c1 || !c1.big) malos.push('escena 1: falta el chip «big: true» del gancho en chips[] (3 a 7 palabras, <= 20 caracteres, ej. { "escena": 1, "txt": "¿SIGUE DOLOR?", "big": true })');
+    else { const n = String(c1.txt).replace(/<br\s*\/?>/g, ' ').trim().split(/\s+/).length; if (n < 2 || n > 7) malos.push(`chip del gancho «${c1.txt}»: tiene ${n} palabras; dejalo entre 2 y 7 palabras (ideal 3 a 5) y <= 20 caracteres`); } }
+  (a.chips || []).forEach((c) => { const len = String(c.txt).replace(/<br\s*\/?>/g, ' ').length; if (len > 20) malos.push(`chip «${c.txt}»: tiene ${len} caracteres (máximo 20 caracteres visibles para que entre en 9:16; acortá a <= 20 caracteres)`); });
   const porEscena = {}; (a.chips || []).forEach((c) => { porEscena[c.escena] = (porEscena[c.escena] || 0) + 1; });
   Object.entries(porEscena).forEach(([n, k]) => { if (k > 1) malos.push(`escena ${n}: ${k} chips; uno por escena`); });
   const conChip = new Set((a.chips || []).map((c) => c.escena));

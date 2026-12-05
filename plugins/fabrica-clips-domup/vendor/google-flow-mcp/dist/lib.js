@@ -31892,7 +31892,7 @@ ${end.comment}` : end.comment;
           polyfills(fs8);
           fs8.gracefulify = patch;
           fs8.createReadStream = createReadStream;
-          fs8.createWriteStream = createWriteStream;
+          fs8.createWriteStream = createWriteStream2;
           var fs$readFile = fs8.readFile;
           fs8.readFile = readFile;
           function readFile(path4, options2, cb) {
@@ -32104,7 +32104,7 @@ ${end.comment}` : end.comment;
           function createReadStream(path4, options2) {
             return new fs8.ReadStream(path4, options2);
           }
-          function createWriteStream(path4, options2) {
+          function createWriteStream2(path4, options2) {
             return new fs8.WriteStream(path4, options2);
           }
           var fs$open = fs8.open;
@@ -50445,22 +50445,22 @@ ${end.comment}` : end.comment;
     minimatch.escape = escape2;
     minimatch.unescape = unescape2;
     var import_node_process7 = __toESM3(__require("node:process"), 1);
-    var import_node_path4 = __toESM3(__require("node:path"), 1);
+    var import_node_path5 = __toESM3(__require("node:path"), 1);
     var import_node_url = __require("node:url");
     var import_node_child_process7 = __toESM3(__require("node:child_process"), 1);
     var import_promises2 = __toESM3(__require("node:fs/promises"), 1);
     var import_node_util2 = __require("node:util");
     var import_node_child_process2 = __toESM3(__require("node:child_process"), 1);
-    var import_promises = __toESM3(__require("node:fs/promises"), 1);
+    var import_promises3 = __toESM3(__require("node:fs/promises"), 1);
     var import_node_process = __toESM3(__require("node:process"), 1);
-    var import_node_os4 = __toESM3(__require("node:os"), 1);
+    var import_node_os5 = __toESM3(__require("node:os"), 1);
     var import_node_fs32 = __toESM3(__require("node:fs"), 1);
     var import_node_fs22 = __toESM3(__require("node:fs"), 1);
-    var import_node_fs4 = __toESM3(__require("node:fs"), 1);
+    var import_node_fs5 = __toESM3(__require("node:fs"), 1);
     var isDockerCached;
     function hasDockerEnv() {
       try {
-        import_node_fs4.default.statSync("/.dockerenv");
+        import_node_fs5.default.statSync("/.dockerenv");
         return true;
       } catch {
         return false;
@@ -50468,7 +50468,7 @@ ${end.comment}` : end.comment;
     }
     function hasDockerCGroup() {
       try {
-        return import_node_fs4.default.readFileSync("/proc/self/cgroup", "utf8").includes("docker");
+        return import_node_fs5.default.readFileSync("/proc/self/cgroup", "utf8").includes("docker");
       } catch {
         return false;
       }
@@ -50498,7 +50498,7 @@ ${end.comment}` : end.comment;
       if (import_node_process.default.platform !== "linux") {
         return false;
       }
-      if (import_node_os4.default.release().toLowerCase().includes("microsoft")) {
+      if (import_node_os5.default.release().toLowerCase().includes("microsoft")) {
         if (isInsideContainer()) {
           return false;
         }
@@ -50572,14 +50572,14 @@ ${end.comment}` : end.comment;
         const configFilePath = "/etc/wsl.conf";
         let isConfigFileExists = false;
         try {
-          await import_promises.default.access(configFilePath, import_promises.constants.F_OK);
+          await import_promises3.default.access(configFilePath, import_promises3.constants.F_OK);
           isConfigFileExists = true;
         } catch {
         }
         if (!isConfigFileExists) {
           return defaultMountPoint;
         }
-        const configContent = await import_promises.default.readFile(configFilePath, { encoding: "utf8" });
+        const configContent = await import_promises3.default.readFile(configFilePath, { encoding: "utf8" });
         const parsedMountPoint = parseMountPointFromConfig(configContent);
         if (parsedMountPoint === void 0) {
           return defaultMountPoint;
@@ -50599,7 +50599,7 @@ ${end.comment}` : end.comment;
       canAccessPowerShellPromise ??= (async () => {
         try {
           const psPath = await powerShellPath2();
-          await import_promises.default.access(psPath, import_promises.constants.X_OK);
+          await import_promises3.default.access(psPath, import_promises3.constants.X_OK);
           return true;
         } catch {
           return false;
@@ -50746,8 +50746,8 @@ tell application "System Events" to get value of property list item "CFBundleNam
     var is_in_ssh_default = isInSsh;
     var import_meta = {};
     var fallbackAttemptSymbol = /* @__PURE__ */ Symbol("fallbackAttempt");
-    var __dirname2 = import_meta.url ? import_node_path4.default.dirname((0, import_node_url.fileURLToPath)(import_meta.url)) : "";
-    var localXdgOpenPath = import_node_path4.default.join(__dirname2, "xdg-open");
+    var __dirname2 = import_meta.url ? import_node_path5.default.dirname((0, import_node_url.fileURLToPath)(import_meta.url)) : "";
+    var localXdgOpenPath = import_node_path5.default.join(__dirname2, "xdg-open");
     var { platform, arch } = import_node_process7.default;
     var tryEachApp = async (apps2, opener) => {
       if (apps2.length === 0) {
@@ -54550,8 +54550,8 @@ Expecting one of '${allowedValues.join("', '")}'`);
     var import_promises5 = __require("fs/promises");
     var import_events18 = __require("events");
     var sysPath2 = __toESM3(__require("path"), 1);
-    var import_promises3 = __require("node:fs/promises");
-    var import_node_stream = __require("node:stream");
+    var import_promises32 = __require("node:fs/promises");
+    var import_node_stream2 = __require("node:stream");
     var import_node_path32 = __require("node:path");
     var EntryTypes = {
       FILE_TYPE: "files",
@@ -54606,7 +54606,7 @@ Expecting one of '${allowedValues.join("', '")}'`);
       }
       return emptyFn;
     };
-    var ReaddirpStream = class extends import_node_stream.Readable {
+    var ReaddirpStream = class extends import_node_stream2.Readable {
       constructor(options2 = {}) {
         super({
           objectMode: true,
@@ -54617,7 +54617,7 @@ Expecting one of '${allowedValues.join("', '")}'`);
         const { root, type: type3 } = opts;
         this._fileFilter = normalizeFilter(opts.fileFilter);
         this._directoryFilter = normalizeFilter(opts.directoryFilter);
-        const statMethod = opts.lstat ? import_promises3.lstat : import_promises3.stat;
+        const statMethod = opts.lstat ? import_promises32.lstat : import_promises32.stat;
         if (wantBigintFsStats) {
           this._stat = (path4) => statMethod(path4, { bigint: true });
         } else {
@@ -54688,7 +54688,7 @@ Expecting one of '${allowedValues.join("', '")}'`);
       async _exploreDir(path4, depth) {
         let files;
         try {
-          files = await (0, import_promises3.readdir)(path4, this._rdOptions);
+          files = await (0, import_promises32.readdir)(path4, this._rdOptions);
         } catch (error51) {
           this._onError(error51);
         }
@@ -54726,8 +54726,8 @@ Expecting one of '${allowedValues.join("', '")}'`);
         if (stats && stats.isSymbolicLink()) {
           const full = entry.fullPath;
           try {
-            const entryRealPath = await (0, import_promises3.realpath)(full);
-            const entryRealPathStats = await (0, import_promises3.lstat)(entryRealPath);
+            const entryRealPath = await (0, import_promises32.realpath)(full);
+            const entryRealPathStats = await (0, import_promises32.lstat)(entryRealPath);
             if (entryRealPathStats.isFile()) {
               return "file";
             }
@@ -82144,7 +82144,7 @@ data: ${JSON.stringify(message)}
     };
     var import_cross_spawn = __toESM3(require_cross_spawn(), 1);
     var import_node_process9 = __toESM3(__require("node:process"), 1);
-    var import_node_stream2 = __require("node:stream");
+    var import_node_stream22 = __require("node:stream");
     var ReadBuffer = class {
       append(chunk) {
         this._buffer = this._buffer ? Buffer.concat([this._buffer, chunk]) : chunk;
@@ -82208,7 +82208,7 @@ data: ${JSON.stringify(message)}
         this._stderrStream = null;
         this._serverParams = server2;
         if (server2.stderr === "pipe" || server2.stderr === "overlapped") {
-          this._stderrStream = new import_node_stream2.PassThrough();
+          this._stderrStream = new import_node_stream22.PassThrough();
         }
       }
       /**
@@ -87582,8 +87582,8 @@ ${escaped2}
         return { promise: Promise.resolve(), dispose: () => {
         } };
       let dispose;
-      const promise = new Promise((resolve2) => {
-        const onAbort = () => resolve2();
+      const promise = new Promise((resolve3) => {
+        const onAbort = () => resolve3();
         signal.addEventListener("abort", onAbort, { once: true });
         dispose = () => signal.removeEventListener("abort", onAbort);
       });
@@ -87603,14 +87603,14 @@ ${escaped2}
         "use strict";
         ManualPromise = class extends Promise {
           constructor() {
-            let resolve2;
+            let resolve3;
             let reject;
             super((f, r) => {
-              resolve2 = f;
+              resolve3 = f;
               reject = r;
             });
             this._isDone = false;
-            this._resolve = resolve2;
+            this._resolve = resolve3;
             this._reject = reject;
           }
           isDone() {
@@ -88773,10 +88773,10 @@ ${escaped2}
         cb().then((result2) => {
           return { result: result2, timedOut: false };
         }),
-        new Promise((resolve2) => {
+        new Promise((resolve3) => {
           if (!deadline)
             return;
-          timer = setTimeout(() => resolve2({ timedOut: true }), Math.max(0, deadline - monotonicTime()));
+          timer = setTimeout(() => resolve3({ timedOut: true }), Math.max(0, deadline - monotonicTime()));
         })
       ]).finally(() => {
         clearTimeout(timer);
@@ -91737,8 +91737,8 @@ ${escaped2}
               var info = getWasmImports();
               var instantiateWasm = Module2["instantiateWasm"];
               if (instantiateWasm) {
-                return new Promise((resolve2) => {
-                  instantiateWasm(info, (inst) => resolve2(receiveInstance(inst)));
+                return new Promise((resolve3) => {
+                  instantiateWasm(info, (inst) => resolve3(receiveInstance(inst)));
                 });
               }
               wasmBinaryFile ??= findWasmBinary();
@@ -91894,7 +91894,7 @@ ${escaped2}
               var setStatus = Module2["setStatus"];
               if (setStatus) {
                 setStatus("Running...");
-                await new Promise((resolve2) => setTimeout(resolve2, 1));
+                await new Promise((resolve3) => setTimeout(resolve3, 1));
                 setTimeout(setStatus, 1, "");
               }
               if (ABORT) return;
@@ -92592,7 +92592,7 @@ ${escaped2}
         import_os2 = __toESM(__require("os"));
         import_path3 = __toESM(__require("path"));
         init_crypto();
-        existsAsync = (path67) => new Promise((resolve2) => import_fs3.default.stat(path67, (err) => resolve2(!err)));
+        existsAsync = (path67) => new Promise((resolve3) => import_fs3.default.stat(path67, (err) => resolve3(!err)));
         UNIX_SOCKET_PATH_MAX = 103;
       }
     });
@@ -93005,9 +93005,9 @@ ${lines.join("\n")}`;
       return error;
     }
     async function createSocket(host, port) {
-      return new Promise((resolve2, reject) => {
+      return new Promise((resolve3, reject) => {
         const socket = import_net.default.createConnection({ host, port, ...happyEyeballsOptions });
-        socket.on("connect", () => resolve2(socket));
+        socket.on("connect", () => resolve3(socket));
         socket.on("error", (error) => reject(flattenAggregateError(error)));
       });
     }
@@ -93051,7 +93051,7 @@ ${lines.join("\n")}`;
       return statusCode >= 200 && statusCode < 404;
     }
     async function httpStatusCode(url3, ignoreHTTPSErrors, onLog, onStdErr) {
-      return new Promise((resolve2) => {
+      return new Promise((resolve3) => {
         onLog?.(`HTTP GET: ${url3}`);
         httpRequest({
           url: url3.toString(),
@@ -93061,12 +93061,12 @@ ${lines.join("\n")}`;
           res.resume();
           const statusCode = res.statusCode ?? 0;
           onLog?.(`HTTP Status: ${statusCode}`);
-          resolve2(statusCode);
+          resolve3(statusCode);
         }, (error) => {
           if (error.code === "DEPTH_ZERO_SELF_SIGNED_CERT")
             onStdErr?.(`[WebServer] Self-signed certificate detected. Try adding ignoreHTTPSErrors: true to config.webServer.`);
           onLog?.(`Error while checking if ${url3} is available: ${error.message}`);
-          resolve2(0);
+          resolve3(0);
         });
       });
     }
@@ -94250,15 +94250,15 @@ ${lines.join("\n")}`;
     });
     function spawnAsync(cmd, args, options2 = {}) {
       const process2 = (0, import_child_process.spawn)(cmd, args, Object.assign({ windowsHide: true }, options2));
-      return new Promise((resolve2) => {
+      return new Promise((resolve3) => {
         let stdout = "";
         let stderr = "";
         if (process2.stdout)
           process2.stdout.on("data", (data) => stdout += data.toString());
         if (process2.stderr)
           process2.stderr.on("data", (data) => stderr += data.toString());
-        process2.on("close", (code) => resolve2({ stdout, stderr, code }));
-        process2.on("error", (error) => resolve2({ stdout, stderr, code: 0, error }));
+        process2.on("close", (code) => resolve3({ stdout, stderr, code }));
+        process2.on("error", (error) => resolve3({ stdout, stderr, code: 0, error }));
       });
     }
     var import_child_process;
@@ -94354,7 +94354,7 @@ ${lines.join("\n")}`;
             const server2 = createHttpServer((request22, response2) => this._onRequest(request22, response2));
             server2.on("error", (error) => debugLogger.log("server", String(error)));
             this.server = server2;
-            const wsEndpoint = await new Promise((resolve2, reject) => {
+            const wsEndpoint = await new Promise((resolve3, reject) => {
               server2.listen(port, hostname, () => {
                 const address = server2.address();
                 if (!address) {
@@ -94362,11 +94362,11 @@ ${lines.join("\n")}`;
                   return;
                 }
                 if (typeof address === "string") {
-                  resolve2(`${address}${defaultPath}`);
+                  resolve3(`${address}${defaultPath}`);
                   return;
                 }
                 this._allowedHosts = computeAllowedHosts(hostname, address.address);
-                resolve2(`ws://${urlHostFromAddress(address)}:${address.port}${defaultPath}`);
+                resolve3(`ws://${urlHostFromAddress(address)}:${address.port}${defaultPath}`);
               }).on("error", reject);
             });
             debugLogger.log("server", "Listening at " + wsEndpoint);
@@ -94493,7 +94493,7 @@ ${lines.join("\n")}`;
             const entry = this._entries.get(entryPath);
             if (!entry)
               throw new Error(`${entryPath} not found in file ${this._fileName}`);
-            return new Promise((resolve2, reject) => {
+            return new Promise((resolve3, reject) => {
               this._zipFile.openReadStream(entry, (error, readStream) => {
                 if (error || !readStream) {
                   reject(error || "Entry not found");
@@ -94501,7 +94501,7 @@ ${lines.join("\n")}`;
                 }
                 const buffers = [];
                 readStream.on("data", (data) => buffers.push(data));
-                readStream.on("end", () => resolve2(Buffer.concat(buffers)));
+                readStream.on("end", () => resolve3(Buffer.concat(buffers)));
               });
             });
           }
@@ -94588,7 +94588,7 @@ ${lines.join("\n")}`;
             debug2("opening", this.zipPath, "with opts", this.opts);
             this.zipfile = await openZip(this.zipPath, { lazyEntries: true });
             this.canceled = false;
-            return new Promise((resolve2, reject) => {
+            return new Promise((resolve3, reject) => {
               this.zipfile.on("error", (err) => {
                 this.canceled = true;
                 reject(err);
@@ -94597,7 +94597,7 @@ ${lines.join("\n")}`;
               this.zipfile.on("close", () => {
                 if (!this.canceled) {
                   debug2("zip extraction complete");
-                  resolve2();
+                  resolve3();
                 }
               });
               this.zipfile.on("entry", async (entry) => {
@@ -94895,12 +94895,12 @@ ${lines.join("\n")}`;
       });
     }
     function toPromise(method) {
-      return (...args) => new Promise((resolve2, reject) => {
+      return (...args) => new Promise((resolve3, reject) => {
         args.push((err, result2) => {
           if (err)
             reject(err);
           else
-            resolve2(result2);
+            resolve3(result2);
         });
         method(...args);
       });
@@ -97362,8 +97362,8 @@ function inject(globalThis) {
               return;
             this._pauseAt = {};
             metadata.pauseStartTime = monotonicTime();
-            const result2 = new Promise((resolve2) => {
-              this._pausedCall = { metadata, sdkObject, resolve: resolve2 };
+            const result2 = new Promise((resolve3) => {
+              this._pausedCall = { metadata, sdkObject, resolve: resolve3 };
             });
             this.emit(_Debugger.Events.PausedStateChanged);
             return result2;
@@ -98819,7 +98819,7 @@ content-type: ${value2.mimeType || mime2.getType(value2.name) || "application/oc
             });
           }
           async _upgradeToTLSIfNeeded(socket, alpnProtocol) {
-            this._brorwserDecrypted ??= new Promise((resolve2, reject) => {
+            this._brorwserDecrypted ??= new Promise((resolve3, reject) => {
               const dummyServer = import_tls.default.createServer({
                 ...dummyServerTlsOptions,
                 ALPNProtocols: [alpnProtocol || "http/1.1"]
@@ -98827,7 +98827,7 @@ content-type: ${value2.mimeType || mime2.getType(value2.name) || "application/oc
               dummyServer.emit("connection", socket);
               dummyServer.once("secureConnection", (tlsSocket) => {
                 dummyServer.close();
-                resolve2(tlsSocket);
+                resolve3(tlsSocket);
               });
               dummyServer.once("error", (error) => {
                 dummyServer.close();
@@ -105201,12 +105201,12 @@ ${snapshottedObjectBuiltins.map((n) => `  const ${n} = (typeof globalThis.${n} =
           static waitForEvent(progress2, emitter, event, predicate) {
             const listeners = [];
             const dispose = () => eventsHelper.removeEventListeners(listeners);
-            const promise = progress2.race(new Promise((resolve2, reject) => {
+            const promise = progress2.race(new Promise((resolve3, reject) => {
               listeners.push(eventsHelper.addEventListener(emitter, event, (eventArg) => {
                 try {
                   if (predicate && !predicate(eventArg))
                     return;
-                  resolve2(eventArg);
+                  resolve3(eventArg);
                 } catch (e) {
                   reject(e);
                 }
@@ -108156,13 +108156,13 @@ ${snapshottedObjectBuiltins.map((n) => `  const ${n} = (typeof globalThis.${n} =
             let error;
             let cspMessage;
             const actionPromise = func().then((r) => result2 = r).catch((e) => error = e);
-            const errorPromise = new Promise((resolve2) => {
+            const errorPromise = new Promise((resolve3) => {
               listeners.push(eventsHelper.addEventListener(this._page.browserContext, BrowserContext.Events.Console, (message) => {
                 if (message.page() !== this._page || message.type() !== "error")
                   return;
                 if (message.text().includes("Content-Security-Policy") || message.text().includes("Content Security Policy")) {
                   cspMessage = message;
-                  resolve2();
+                  resolve3();
                 }
               }));
             });
@@ -116274,8 +116274,8 @@ with sync_playwright() as playwright:
       if (elevatedPermissions)
         console.log("Switching to root user to install dependencies...");
       const child = childProcess2.spawn(command, args, { stdio: "inherit" });
-      await new Promise((resolve2, reject) => {
-        child.on("exit", (code) => code === 0 ? resolve2() : reject(new Error(`Installation process exited with code: ${code}`)));
+      await new Promise((resolve3, reject) => {
+        child.on("exit", (code) => code === 0 ? resolve3() : reject(new Error(`Installation process exited with code: ${code}`)));
         child.on("error", reject);
       });
     }
@@ -119180,8 +119180,8 @@ ${e.stack}`);
             if (this._crashed || this._closed || this._connection._closed || this._connection._browserDisconnectedLogs)
               throw new ProtocolError(this._crashed ? "crashed" : "closed", void 0, this._connection._browserDisconnectedLogs);
             const id = this._connection._rawSend(this._sessionId, method, params2);
-            return new Promise((resolve2, reject) => {
-              this._callbacks.set(id, { resolve: resolve2, reject, error: new ProtocolError("error", method) });
+            return new Promise((resolve3, reject) => {
+              this._callbacks.set(id, { resolve: resolve3, reject, error: new ProtocolError("error", method) });
             });
           }
           _sendMayFail(method, params2) {
@@ -124044,7 +124044,7 @@ ${Buffer.concat(chunks)}` : errorPrefix;
               try {
                 await Promise.race([
                   gracefullyClose(),
-                  new Promise((resolve2, reject) => timer = setTimeout(reject, timeout))
+                  new Promise((resolve3, reject) => timer = setTimeout(reject, timeout))
                 ]);
               } catch (ignored) {
                 await kill().catch((ignored2) => {
@@ -124280,8 +124280,8 @@ ${updatedLog}`);
             const id = this.connection.nextMessageId();
             const messageObj = { id, method, params: params2 };
             this._rawSend(messageObj);
-            return new Promise((resolve2, reject) => {
-              this._callbacks.set(id, { resolve: resolve2, reject, error: new ProtocolError("error", method) });
+            return new Promise((resolve3, reject) => {
+              this._callbacks.set(id, { resolve: resolve3, reject, error: new ProtocolError("error", method) });
             });
           }
           sendMayFail(method, params2) {
@@ -127204,11 +127204,11 @@ This does not look like a DevTools server, try connecting via ws://.`)
       return url3;
     }
     function streamToString(stream4) {
-      return new Promise((resolve2, reject) => {
+      return new Promise((resolve3, reject) => {
         const chunks = [];
         stream4.on("data", (chunk) => chunks.push(Buffer.from(chunk)));
         stream4.on("error", reject);
-        stream4.on("end", () => resolve2(Buffer.concat(chunks).toString("utf8")));
+        stream4.on("end", () => resolve3(Buffer.concat(chunks).toString("utf8")));
       });
     }
     function parseSeleniumRemoteParams(env, progress2) {
@@ -128079,10 +128079,10 @@ Workaround: Set the HOME=/root environment variable${process.env.GITHUB_ACTION ?
           async _attemptToGracefullyCloseBrowser(transport) {
             if (!transport.onmessage) {
               transport.send({ method: "session.new", params: { capabilities: {} }, id: kShutdownSessionNewMessageId });
-              await new Promise((resolve2) => {
+              await new Promise((resolve3) => {
                 transport.onmessage = (message) => {
                   if (message.id === kShutdownSessionNewMessageId)
-                    resolve2(true);
+                    resolve3(true);
                 };
               });
             }
@@ -128668,8 +128668,8 @@ Workaround: Set the HOME=/root environment variable${process.env.GITHUB_ACTION ?
               throw new ProtocolError("closed", void 0, this._connection._browserDisconnectedLogs);
             const id = this._connection.nextMessageId();
             this._rawSend({ method, params: params2, id });
-            return new Promise((resolve2, reject) => {
-              this._callbacks.set(id, { resolve: resolve2, reject, error: new ProtocolError("error", method) });
+            return new Promise((resolve3, reject) => {
+              this._callbacks.set(id, { resolve: resolve3, reject, error: new ProtocolError("error", method) });
             });
           }
           sendMayFail(method, params2) {
@@ -130262,8 +130262,8 @@ Workaround: Set the HOME=/root environment variable${process.env.GITHUB_ACTION ?
             const id = this.connection.nextMessageId();
             const messageObj = { id, method, params: params2 };
             this._rawSend(messageObj);
-            return new Promise((resolve2, reject) => {
-              this._callbacks.set(id, { resolve: resolve2, reject, error: new ProtocolError("error", method) });
+            return new Promise((resolve3, reject) => {
+              this._callbacks.set(id, { resolve: resolve3, reject, error: new ProtocolError("error", method) });
             });
           }
           sendMayFail(method, params2) {
@@ -132374,11 +132374,11 @@ Workaround: Set the HOME=/root environment variable${process.env.GITHUB_ACTION ?
           }
           static async start() {
             const server2 = createHttpServer();
-            await new Promise((resolve2, reject) => {
+            await new Promise((resolve3, reject) => {
               server2.once("error", reject);
               server2.listen(0, "127.0.0.1", () => {
                 server2.removeListener("error", reject);
-                resolve2();
+                resolve3();
               });
             });
             const address = server2.address();
@@ -132396,7 +132396,7 @@ Workaround: Set the HOME=/root environment variable${process.env.GITHUB_ACTION ?
           }
           async close() {
             this._handlers.clear();
-            await new Promise((resolve2) => this._server.close(() => resolve2()));
+            await new Promise((resolve3) => this._server.close(() => resolve3()));
           }
           _writeCorsHeaders(res) {
             res.setHeader("Access-Control-Allow-Origin", "*");
@@ -132516,8 +132516,8 @@ Workaround: Set the HOME=/root environment variable${process.env.GITHUB_ACTION ?
             const id = this.connection.nextMessageId();
             const messageObj = { id, method, params: params2 };
             this._rawSend(messageObj);
-            return new Promise((resolve2, reject) => {
-              this._callbacks.set(id, { resolve: resolve2, reject, error: new ProtocolError("error", method) });
+            return new Promise((resolve3, reject) => {
+              this._callbacks.set(id, { resolve: resolve3, reject, error: new ProtocolError("error", method) });
             });
           }
           sendMayFail(method, params2) {
@@ -133883,12 +133883,12 @@ function installDialogBridge(window, endpoint) {
               throw new Error(`Invalid dialog type: ${type3}`);
             const message = typeof body?.message === "string" ? body.message : "";
             const defaultValue = typeof body?.defaultValue === "string" ? body.defaultValue : "";
-            return await new Promise((resolve2) => {
+            return await new Promise((resolve3) => {
               this._page.browserContext.dialogManager.dialogDidOpen(new Dialog(
                 this._page,
                 type3,
                 message,
-                async (accept, promptText) => resolve2({ accept, promptText }),
+                async (accept, promptText) => resolve3({ accept, promptText }),
                 defaultValue
               ));
             });
@@ -134014,8 +134014,8 @@ function installDialogBridge(window, endpoint) {
             return await this._navigateMainFrame(frame, url3);
           }
           async _navigateMainFrame(frame, url3) {
-            const loaderIdPromise = new Promise((resolve2) => {
-              this._pendingMainFrameLoaderResolvers.set(frame._id, resolve2);
+            const loaderIdPromise = new Promise((resolve3) => {
+              this._pendingMainFrameLoaderResolvers.set(frame._id, resolve3);
             });
             try {
               this._session.sendMayFail("Runtime.evaluate", {
@@ -136487,8 +136487,8 @@ if (navigator.serviceWorker) navigator.serviceWorker.register = async () => { co
               transport.on("close", () => this._connections.delete(connection));
             });
             decorateServer(this._server);
-            await new Promise((resolve2, reject) => {
-              this._server.listen(pipeName, () => resolve2());
+            await new Promise((resolve3, reject) => {
+              this._server.listen(pipeName, () => resolve3());
               this._server.on("error", reject);
             });
             debugLogger.log("server", `Pipe server listening at ${pipeName}`);
@@ -136573,21 +136573,21 @@ if (navigator.serviceWorker) navigator.serviceWorker.register = async () => { co
       if (!descriptor.endpoint)
         return false;
       if (descriptor.endpoint.startsWith("ws://") || descriptor.endpoint.startsWith("wss://")) {
-        return await new Promise((resolve2) => {
+        return await new Promise((resolve3) => {
           const url3 = new URL(descriptor.endpoint);
           const socket = import_net6.default.createConnection(Number(url3.port), url3.hostname, () => {
             socket.destroy();
-            resolve2(true);
+            resolve3(true);
           });
-          socket.on("error", () => resolve2(false));
+          socket.on("error", () => resolve3(false));
         });
       }
-      return await new Promise((resolve2) => {
+      return await new Promise((resolve3) => {
         const socket = import_net6.default.createConnection(descriptor.endpoint ?? descriptor.pipeName, () => {
           socket.destroy();
-          resolve2(true);
+          resolve3(true);
         });
-        socket.on("error", () => resolve2(false));
+        socket.on("error", () => resolve3(false));
       });
     }
     function computeDefaultCacheDirectory2() {
@@ -136747,8 +136747,8 @@ if (navigator.serviceWorker) navigator.serviceWorker.register = async () => { co
               awaitWriteFinish: { stabilityThreshold: 50, pollInterval: 20 }
             });
             this._watcher = watcher;
-            this._ready = new Promise((resolve2, reject) => {
-              watcher.once("ready", () => resolve2());
+            this._ready = new Promise((resolve3, reject) => {
+              watcher.once("ready", () => resolve3());
               watcher.once("error", reject);
             });
             watcher.on("add", (file) => this._onAddOrChange(file, "added"));
@@ -137133,7 +137133,7 @@ if (navigator.serviceWorker) navigator.serviceWorker.register = async () => { co
             return { value: path67 };
           }
           async saveAs(params2, progress2) {
-            return await progress2.race(new Promise((resolve2, reject) => {
+            return await progress2.race(new Promise((resolve3, reject) => {
               this._object.saveAs(progress2, async (localPath, error) => {
                 if (error) {
                   reject(error);
@@ -137142,7 +137142,7 @@ if (navigator.serviceWorker) navigator.serviceWorker.register = async () => { co
                 try {
                   await mkdirIfNeeded(params2.path);
                   await import_fs35.default.promises.copyFile(localPath, params2.path);
-                  resolve2();
+                  resolve3();
                 } catch (e) {
                   reject(e);
                 }
@@ -137150,7 +137150,7 @@ if (navigator.serviceWorker) navigator.serviceWorker.register = async () => { co
             }));
           }
           async saveAsStream(params2, progress2) {
-            return await progress2.race(new Promise((resolve2, reject) => {
+            return await progress2.race(new Promise((resolve3, reject) => {
               this._object.saveAs(progress2, async (localPath, error) => {
                 if (error) {
                   reject(error);
@@ -137159,7 +137159,7 @@ if (navigator.serviceWorker) navigator.serviceWorker.register = async () => { co
                 try {
                   const readable = import_fs35.default.createReadStream(localPath, { highWaterMark: 1024 * 1024 });
                   const stream4 = new StreamDispatcher(this, readable);
-                  resolve2({ stream: stream4 });
+                  resolve3({ stream: stream4 });
                   await new Promise((resolve22) => {
                     readable.on("close", resolve22);
                     readable.on("end", resolve22);
@@ -138182,8 +138182,8 @@ function inject(globalThis) {
               args: args.map(serializeResult)
             });
             this._type_BindingCall = true;
-            this._promise = new Promise((resolve2, reject) => {
-              this._resolve = resolve2;
+            this._promise = new Promise((resolve3, reject) => {
+              this._resolve = resolve3;
               this._reject = reject;
             });
           }
@@ -140339,8 +140339,8 @@ This does not look like a Playwright server, try connecting via ws://.`);
             return { pipe, headers: transport.headers };
           }
           async _connectOverPipe(params2) {
-            const socket = await new Promise((resolve2, reject) => {
-              const conn = import_net7.default.connect(params2.endpoint, () => resolve2(conn));
+            const socket = await new Promise((resolve3, reject) => {
+              const conn = import_net7.default.connect(params2.endpoint, () => resolve3(conn));
               conn.on("error", reject);
             });
             const transport = new PipeTransport2(socket, socket);
@@ -142308,8 +142308,8 @@ ${uaError}` };
             const result2 = await this._channel.saveAsStream({}, kNoTimeout);
             const stream4 = Stream.from(result2.stream);
             await mkdirIfNeeded2(path67);
-            await new Promise((resolve2, reject) => {
-              stream4.stream().pipe(import_fs43.default.createWriteStream(path67)).on("finish", resolve2).on("error", reject);
+            await new Promise((resolve3, reject) => {
+              stream4.stream().pipe(import_fs43.default.createWriteStream(path67)).on("finish", resolve3).on("error", reject);
             });
           }
           async failure() {
@@ -142322,13 +142322,13 @@ ${uaError}` };
           }
           async readIntoBuffer() {
             const stream4 = await this.createReadStream();
-            return await new Promise((resolve2, reject) => {
+            return await new Promise((resolve3, reject) => {
               const chunks = [];
               stream4.on("data", (chunk) => {
                 chunks.push(chunk);
               });
               stream4.on("end", () => {
-                resolve2(Buffer.concat(chunks));
+                resolve3(Buffer.concat(chunks));
               });
               stream4.on("error", reject);
             });
@@ -142845,14 +142845,14 @@ ${uaError}` };
     });
     function waitForEvent(emitter, event, savedZone, predicate) {
       let listener;
-      const promise = new Promise((resolve2, reject) => {
+      const promise = new Promise((resolve3, reject) => {
         listener = async (eventArg) => {
           await savedZone.run(async () => {
             try {
               if (predicate && !await predicate(eventArg))
                 return;
               emitter.removeListener(event, listener);
-              resolve2(eventArg);
+              resolve3(eventArg);
             } catch (e) {
               emitter.removeListener(event, listener);
               reject(e);
@@ -142866,7 +142866,7 @@ ${uaError}` };
     }
     function waitForTimeout(timeout) {
       let timeoutId;
-      const promise = new Promise((resolve2) => timeoutId = setTimeout(resolve2, timeout));
+      const promise = new Promise((resolve3) => timeoutId = setTimeout(resolve3, timeout));
       const dispose = () => clearTimeout(timeoutId);
       return { promise, dispose };
     }
@@ -143316,10 +143316,10 @@ ${"=".repeat(headerLength)}`;
       };
     }
     async function readStreamToJson(stream4) {
-      const buffer = await new Promise((resolve2, reject) => {
+      const buffer = await new Promise((resolve3, reject) => {
         const chunks = [];
         stream4.on("data", (chunk) => chunks.push(chunk));
-        stream4.on("end", () => resolve2(Buffer.concat(chunks)));
+        stream4.on("end", () => resolve3(Buffer.concat(chunks)));
         stream4.on("error", (err) => reject(err));
       });
       const streamPath = Buffer.isBuffer(stream4.path) ? stream4.path.toString("utf8") : stream4.path;
@@ -148032,7 +148032,7 @@ ${colors3.dim(log2.join("\n"))}
               signal.addEventListener("abort", abortListener, { once: true });
             }
             try {
-              return await new Promise((resolve2, reject) => this._callbacks.set(id, { resolve: resolve2, reject, signal, title: options2.title, type: type3, method }));
+              return await new Promise((resolve3, reject) => this._callbacks.set(id, { resolve: resolve3, reject, signal, title: options2.title, type: type3, method }));
             } finally {
               if (abortListener)
                 signal.removeEventListener("abort", abortListener);
@@ -148291,7 +148291,7 @@ ${colors3.dim(log2.join("\n"))}
           promises2.push(request22.response().catch(() => {
           }));
       }
-      const timeout = new Promise((resolve2) => setTimeout(resolve2, 5e3));
+      const timeout = new Promise((resolve3) => setTimeout(resolve3, 5e3));
       await Promise.race([Promise.all(promises2), timeout]);
       if (requests2.length)
         await tab2.waitForTimeout(settleMs);
@@ -148299,13 +148299,13 @@ ${colors3.dim(log2.join("\n"))}
     }
     function eventWaiter(page, event, timeout) {
       const disposables = [];
-      const eventPromise = new Promise((resolve2, reject) => {
-        page.on(event, resolve2);
-        disposables.push(() => page.off(event, resolve2));
+      const eventPromise = new Promise((resolve3, reject) => {
+        page.on(event, resolve3);
+        disposables.push(() => page.off(event, resolve3));
       });
       let abort;
-      const abortPromise = new Promise((resolve2, reject) => {
-        abort = () => resolve2(void 0);
+      const abortPromise = new Promise((resolve3, reject) => {
+        abort = () => resolve3(void 0);
       });
       const timeoutPromise = new Promise((f) => {
         const timeoutId = setTimeout(() => f(void 0), timeout);
@@ -149052,7 +149052,7 @@ ${colors3.dim(log2.join("\n"))}
               const download = await downloadEvent;
               if (!download)
                 throw e;
-              await new Promise((resolve2) => setTimeout(resolve2, 500));
+              await new Promise((resolve3) => setTimeout(resolve3, 500));
               return;
             }
             await this.waitForLoadState("load", { timeout: 5e3 });
@@ -150343,17 +150343,17 @@ ${z4.prettifyError(error)}`);
           },
           handle: async (context, params2, response2) => {
             const browserContext = await context.ensureBrowserContext();
-            const pausedPromise = new Promise((resolve2) => {
+            const pausedPromise = new Promise((resolve3) => {
               const listener = () => {
                 if (browserContext.debugger.pausedDetails()) {
                   browserContext.debugger.off("pausedstatechanged", listener);
-                  resolve2();
+                  resolve3();
                 }
               };
               browserContext.debugger.on("pausedstatechanged", listener);
               browserContext.once("close", () => {
                 browserContext.debugger.off("pausedstatechanged", listener);
-                resolve2();
+                resolve3();
               });
             });
             if (params2.location) {
@@ -150437,7 +150437,7 @@ ${z4.prettifyError(error)}`);
             signal?.addEventListener("abort", onAbort);
             const stdoutChunks = [];
             client.stdout.on("data", (chunk) => stdoutChunks.push(chunk));
-            const exitCode = await new Promise((resolve2) => client.on("exit", (code) => resolve2(code)));
+            const exitCode = await new Promise((resolve3) => client.on("exit", (code) => resolve3(code)));
             signal?.removeEventListener("abort", onAbort);
             if (signal?.aborted) {
               response2.addTextResult("Annotation cancelled.");
@@ -153999,7 +153999,7 @@ ${itemTexts.map((t) => `  - listitem: ${escapeWithQuotes(t, '"')}`).join("\n")}`
       await navigator.serviceWorker.register(swUrl, { scope: "/" });
       await navigator.serviceWorker.ready;
       if (!navigator.serviceWorker.controller)
-        await new Promise((resolve2) => navigator.serviceWorker.addEventListener("controllerchange", resolve2, { once: true }));
+        await new Promise((resolve3) => navigator.serviceWorker.addEventListener("controllerchange", resolve3, { once: true }));
       location.replace(snapshotUrl);
     }
     async function runCommandOnSnapshot(server2, browserArgs) {
@@ -154826,11 +154826,11 @@ To uninstall Playwright browsers for all installations, re-run with --all flag.`
       return `http://localhost:${port}`;
     }
     async function isPortOpen(port) {
-      return new Promise((resolve2) => {
+      return new Promise((resolve3) => {
         const socket = import_net8.default.createConnection(port, "127.0.0.1");
         const done = (value2) => {
           socket.destroy();
-          resolve2(value2);
+          resolve3(value2);
         };
         socket.once("connect", () => done(true));
         socket.once("error", () => done(false));
@@ -155401,13 +155401,13 @@ To uninstall Playwright browsers for all installations, re-run with --all flag.`
             socket.on("error", (e) => console.error(`error: ${e.message}`));
           }
           async send(message) {
-            await new Promise((resolve2, reject) => {
+            await new Promise((resolve3, reject) => {
               this._socket.write(`${JSON.stringify(message)}
 `, (error) => {
                 if (error)
                   reject(error);
                 else
-                  resolve2(void 0);
+                  resolve3(void 0);
               });
             });
           }
@@ -155510,7 +155510,7 @@ to start the browser session.`);
                 } catch (e) {
                   if (e.code === "ENOENT")
                     break;
-                  await new Promise((resolve2) => setTimeout(resolve2, 1e3));
+                  await new Promise((resolve3) => setTimeout(resolve3, 1e3));
                   if (i === 4)
                     throw e;
                 }
@@ -155519,16 +155519,16 @@ to start the browser session.`);
             return { existed: true, deletedUserDataDir };
           }
           async _connect() {
-            return await new Promise((resolve2) => {
+            return await new Promise((resolve3) => {
               const socket = import_net9.default.createConnection(this.config.socketPath, () => {
-                resolve2({ socket });
+                resolve3({ socket });
               });
               socket.on("error", (error) => {
                 if (import_os24.default.platform() !== "win32")
                   void import_fs63.default.promises.unlink(this.config.socketPath).catch(() => {
-                  }).then(() => resolve2({ error }));
+                  }).then(() => resolve3({ error }));
                 else
-                  resolve2({ error });
+                  resolve3({ error });
               });
             });
           }
@@ -155590,11 +155590,11 @@ to start the browser session.`);
             process.on("SIGTERM", sigtermHandler2);
             let outLog = "";
             const rejectWithPid = (reject, message) => reject(Object.assign(new Error(`Daemon pid=${child.pid}: ${message}`), { daemonPid: child.pid }));
-            await new Promise((resolve2, reject) => {
+            await new Promise((resolve3, reject) => {
               child.stdout.on("data", (data) => {
                 outLog += data.toString();
                 if (outLog.includes("Daemon listening on"))
-                  resolve2();
+                  resolve3();
               });
               child.on("close", (code) => {
                 if (!signalled) {
@@ -155638,8 +155638,8 @@ to start the browser session.`);
               method,
               params: params2
             };
-            const responsePromise = new Promise((resolve2, reject) => {
-              this._callbacks.set(messageId, { resolve: resolve2, reject, method, params: params2 });
+            const responsePromise = new Promise((resolve3, reject) => {
+              this._callbacks.set(messageId, { resolve: resolve3, reject, method, params: params2 });
             });
             const [result2] = await Promise.all([responsePromise, this._connection.send(message)]);
             return result2;
@@ -155819,7 +155819,7 @@ to start the browser session.`);
           if (args.kill) {
             daemonArgs.push(`--kill`);
             const child2 = (0, import_child_process5.spawn)(process.execPath, daemonArgs, { stdio: "ignore" });
-            await new Promise((resolve2) => child2.on("exit", () => resolve2()));
+            await new Promise((resolve3) => child2.on("exit", () => resolve3()));
             return;
           }
           if (args.annotate) {
@@ -155838,21 +155838,21 @@ to start the browser session.`);
             windowsHide: true
           });
           if (foreground) {
-            await new Promise((resolve2) => child.on("exit", () => resolve2()));
+            await new Promise((resolve3) => child.on("exit", () => resolve3()));
             return;
           }
           const timer = setTimeout(() => child.stdin.destroy(), 6e4);
           child.unref();
           let daemonPid;
           try {
-            await new Promise((resolve2, reject) => {
+            await new Promise((resolve3, reject) => {
               let outLog = "";
               child.stdout.on("data", (data) => {
                 outLog += data.toString();
                 const match = outLog.match(/Dashboard is running pid=(\d+)/);
                 if (match) {
                   daemonPid = Number(match[1]);
-                  resolve2();
+                  resolve3();
                 }
               });
               child.once("exit", (code, signal) => reject(new Error(`Dashboard daemon exited (code=${code}, signal=${signal}) before signaling READY${outLog ? "\n" + outLog : ""}`)));
@@ -155909,14 +155909,14 @@ to start the browser session.`);
         "--init-workspace",
         ...args.skills ? [args.global ? "--init-skills-global" : "--init-skills", String(args.skills)] : []
       ];
-      await new Promise((resolve2, reject) => {
+      await new Promise((resolve3, reject) => {
         const child = (0, import_child_process5.spawn)(process.execPath, daemonArgs, {
           stdio: output.installStdio(),
           cwd: process.cwd()
         });
         child.on("close", (code) => {
           if (code === 0)
-            resolve2();
+            resolve3();
           else
             reject(new Error(`Workspace initialization failed with exit code ${code}`));
         });
@@ -157547,8 +157547,8 @@ ${data.toString()}
             const id = ++this._lastId;
             this._ws.send(JSON.stringify({ id, method, params: params2 }));
             const error = new Error(`Protocol error: ${method}`);
-            return new Promise((resolve2, reject) => {
-              this._callbacks.set(id, { resolve: resolve2, reject, error });
+            return new Promise((resolve3, reject) => {
+              this._callbacks.set(id, { resolve: resolve3, reject, error });
             });
           }
           close(message) {
@@ -158525,9 +158525,9 @@ ${c.title}:`);
         if (options2?.exitOnClose)
           gracefullyProcessExitDoNotHang(0);
       }));
-      await new Promise((resolve2, reject) => {
+      await new Promise((resolve3, reject) => {
         server2.on("error", reject);
-        server2.listen(socketPath, () => resolve2());
+        server2.listen(socketPath, () => resolve3());
       });
       await saveSessionFile(clientInfo, sessionConfig);
       return socketPath;
@@ -158772,14 +158772,14 @@ ${c.title}:`);
         const blob = await response2.blob();
         if (!blob.type.startsWith("image/"))
           return void 0;
-        return await new Promise((resolve2, reject) => {
+        return await new Promise((resolve3, reject) => {
           const reader = new FileReader();
-          reader.onloadend = () => resolve2(reader.result);
+          reader.onloadend = () => resolve3(reader.result);
           reader.onerror = reject;
           reader.readAsDataURL(blob);
         });
       })).catch(() => void 0);
-      const timeout = new Promise((resolve2) => setTimeout(() => resolve2(void 0), 3e3));
+      const timeout = new Promise((resolve3) => setTimeout(() => resolve3(void 0), 3e3));
       return await Promise.race([url3, timeout]);
     }
     var import_path65;
@@ -158996,9 +158996,9 @@ ${c.title}:`);
             this.sendEvent?.("debuggerSource", { source: source12 });
           }
           emitAnnotate({ signal }) {
-            return new Promise((resolve2) => {
+            return new Promise((resolve3) => {
               if (signal.aborted) {
-                resolve2({ type: "cancelled" });
+                resolve3({ type: "cancelled" });
                 return;
               }
               this._resolvePendingAnnotate({ type: "cancelled" });
@@ -159008,10 +159008,10 @@ ${c.title}:`);
                 this._pendingAnnotate = void 0;
                 pending.dispose();
                 this.sendEvent?.("cancelAnnotate", {});
-                resolve2({ type: "cancelled" });
+                resolve3({ type: "cancelled" });
               };
               const pending = {
-                resolve: resolve2,
+                resolve: resolve3,
                 dispose: () => signal.removeEventListener("abort", onAbort)
               };
               this._pendingAnnotate = pending;
@@ -159788,9 +159788,9 @@ ${c.title}:`);
       const socketPath = dashboardSocketPath();
       if (process.platform !== "win32")
         await import_fs70.default.promises.mkdir(import_path66.default.dirname(socketPath), { recursive: true });
-      return await new Promise((resolve2, reject) => {
+      return await new Promise((resolve3, reject) => {
         const server2 = import_net11.default.createServer(onConnection);
-        server2.listen(socketPath, () => resolve2({ role: "winner", server: server2 }));
+        server2.listen(socketPath, () => resolve3({ role: "winner", server: server2 }));
         server2.on("error", (err) => {
           if (err.code !== "EADDRINUSE" && err.code !== "EEXIST")
             return reject(err);
@@ -159804,7 +159804,7 @@ ${c.title}:`);
           client.on("end", () => {
             try {
               const { pid } = JSON.parse(ackBuffer.trim());
-              resolve2({ role: "loser", daemonPid: pid });
+              resolve3({ role: "loser", daemonPid: pid });
             } catch (e) {
               reject(e);
             }
@@ -159812,7 +159812,7 @@ ${c.title}:`);
           client.on("error", () => {
             if (process.platform !== "win32")
               import_fs70.default.unlinkSync(socketPath);
-            server2.listen(socketPath, () => resolve2({ role: "winner", server: server2 }));
+            server2.listen(socketPath, () => resolve3({ role: "winner", server: server2 }));
           });
         });
       });
@@ -159920,27 +159920,27 @@ ${c.title}:`);
     }
     async function runKillClient() {
       const socketPath = dashboardSocketPath();
-      await new Promise((resolve2) => {
+      await new Promise((resolve3) => {
         const client = import_net11.default.connect(socketPath);
         client.once("connect", () => {
           client.write(JSON.stringify({ kill: true }) + "\n");
         });
-        client.once("end", () => resolve2());
-        client.once("error", () => resolve2());
+        client.once("end", () => resolve3());
+        client.once("error", () => resolve3());
       });
     }
     async function runAnnotateClient(options2) {
       selfDestructOnParentGone();
       const socketPath = dashboardSocketPath();
-      const tryConnect = () => new Promise((resolve2) => {
+      const tryConnect = () => new Promise((resolve3) => {
         const s = import_net11.default.connect(socketPath);
         const onError = () => {
           s.destroy();
-          resolve2(void 0);
+          resolve3(void 0);
         };
         s.once("connect", () => {
           s.off("error", onError);
-          resolve2(s);
+          resolve3(s);
         });
         s.once("error", onError);
       });
@@ -159959,9 +159959,9 @@ ${c.title}:`);
       }
       socket.write(JSON.stringify(options2) + "\n");
       const chunks = [];
-      await new Promise((resolve2, reject) => {
+      await new Promise((resolve3, reject) => {
         socket.on("data", (chunk) => chunks.push(chunk));
-        socket.on("end", () => resolve2());
+        socket.on("end", () => resolve3());
         socket.on("error", reject);
       });
       socket.destroy();
@@ -160109,12 +160109,12 @@ var request2 = import_index.default.request;
 var _electron = import_index.default._electron;
 var _android = import_index.default._android;
 
-// ../AppData/Local/Temp/flow-bundle-stage-pv2xF5/browser.js
+// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/browser.js
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { mkdirSync as mkdirSync2 } from "node:fs";
 
-// ../AppData/Local/Temp/flow-bundle-stage-pv2xF5/bridge.js
+// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/bridge.js
 var BRIDGE_JS = String.raw`
 (() => {
   if (window.__flowMcp && window.__flowMcp.version === 3) return 'present';
@@ -160177,7 +160177,7 @@ var BRIDGE_JS = String.raw`
 })()
 `;
 
-// ../AppData/Local/Temp/flow-bundle-stage-pv2xF5/browser.js
+// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/browser.js
 var FLOW_ORIGIN = "https://flow.google.com";
 function optionsFromEnv() {
   const profileDir2 = process.env.FLOW_PROFILE_DIR || join(homedir(), ".google-flow-mcp", "profile");
@@ -160273,6 +160273,18 @@ var FlowBrowser = class {
     }
     throw new Error("unreachable");
   }
+  currentProjectId() {
+    return this.page?.url().match(/\/project\/([0-9a-f-]+)/i)?.[1];
+  }
+  /** Download bytes using Chromium's authenticated context (proxy/cookies/TLS fallback). */
+  async downloadBytes(url, timeoutMs = 3e4) {
+    const page = await this.ready();
+    const res = await page.context().request.get(url, { timeout: timeoutMs });
+    if (!res.ok()) {
+      throw new Error(`Browser download failed (${res.status()}) for ${url.split("?")[0]}`);
+    }
+    return new Uint8Array(await res.body());
+  }
   async close() {
     if (this.opts.cdpUrl)
       return;
@@ -160281,12 +160293,48 @@ var FlowBrowser = class {
   }
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-pv2xF5/flow.js
+// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/flow.js
 import { appendFileSync, copyFileSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { basename, extname, join as join3, resolve } from "node:path";
+import { tmpdir as tmpdir2 } from "node:os";
+import { basename, extname, join as join4, resolve as resolve2 } from "node:path";
 
-// ../AppData/Local/Temp/flow-bundle-stage-pv2xF5/protocol.js
+// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/export.js
+import { mkdirSync as mkdirSync3, createWriteStream, writeFileSync } from "node:fs";
+import { join as join2, resolve } from "node:path";
+import { homedir as homedir2, tmpdir } from "node:os";
+import { Readable } from "node:stream";
+import { pipeline as pipeline2 } from "node:stream/promises";
+var defaultOutDir = () => process.env.FLOW_OUTPUT_DIR || join2(homedir2(), "FlowExports");
+async function downloadTo(url, fileName, outDir, opts) {
+  const dir = resolve(outDir ?? defaultOutDir());
+  mkdirSync3(dir, { recursive: true });
+  const path = join2(dir, fileName);
+  const fetchFn = opts?.fetchImpl ?? fetch;
+  const timeoutMs = opts?.timeoutMs ?? 3e4;
+  let lastErr;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const r = await fetchFn(url, { signal: AbortSignal.timeout(timeoutMs) });
+      if (!r.ok || !r.body) {
+        throw new Error(`Download failed (${r.status}) for ${url.split("?")[0]}`);
+      }
+      await pipeline2(Readable.fromWeb(r.body), createWriteStream(path));
+      return path;
+    } catch (err) {
+      lastErr = err;
+      if (attempt === 0)
+        await new Promise((res) => setTimeout(res, 700));
+    }
+  }
+  if (opts?.fallback) {
+    const bytes = await opts.fallback(url);
+    writeFileSync(path, bytes);
+    return path;
+  }
+  throw lastErr instanceof Error ? lastErr : new Error(String(lastErr || "Download failed"));
+}
+
+// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/protocol.js
 var RPC = {
   // projects
   listProjects: "UpteDb",
@@ -160699,10 +160747,10 @@ function extractA2uiText(raw) {
   return [...new Set(out)].join("\n");
 }
 
-// ../AppData/Local/Temp/flow-bundle-stage-pv2xF5/ui.js
-import { mkdirSync as mkdirSync3, writeFileSync } from "node:fs";
-import { homedir as homedir2 } from "node:os";
-import { join as join2 } from "node:path";
+// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/ui.js
+import { mkdirSync as mkdirSync4, writeFileSync as writeFileSync2 } from "node:fs";
+import { homedir as homedir3 } from "node:os";
+import { join as join3 } from "node:path";
 var GEN_RPCS = /rpcids=(MZZa6b|YhhmEf|eb1hJf|nprQif|jIps6|fZytfe|ogiZ0b)\b/;
 var STREAM_CHAT = /FlowCreationAgentService\/StreamChat/;
 var AGENT_LAYOUT_OPT_OUT_KEY = "flow-agent-centric-layout-opted-out";
@@ -161092,10 +161140,10 @@ var FlowUi = class {
   /** Guarda una captura de la pantalla en ~/.google-flow-mcp/capturas y devuelve solo el nombre del archivo. */
   async saveFailureScreenshot(prefijo) {
     try {
-      const dir = join2(homedir2(), ".google-flow-mcp", "capturas");
-      mkdirSync3(dir, { recursive: true });
+      const dir = join3(homedir3(), ".google-flow-mcp", "capturas");
+      mkdirSync4(dir, { recursive: true });
       const nombre = `${prefijo}-${(/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-")}.png`;
-      writeFileSync(join2(dir, nombre), await this.page.screenshot({ type: "png" }));
+      writeFileSync2(join3(dir, nombre), await this.page.screenshot({ type: "png" }));
       return nombre;
     } catch {
       return "(no se pudo guardar la captura)";
@@ -161648,7 +161696,7 @@ var FlowUi = class {
   }
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-pv2xF5/flow.js
+// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/flow.js
 var MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 var VALID_UPLOAD_EXT = /* @__PURE__ */ new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
 var FlowError = class extends Error {
@@ -161658,7 +161706,7 @@ var FlowError = class extends Error {
     this.details = details;
   }
 };
-var DIR_CONTADOR = process.env.FLOW_CONTADOR_DIR || join3(process.cwd(), ".flow-contador").split(String.fromCharCode(92)).join("/");
+var DIR_CONTADOR = process.env.FLOW_CONTADOR_DIR || join4(process.cwd(), ".flow-contador").split(String.fromCharCode(92)).join("/");
 var TOPE_IMAGENES = Number(process.env.FLOW_TOPE_IMAGENES_DIA ?? 1e3);
 function cuentaFlow() {
   if (process.env.FLOW_CUENTA)
@@ -161670,7 +161718,7 @@ function cuentaFlow() {
     return "fotos-b";
   return b;
 }
-var rutaContador = () => join3(DIR_CONTADOR, `flow-imagenes-${cuentaFlow()}.jsonl`);
+var rutaContador = () => join4(DIR_CONTADOR, `flow-imagenes-${cuentaFlow()}.jsonl`);
 function imagenes24h() {
   try {
     const desde = Date.now() - 24 * 36e5;
@@ -161731,7 +161779,7 @@ var FlowClient = class {
     const r = await this.browser.evaluate("rpc", rpcId, payload, sourcePath);
     if (r.error) {
       const code = Array.isArray(r.error) ? r.error[0] : r.error;
-      const hint = code === 3 ? " (INVALID_ARGUMENT: payload rejected; Flow may have changed its API)" : code === 7 ? " (PERMISSION_DENIED)" : code === 8 ? " (RESOURCE_EXHAUSTED: out of credits or rate limited)" : code === "NOT_SIGNED_IN" ? " (sign in to flow.google.com in the MCP browser)" : "";
+      const hint = code === 3 ? " (INVALID_ARGUMENT: payload rejected; Flow may have changed its API)" : code === 5 ? " (NOT_FOUND: media_id no encontrado; si pasaste workflowId, pas\xE1 media_id o project_id)" : code === 7 ? " (PERMISSION_DENIED)" : code === 8 ? " (RESOURCE_EXHAUSTED: out of credits or rate limited)" : code === "NOT_SIGNED_IN" ? " (sign in to flow.google.com in the MCP browser)" : "";
       throw new FlowError(`Flow RPC ${rpcId} failed: ${JSON.stringify(r.error)}${hint}`, r.raw);
     }
     return r.data;
@@ -162014,8 +162062,47 @@ var FlowClient = class {
       }
     });
   }
-  async getMedia(mediaId) {
-    return parseMedia(await this.rpc(RPC.getMedia, [mediaId]));
+  async getMedia(mediaId, projectId) {
+    const cleanId = String(mediaId ?? "").trim();
+    if (!cleanId)
+      throw new FlowError("media_id vac\xEDo.");
+    const srcPath = projectId ? `/project/${projectId}` : void 0;
+    try {
+      return parseMedia(await this.rpc(RPC.getMedia, [cleanId], srcPath));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!/failed:\s*\[5\]/i.test(msg))
+        throw err;
+      await sleep(1200);
+      try {
+        return parseMedia(await this.rpc(RPC.getMedia, [cleanId], srcPath));
+      } catch (err2) {
+        const msg2 = err2 instanceof Error ? err2.message : String(err2);
+        if (!/failed:\s*\[5\]/i.test(msg2))
+          throw err2;
+        const pid = projectId || this.browser.currentProjectId?.();
+        if (pid) {
+          const c = await this.contents(pid).catch(() => null);
+          const matchWf = c?.workflows?.find((w) => w.workflowId === cleanId && w.mediaId);
+          const matchMed = c?.media?.find((m) => m.workflowId === cleanId && m.mediaId);
+          const resolvedId = matchWf?.mediaId || matchMed?.mediaId;
+          if (resolvedId && resolvedId !== cleanId) {
+            return parseMedia(await this.rpc(RPC.getMedia, [resolvedId], `/project/${pid}`));
+          }
+        }
+        throw err2;
+      }
+    }
+  }
+  async downloadMedia(mediaId, outDir, projectId) {
+    const m = await this.getMedia(mediaId, projectId);
+    const url = m.videoUrl ?? m.imageUrl;
+    if (!url)
+      throw new FlowError("This media has no downloadable URL yet (still generating?).");
+    const finalId = m.mediaId || mediaId;
+    return downloadTo(url, finalId + (m.videoUrl ? ".mp4" : ".png"), outDir, {
+      fallback: (u) => this.browser.downloadBytes(u)
+    });
   }
   /** Upload local image files into a Flow project via the shared browser tab. */
   async uploadImages(o) {
@@ -162035,7 +162122,7 @@ var FlowClient = class {
         errores.push({ path: origPath, error: "Empty file path." });
         continue;
       }
-      const absPath = resolve(origPath);
+      const absPath = resolve2(origPath);
       let targetName;
       if (o.names) {
         const raw = String(o.names[i] ?? "").trim();
@@ -162114,9 +162201,9 @@ var FlowClient = class {
       let tmpDir;
       try {
         if (o.names || toUpload.some((u) => basename(u.absPath) !== u.targetName)) {
-          tmpDir = mkdtempSync(join3(tmpdir(), "flow-upload-"));
+          tmpDir = mkdtempSync(join4(tmpdir2(), "flow-upload-"));
           for (const u of toUpload) {
-            const dst = join3(tmpDir, u.targetName);
+            const dst = join4(tmpDir, u.targetName);
             copyFileSync(u.absPath, dst);
             u.uploadPath = dst;
           }
