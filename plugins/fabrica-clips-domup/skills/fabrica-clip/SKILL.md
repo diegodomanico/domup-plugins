@@ -102,18 +102,19 @@ Antes de decirle al vendedor que el clip está terminado, repasá esta lista y c
 
 1. `inicio`
 2. `guion`
-3. `storyboard`
-4. `revision_storyboard` (la anota `clip_revisar(paso="storyboard")`)
-5. `animacion`
-6. `revision_escenas` (la anota `clip_revisar(paso="escenas")`)
-7. `voces`
-8. `montaje`
-9. `revision_final` (la anota `clip_revisar(paso="final")`)
+3. `vestuario_elenco`
+4. `storyboard`
+5. `revision_storyboard` (la anota `clip_revisar(paso="storyboard")`)
+6. `animacion`
+7. `revision_escenas` (la anota `clip_revisar(paso="escenas")`)
+8. `voces`
+9. `montaje`
+10. `revision_final` (la anota `clip_revisar(paso="final")`)
 
-Si falta alguno, anotalo ahora con lo que de verdad pasó (si el paso se hizo y no se anotó, va `ok` con `detalle={ anotado_despues: true }`; si se salteó, va `aviso` con el motivo). Con los 9 anotados, cerrá con `entregado` (`estado="ok"`) al entregar el MP4. Si después se sube a Mercado Libre, anotá también `subido_ml`.
+Si falta alguno, anotalo ahora con lo que de verdad pasó (si el paso se hizo y no se anotó, va `ok` con `detalle={ anotado_despues: true }`; si se salteó, va `aviso` con el motivo). Con los 10 anotados, cerrá con `entregado` (`estado="ok"`) al entregar el MP4. Si después se sube a Mercado Libre, anotá también `subido_ml`.
 
 Sin `entregado` el clip no cuenta como entregado en domup.app ni para el bono, y el equipo de DomUP lo ve como frenado.
 
-## Si el vendedor retoma
+## Si el vendedor retoma (o aprobó desde el celular)
 
-Leé `clip-<item>/config.json` (para conservar el mismo `clip_ref` y `resolucion`) y la carpeta `clip-<item>/`, y seguí desde el último paso con su puerta aprobada.
+Leé `clip-<item>/config.json` (para conservar el mismo `clip_ref` y `resolucion`) y la carpeta `clip-<item>/`. Antes de continuar, llamá `clip_decidir(clip_ref, levantar=true)` (o `clips_estado` → `decididas_sin_consumir`): si el vendedor ya aprobó o pidió cambios desde `domup.app/clips` en el celular, tomá su `decision`, `opcion` y `comentario` directamente sin preguntarle de nuevo, y seguí desde el último paso con su puerta aprobada.

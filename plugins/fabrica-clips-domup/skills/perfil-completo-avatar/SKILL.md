@@ -30,4 +30,6 @@ Solo si NO hay `hoja_url_firmada`:
 
 Las mascotas (`perro`, `gato`) y los chicos también llevan hoja (sin voz). En mascotas: solo collar, sin ropa ni poses humanas. Los chicos nunca hablan ni tienen contacto ni pase de objetos con un adulto en las escenas.
 
-Al terminar de preparar las hojas del elenco (o si falla), si estás dentro de un clip con `clip_ref` en `clip-<item>/config.json`, llamá `clip_registrar_paso(cust_id?, clip_ref, paso="inicio", estado="ok"|"error", item_id, detalle={ etapa: "perfil_avatar", plugin_version, motivo? })`. Si falla el registro, avisá y seguí, nunca frenes el clip por eso.
+Al terminar de preparar las hojas del elenco (o si falla), si estás dentro de un clip con `clip_ref` en `clip-<item>/config.json`:
+- Si armaste o refinaste la lámina en Flow y necesita OK de ropa/apariencia del vendedor, llamá `clip_esperar_ok(cust_id?, clip_ref, paso="vestuario_elenco", item_id, titulo="Hoja de vestuario · <slot/nombre>", resumen_pendiente="<qué confirmar: ropa, logo o vista>", imagenes=[lámina en base64 o path del bucket])` para que lo vea y apruebe en `domup.app/clips` desde el celular.
+- Al terminar el paso (o si falla), llamá `clip_registrar_paso(cust_id?, clip_ref, paso="vestuario_elenco", estado="ok"|"error"|"aviso", item_id, detalle={ etapa: "perfil_avatar", plugin_version, motivo? })`. Si falla el registro, avisá y seguí, nunca frenes el clip por eso.
