@@ -14,6 +14,7 @@
 import json, os, re, subprocess, sys
 
 PREVUELO = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'prevuelo.py')
+VARIANTES_FALLBACK_UNSAFE = {'D1', 'D2', 'D3'}
 
 # Cada regla dice de qué rechazo salió. Cuando aparece una falla nueva en el resultado, se agrega una regla acá.
 def revisar(plan):
@@ -27,6 +28,19 @@ def revisar(plan):
     for c in cuadros:
         n, p = c.get('n'), c.get('prompt', '')
         q = f'cuadro {n}'
+        fb_raw = c.get('fallback_unsafe')
+        fb = None
+        if fb_raw is not None:
+            if not isinstance(fb_raw, str) or fb_raw.strip() not in VARIANTES_FALLBACK_UNSAFE:
+                fallas.append(f'{q}: fallback_unsafe inválido («{fb_raw}»); solo se acepta D1, D2 o D3 tras bloqueo UNSAFE de Flow')
+            else:
+                fb = fb_raw.strip()
+        if c.get('estado_cuadro') == 'bloqueado_por_flow':
+            # CLIPS-C101: cuadro marcado como bloqueado tras agotar D1..D3; se conservan los otros 5 cuadros para decisión del vendedor.
+            var_prob = c.get('variantes_probadas')
+            if not isinstance(var_prob, list) or not var_prob or any(v not in VARIANTES_FALLBACK_UNSAFE for v in var_prob):
+                fallas.append(f'{q}: estado_cuadro bloqueado_por_flow requiere variantes_probadas registradas (D1..D3)')
+            continue
         # R1 (22-Oct, set de arte: «vi tres productos distintos»): el MISMO bloque de producto, textual, en cada cuadro con producto.
         if c.get('muestra_producto') and lock and lock not in p:
             fallas.append(f'{q}: no trae el producto_lock textual (si cada cuadro lo describe distinto, Flow dibuja otro producto)')
@@ -50,7 +64,7 @@ def revisar(plan):
             fallas.append(f'{q}: falta apertura_foto en el plan (la foto real donde se ve abierto, para pasarla a Flow como referencia)')
         if c.get('abierto') and foto_ab and not re.search(r'opened exactly as in (the )?product photo', p, re.I):
             fallas.append(f'{q}: el cuadro abierto tiene que decir «opened exactly as in product photo N» y llevar {foto_ab} como referencia')
-        # R4 (22-Oct: un cuadro en otra casa): la misma casa en todos.
+        # R4 (22-Oct: un cuadro en otra casa): la misma casa en todos (en D1/D2/D3 se permite limpiar casa_lock en castellano o quitar placa).
         if c.get('confesionario'):
             # Estilo mini serie (Veoquiero): la cabina roja del confesionario, con su referencia y el tercio de arriba libre.
             if not re.search(r'red reality-show confession booth as the reference', p, re.I):
@@ -59,16 +73,17 @@ def revisar(plan):
                 fallas.append(f'{q}: cuadro de confesionario sin el tercio de arriba libre («The top third of the frame is plain red wall»)')
             if not c.get('ref_confesionario'):
                 fallas.append(f'{q}: cuadro de confesionario sin ref_confesionario (la imagen de la cabina va como referencia)')
-        elif casa and casa not in p:
+        elif casa and casa not in p and fb not in VARIANTES_FALLBACK_UNSAFE:
             fallas.append(f'{q}: no trae el casa_lock textual (cada cuadro inventa otra casa)')
         # R5 (22-Oct, Pancho de otra raza; ep12 gato inventado): cada personaje o animal, atado a su retrato y con sus rasgos.
+        # En fallback_unsafe D1/D2/D3 se mantienen las referencias visuales (hoja 8 vistas + retrato) y per['ref'] en inglés, pero se omiten semillas/rasgos en castellano.
         for slot in c.get('personajes', []):
             per = (plan.get('personajes') or {}).get(slot)
             if not per:
                 fallas.append(f'{q}: «{slot}» no está en el elenco del plan (nunca inventar personajes)'); continue
             if per.get('ref') and per['ref'] not in p:
                 fallas.append(f'{q}: {per.get("nombre", slot)} no está atado a su retrato («{per["ref"]}»)')
-            if per.get('rasgos') and per['rasgos'] not in p:
+            if per.get('rasgos') and per['rasgos'] not in p and fb not in VARIANTES_FALLBACK_UNSAFE:
                 fallas.append(f'{q}: faltan los rasgos fijos de {per.get("nombre", slot)}')
         # R6 (22-Oct, cuadro 3: el maletín chico contra las manos de la nena): quien lo sostiene usa la escala de su edad.
         if c.get('sostiene') and c.get('persona_escala') and c['sostiene'] in ('nina', 'nino') and not str(c['persona_escala']).endswith('7'):

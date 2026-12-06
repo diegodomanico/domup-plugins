@@ -160109,12 +160109,12 @@ var request2 = import_index.default.request;
 var _electron = import_index.default._electron;
 var _android = import_index.default._android;
 
-// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/browser.js
+// ../AppData/Local/Temp/flow-bundle-stage-R66NUZ/browser.js
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { mkdirSync as mkdirSync2 } from "node:fs";
 
-// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/bridge.js
+// ../AppData/Local/Temp/flow-bundle-stage-R66NUZ/bridge.js
 var BRIDGE_JS = String.raw`
 (() => {
   if (window.__flowMcp && window.__flowMcp.version === 3) return 'present';
@@ -160177,7 +160177,7 @@ var BRIDGE_JS = String.raw`
 })()
 `;
 
-// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/browser.js
+// ../AppData/Local/Temp/flow-bundle-stage-R66NUZ/browser.js
 var FLOW_ORIGIN = "https://flow.google.com";
 function optionsFromEnv() {
   const profileDir2 = process.env.FLOW_PROFILE_DIR || join(homedir(), ".google-flow-mcp", "profile");
@@ -160293,12 +160293,12 @@ var FlowBrowser = class {
   }
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/flow.js
+// ../AppData/Local/Temp/flow-bundle-stage-R66NUZ/flow.js
 import { appendFileSync, copyFileSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
 import { basename, extname, join as join4, resolve as resolve2 } from "node:path";
 
-// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/export.js
+// ../AppData/Local/Temp/flow-bundle-stage-R66NUZ/export.js
 import { mkdirSync as mkdirSync3, createWriteStream, writeFileSync } from "node:fs";
 import { join as join2, resolve } from "node:path";
 import { homedir as homedir2, tmpdir } from "node:os";
@@ -160334,7 +160334,7 @@ async function downloadTo(url, fileName, outDir, opts) {
   throw lastErr instanceof Error ? lastErr : new Error(String(lastErr || "Download failed"));
 }
 
-// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/protocol.js
+// ../AppData/Local/Temp/flow-bundle-stage-R66NUZ/protocol.js
 var RPC = {
   // projects
   listProjects: "UpteDb",
@@ -160747,7 +160747,7 @@ function extractA2uiText(raw) {
   return [...new Set(out)].join("\n");
 }
 
-// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/ui.js
+// ../AppData/Local/Temp/flow-bundle-stage-R66NUZ/ui.js
 import { mkdirSync as mkdirSync4, writeFileSync as writeFileSync2 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
 import { join as join3 } from "node:path";
@@ -161696,7 +161696,7 @@ var FlowUi = class {
   }
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-fkyBbt/flow.js
+// ../AppData/Local/Temp/flow-bundle-stage-R66NUZ/flow.js
 var MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 var VALID_UPLOAD_EXT = /* @__PURE__ */ new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
 var FlowError = class extends Error {
@@ -161754,9 +161754,268 @@ var CODIGOS_FLOW = {
   PUBLIC_ERROR_PERSON_GENERATION: "la persona de la referencia o una persona real reconocible",
   PUBLIC_ERROR_DANGEROUS: "una acci\xF3n peligrosa: fuego, electricidad, alturas o herramientas en uso",
   PUBLIC_ERROR_PROMINENT_PEOPLE_FILTER_FAILED: "el filtro cree que la cara del cuadro se parece a una persona famosa: pedir lo mismo en manual da lo mismo (prob\xE1 con agente si corresponde)",
-  PUBLIC_ERROR_UNSAFE_GENERATION: "el filtro de seguridad bloque\xF3 el cuadro o el prompt (revis\xE1 contacto adulto-chico ep09, ropa o postura; si son chicos, us\xE1 retry_with_agent=true)",
+  PUBLIC_ERROR_REPUTATIONAL: "el filtro de reputaci\xF3n detect\xF3 marcas de terceros, carteles comerciales o rostros protegidos en la escena",
+  PUBLIC_ERROR_UNSAFE_GENERATION: "el filtro de seguridad bloque\xF3 el cuadro o el prompt (revis\xE1 contacto adulto-chico ep09, ropa o postura; en storyboard corre descarte D1->D2->D3)",
   PUBLIC_ERROR_UNUSUAL_ACTIVITY: "el chequeo anti-robot de Flow (no es el prompt): esperar un rato y reintentar"
 };
+var MOTIVOS_LEGIBLES_VENDEDOR = {
+  PUBLIC_ERROR_UNSAFE_GENERATION: "Google Flow bloque\xF3 este cuadro por su filtro autom\xE1tico de seguridad.",
+  PUBLIC_ERROR_PROMINENT_PEOPLE_FILTER_FAILED: "Google Flow bloque\xF3 este cuadro porque su filtro crey\xF3 reconocer un rostro parecido a una figura p\xFAblica.",
+  PUBLIC_ERROR_REPUTATIONAL: "Google Flow bloque\xF3 este cuadro porque su filtro detect\xF3 marcas, carteles comerciales o elementos protegidos de terceros.",
+  PUBLIC_ERROR_PERSON_GENERATION: "Google Flow bloque\xF3 la generaci\xF3n con la persona de referencia en este encuadre.",
+  PUBLIC_ERROR_MINOR: "Google Flow bloque\xF3 la combinaci\xF3n de menor y encuadre por su filtro autom\xE1tico de protecci\xF3n.",
+  PUBLIC_ERROR_MINORS: "Google Flow bloque\xF3 la combinaci\xF3n de menor y encuadre por su filtro autom\xE1tico de protecci\xF3n.",
+  PUBLIC_ERROR_DANGEROUS: "Google Flow bloque\xF3 la escena porque su filtro ley\xF3 una acci\xF3n de riesgo f\xEDsico (electricidad, herramientas o fuego).",
+  PUBLIC_ERROR_SEXUAL: "Google Flow bloque\xF3 el encuadre por su filtro autom\xE1tico de vestuario o postura.",
+  PUBLIC_ERROR_VIOLENCE: "Google Flow bloque\xF3 la escena por su filtro autom\xE1tico de impactos o elementos de riesgo.",
+  PUBLIC_ERROR_UNUSUAL_ACTIVITY: "Google Flow pidi\xF3 una pausa temporal de verificaci\xF3n anti-robot."
+};
+var TOPE_REINTENTOS_UNSAFE = 3;
+var VARIANTES_DESCARTE_UNSAFE = ["D1", "D2", "D3"];
+function extraerCodigoFlow(e) {
+  const s = e instanceof Error ? `${e.message} ${JSON.stringify(e.details ?? "")}` : JSON.stringify(e);
+  return s.match(/PUBLIC_ERROR_[A-Z_]+/)?.[0] ?? null;
+}
+function motivoLegibleFlow(e) {
+  const codigo = extraerCodigoFlow(e);
+  const motivo_legible = codigo && MOTIVOS_LEGIBLES_VENDEDOR[codigo] || "Google Flow rechaz\xF3 este cuadro por su filtro autom\xE1tico de seguridad.";
+  return {
+    codigo,
+    motivo_legible,
+    es_unsafe_storyboard: codigo === "PUBLIC_ERROR_UNSAFE_GENERATION"
+  };
+}
+function sanitizarPromptInglesD1(prompt, opts) {
+  let out = String(prompt ?? "");
+  for (const chunk of opts?.spanishChunksToRemove ?? []) {
+    const clean = String(chunk ?? "").trim();
+    if (clean.length >= 4)
+      out = out.split(clean).join(" ");
+  }
+  out = out.replace(/\b(male-to-female|female-to-male)\b/gi, "connector adapter").replace(/\bfemale\s+(ports?|plugs?|connectors?|jacks?|sockets?|terminals?|ends?)\b/gi, "input sockets").replace(/\bmale\s+(ports?|plugs?|connectors?|jacks?|sockets?|terminals?|ends?)\b/gi, "connector plug").replace(/\bsharp\s+(blades?|knives|knife|edges?|points?|teeth|cutters?|tips?)\b/gi, "clean $1").replace(/Empty (indoor|outdoor) film set seen from the front at eye level, center space clear for the product:\s*[^.]*\b(se ven|al centro|estanter[ií]as|mostrador|paredes|piso|fondo|local|negocio|mercade[rf][ií]a)\b[^.]*\./gi, "Clean well-lit $1 setting seen from the front at eye level with center space clear for the product.").replace(/\s{2,}/g, " ").replace(/\s+([.,;:])/g, "$1").trim();
+  return out;
+}
+function construirPromptSinPlacaD2(promptD1, locationChunksToRemove) {
+  let out = String(promptD1 ?? "");
+  for (const chunk of locationChunksToRemove ?? []) {
+    const clean = String(chunk ?? "").trim();
+    if (clean.length >= 4)
+      out = out.split(clean).join(" ");
+  }
+  out = out.replace(/framed like the reference location plate[^.,;]*[.,;]?/gi, "").replace(/matching the reference location plate[^.,;]*[.,;]?/gi, "").replace(/Consistent walls, floor, furniture and daylight across every shot\./gi, "").replace(/\s{2,}/g, " ").trim();
+  const suffix = "Clean neutral well-lit indoor background with plain walls, no third-party brands, no commercial shelf labels and no background faces.";
+  return out.includes("no third-party brands") ? out : `${out}${out.endsWith(".") ? "" : "."} ${suffix}`;
+}
+async function ejecutarDescarteUnsafeStoryboard(params2) {
+  const { prompt, config, readCredits, attemptGenerate } = params2;
+  const origRefs = [...params2.referenceMediaIds ?? []];
+  const origChars = [...params2.characterIds ?? []];
+  const cuadro = typeof (params2.cuadro ?? config.cuadro) === "number" ? Number(params2.cuadro ?? config.cuadro) : null;
+  const queCambiar = [
+    "Elegir otra placa o foto del lugar sin estanter\xEDas con marcas comerciales ni carteles de fondo",
+    "Dejar una sola persona en el encuadre (sin contacto f\xEDsico estrecho)",
+    "Pasar este cuadro a primer plano del producto real con la voz en off"
+  ];
+  const leerSaldoEstricto = async () => {
+    const cRaw = await readCredits().catch(() => void 0);
+    return typeof cRaw === "number" && Number.isFinite(cRaw) ? cRaw : null;
+  };
+  const creditosAntes = await leerSaldoEstricto();
+  let ultimoSaldo = creditosAntes;
+  const actualizarSaldo = async () => {
+    const saldo = await leerSaldoEstricto();
+    if (saldo === null || ultimoSaldo === null) {
+      ultimoSaldo = saldo;
+      return { saldo, sinSaldo: true, cobroEnFallo: false };
+    }
+    const cobroEnFallo = saldo < ultimoSaldo;
+    ultimoSaldo = saldo;
+    return { saldo, sinSaldo: false, cobroEnFallo };
+  };
+  const calcularUsados = (despues) => creditosAntes !== null && despues !== null ? Math.max(0, creditosAntes - despues) : 0;
+  try {
+    const images = await attemptGenerate({
+      prompt,
+      referenceMediaIds: origRefs.length ? origRefs : void 0,
+      characterIds: origChars.length ? origChars : void 0,
+      variant: "ORIGINAL"
+    });
+    const { saldo } = await actualizarSaldo();
+    return {
+      images,
+      blocked: false,
+      diagnostico_flow: null,
+      creditos_antes: creditosAntes,
+      creditos_despues: saldo,
+      creditos_usados: calcularUsados(saldo)
+    };
+  } catch (err0) {
+    const info0 = motivoLegibleFlow(err0);
+    const { saldo: saldo0, sinSaldo: sinSaldo0, cobroEnFallo: cobro0 } = await actualizarSaldo();
+    if (!info0.es_unsafe_storyboard) {
+      const msg = err0 instanceof Error ? err0.message : String(err0);
+      throw new FlowError(msg, {
+        codigo_flow: info0.codigo,
+        motivo_legible: info0.motivo_legible,
+        reintentos: 0,
+        variantes_probadas: [],
+        creditos_antes: creditosAntes,
+        creditos_despues: saldo0,
+        creditos_usados: calcularUsados(saldo0)
+      });
+    }
+    if (sinSaldo0 || cobro0) {
+      const diagCorte0 = {
+        motivo: "filtro_seguridad_flow",
+        cuadro,
+        codigo_flow: "PUBLIC_ERROR_UNSAFE_GENERATION",
+        motivo_legible: sinSaldo0 ? `${info0.motivo_legible} No se reintent\xF3 porque no pude confirmar el saldo.` : info0.motivo_legible,
+        reintentos: 0,
+        variantes_probadas: [],
+        variante_ganadora: null,
+        estado_cuadro: "bloqueado_por_flow",
+        corte_por_cobro: sinSaldo0 ? null : true,
+        motivo_corte: sinSaldo0 ? "no pude confirmar el saldo" : "cobro_detectado",
+        creditos_antes: creditosAntes,
+        creditos_despues: saldo0,
+        creditos_usados: calcularUsados(saldo0),
+        que_cambiar: queCambiar
+      };
+      if (config.nonBlocking !== false) {
+        return {
+          images: [],
+          blocked: true,
+          diagnostico_flow: diagCorte0,
+          creditos_antes: creditosAntes,
+          creditos_despues: saldo0,
+          creditos_usados: diagCorte0.creditos_usados
+        };
+      }
+      throw new FlowError(err0 instanceof Error ? err0.message : String(err0), diagCorte0);
+    }
+  }
+  const promptD1 = config.promptD1 && config.promptD1.trim() || sanitizarPromptInglesD1(prompt, { spanishChunksToRemove: config.spanishChunksToRemove });
+  const locSet = new Set((config.locationMediaIds ?? []).map((x) => String(x).trim()).filter(Boolean));
+  const secMediaSet = new Set((config.secondaryPersonMediaIds ?? []).map((x) => String(x).trim()).filter(Boolean));
+  const secCharSet = new Set((config.secondaryCharacterIds ?? []).map((x) => String(x).trim()).filter(Boolean));
+  const refsD1 = [...origRefs];
+  const charsD1 = [...origChars];
+  const refsD2 = origRefs.filter((id) => !locSet.has(id));
+  const charsD2 = [...origChars];
+  const promptD2 = config.promptD2 && config.promptD2.trim() || construirPromptSinPlacaD2(promptD1, config.locationChunksToRemove);
+  const refsD3 = refsD2.filter((id) => !secMediaSet.has(id));
+  const charsD3 = charsD2.filter((id) => !secCharSet.has(id));
+  const promptD3 = config.promptD3 && config.promptD3.trim() || promptD2;
+  const d3CambiaAlgo = refsD3.length !== refsD2.length || charsD3.length !== charsD2.length || promptD3 !== promptD2;
+  const planVariantes = [
+    { code: "D1", prompt: promptD1, refs: refsD1, chars: charsD1 },
+    { code: "D2", prompt: promptD2, refs: refsD2, chars: charsD2 },
+    ...d3CambiaAlgo ? [{ code: "D3", prompt: promptD3, refs: refsD3, chars: charsD3 }] : []
+  ].slice(0, TOPE_REINTENTOS_UNSAFE);
+  const probadas = [];
+  let cortePorCobro = false;
+  let motivoCorte = null;
+  let ultimoErr = null;
+  for (const paso of planVariantes) {
+    const preSaldo = await leerSaldoEstricto();
+    if (preSaldo === null || ultimoSaldo === null) {
+      ultimoSaldo = preSaldo;
+      cortePorCobro = null;
+      motivoCorte = "no pude confirmar el saldo";
+      break;
+    }
+    if (preSaldo < ultimoSaldo) {
+      ultimoSaldo = preSaldo;
+      cortePorCobro = true;
+      motivoCorte = "cobro_detectado";
+      break;
+    }
+    ultimoSaldo = preSaldo;
+    probadas.push(paso.code);
+    try {
+      const imgs = await attemptGenerate({
+        prompt: paso.prompt,
+        referenceMediaIds: paso.refs.length ? paso.refs : void 0,
+        characterIds: paso.chars.length ? paso.chars : void 0,
+        variant: paso.code
+      });
+      const { saldo, sinSaldo } = await actualizarSaldo();
+      const usados = calcularUsados(saldo);
+      const diagOk = {
+        motivo: "filtro_seguridad_flow",
+        cuadro,
+        codigo_flow: "PUBLIC_ERROR_UNSAFE_GENERATION",
+        motivo_legible: "El cuadro super\xF3 el filtro autom\xE1tico de seguridad de Google Flow tras el descarte autom\xE1tico.",
+        reintentos: probadas.length,
+        variantes_probadas: [...probadas],
+        variante_ganadora: paso.code,
+        estado_cuadro: "resuelto",
+        corte_por_cobro: sinSaldo ? null : false,
+        ...sinSaldo ? { motivo_corte: "no pude confirmar el saldo" } : {},
+        creditos_antes: creditosAntes,
+        creditos_despues: saldo,
+        creditos_usados: usados,
+        que_cambiar: []
+      };
+      return {
+        images: imgs,
+        blocked: false,
+        diagnostico_flow: diagOk,
+        creditos_antes: creditosAntes,
+        creditos_despues: saldo,
+        creditos_usados: usados
+      };
+    } catch (errVar) {
+      ultimoErr = errVar;
+      const infoVar = motivoLegibleFlow(errVar);
+      const { sinSaldo, cobroEnFallo } = await actualizarSaldo();
+      if (!infoVar.es_unsafe_storyboard) {
+        throw errVar;
+      }
+      if (sinSaldo) {
+        cortePorCobro = null;
+        motivoCorte = "no pude confirmar el saldo";
+        break;
+      }
+      if (cobroEnFallo) {
+        cortePorCobro = true;
+        motivoCorte = "cobro_detectado";
+        break;
+      }
+    }
+  }
+  const creditosDespues = ultimoSaldo;
+  const creditosUsados = calcularUsados(creditosDespues);
+  const sufijoSinSaldo = motivoCorte === "no pude confirmar el saldo" ? " \xB7 no pude confirmar el saldo" : "";
+  const diagBloqueado = {
+    motivo: "filtro_seguridad_flow",
+    cuadro,
+    codigo_flow: "PUBLIC_ERROR_UNSAFE_GENERATION",
+    motivo_legible: `Google Flow bloque\xF3${cuadro ? ` el cuadro ${cuadro}` : " este cuadro"} por su filtro autom\xE1tico de seguridad (${creditosUsados} cr\xE9ditos usados${sufijoSinSaldo}).`,
+    reintentos: probadas.length,
+    variantes_probadas: [...probadas],
+    variante_ganadora: null,
+    estado_cuadro: "bloqueado_por_flow",
+    corte_por_cobro: cortePorCobro,
+    ...motivoCorte ? { motivo_corte: motivoCorte } : {},
+    creditos_antes: creditosAntes,
+    creditos_despues: creditosDespues,
+    creditos_usados: creditosUsados,
+    que_cambiar: queCambiar
+  };
+  if (config.nonBlocking !== false) {
+    return {
+      images: [],
+      blocked: true,
+      diagnostico_flow: diagBloqueado,
+      creditos_antes: creditosAntes,
+      creditos_despues: creditosDespues,
+      creditos_usados: creditosUsados
+    };
+  }
+  const baseMsg = ultimoErr instanceof Error ? ultimoErr.message : "Flow refused the request (PUBLIC_ERROR_UNSAFE_GENERATION)";
+  throw new FlowError(baseMsg, diagBloqueado);
+}
 function describeError(e) {
   const s = JSON.stringify(e);
   const pub = s.match(/PUBLIC_ERROR_[A-Z_]+/)?.[0];
@@ -161988,7 +162247,7 @@ var FlowClient = class {
     return out;
   }
   // -------------------------------------------------------------- images
-  async generateImages(o) {
+  async generateImagesSingleAttempt(o) {
     const usadas = imagenes24h();
     if (usadas + o.count > TOPE_IMAGENES) {
       throw new FlowError(`Tope propio de im\xE1genes de Flow: ${usadas} en las \xFAltimas 24 h (tope ${TOPE_IMAGENES}). CUPO_PROPIO_IMAGENES: no se genera para no agotar el cupo diario.`);
@@ -162060,6 +162319,28 @@ var FlowClient = class {
         anotarImagenes(generatedIds.length);
         return generatedIds.map((mediaId, idx) => ({ mediaId, workflowId: wfs[idx] }));
       }
+    });
+  }
+  async generateImages(o) {
+    if (!o.unsafeDiscard?.enabled) {
+      return this.generateImagesSingleAttempt(o);
+    }
+    return ejecutarDescarteUnsafeStoryboard({
+      cuadro: o.unsafeDiscard.cuadro,
+      prompt: o.prompt,
+      referenceMediaIds: o.referenceMediaIds,
+      characterIds: o.characterIds,
+      config: o.unsafeDiscard,
+      readCredits: () => this.credits(),
+      attemptGenerate: ({ prompt, referenceMediaIds, characterIds }) => this.generateImagesSingleAttempt({
+        projectId: o.projectId,
+        prompt,
+        aspect: o.aspect,
+        count: o.count,
+        model: o.model,
+        referenceMediaIds,
+        characterIds
+      })
     });
   }
   async getMedia(mediaId, projectId) {
@@ -162452,15 +162733,22 @@ export {
   FlowBrowser,
   FlowClient,
   FlowError,
+  TOPE_REINTENTOS_UNSAFE,
+  VARIANTES_DESCARTE_UNSAFE,
   _android,
   _electron,
   chromium,
+  construirPromptSinPlacaD2,
   devices,
+  ejecutarDescarteUnsafeStoryboard,
   errors,
+  extraerCodigoFlow,
   firefox,
   imagenes24h,
+  motivoLegibleFlow,
   optionsFromEnv,
   request2 as request,
+  sanitizarPromptInglesD1,
   selectors,
   webkit
 };
