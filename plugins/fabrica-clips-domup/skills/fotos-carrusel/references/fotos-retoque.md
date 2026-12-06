@@ -20,8 +20,7 @@ la de "retoque.n", cuyo archivo final es carrusel/<retoque.archivo>, con este pe
    - Si el pedido es solo de TEXTO (el titular, una nota, un emoji, un dato): cambiá esa pieza en carrusel.json y volvé a componer.
      No regeneres la imagen.
    - Si el pedido cambia la IMAGEN (la pose, el lugar, el producto, quién aparece): generá una base nueva con el MISMO método de
-     consignas/fotos.md (Flow en modo MANUAL, nunca el agente; imagen subida con nombre único, prefijo retoque-<n>-<hora>; el
-     personaje desde su retrato con sus rasgos y su vestuario; producto_lock, casa_lock y la frase de escala TEXTUALES; el prompt
+     consignas/fotos.md (Flow en modo MANUAL, nunca el agente; imagen subida con nombre único, prefijo retoque-<n>-<hora>; si aparece un personaje, SOLO usar avatares con `vistas.lamina` aprobada, pasando SIEMPRE su `retrato` + `vistas.lamina` + la vista de `vistas` correspondiente al plano, y su `semilla` + `hoja_vestuario` textuales en el prompt; producto_lock, casa_lock y la frase de escala TEXTUALES; el prompt
      pasa por python ${CLAUDE_PLUGIN_ROOT}/vendor/shorts-mtl/scripts/prevuelo.py --lint "<prompt>"; 9:16 vertical; libre el 15 %
      de arriba al centro y el 25 % de abajo). Guardala en crudo/ con nombre nuevo y apuntá la "base" de esa pieza en carrusel.json.
    - Si el pedido rompe una regla de Mercado Libre o de la casa (precios, envío, marcas ajenas, promesas, quitar el producto),
@@ -30,7 +29,7 @@ la de "retoque.n", cuyo archivo final es carrusel/<retoque.archivo>, con este pe
      python <componer de marca-fotos.json> . <logo de marca-fotos.json> <color de marca-fotos.json> "<nombre de marca-fotos.json>" <kit de marca-fotos.json> <iconos de marca-fotos.json>
    (si marca-fotos.json no trae kit, los dos últimos se omiten). El compositor rehace todas las piezas desde carrusel.json: las
    demás quedan iguales porque su fila no cambió.
-4. Controlá la pieza nueva: si tiene personas, revisor_caras.py con el retrato; si el producto está en las manos, medir_panel.py;
+4. Controlá la pieza nueva: si tiene personas, corré revisor_caras.py con el retrato y compará la pieza visualmente contra `retrato`, `lamina` y `hoja_vestuario` (cara, pelo, edad, ropa exacta; si no coincide, regenerá); si el producto está en las manos, medir_panel.py;
    comparala con las 3 fotos reales de angulos/ (mismo producto, mismas partes, mismos colores). Mirala entera: el pedido del
    vendedor tiene que verse cumplido.
 5. Anotá en carrusel.md, en «Retoques», la pieza, el pedido y qué cambiaste.

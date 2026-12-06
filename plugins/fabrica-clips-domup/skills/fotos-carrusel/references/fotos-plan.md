@@ -34,13 +34,12 @@ Leé antes: ${CLAUDE_PLUGIN_ROOT}/vendor/shorts-mtl/SKILL.md (pasos 1 y 4, «pro
                   sentido tiene el producto; si no trae ninguno, UN bloque en inglés con la casa del elenco>",
     "sets_usados": ["<ids de los sets del pedido que sirven para este producto: la casa o el lugar de uso; hasta 4>"],
     "escala": {"adulta": "<frase textual de medidas.md>", "adulto": "<frase textual de medidas.md>"},
-    "personajes": {"<slot>": {"nombre": "<Nombre>", "ref": "<frase que lo ata a su retrato, ej. the woman from the Caro portrait>",
+    "personajes": {"<slot>": {"nombre": "<Nombre>", "ref": "<frase que lo ata a su retrato y hoja, ej. the woman from the Sofi portrait and 8-view sheet>",
                               "rasgos": "<la SEMILLA del elenco del pedido, TEXTUAL>",
-                              "vestuario": "<si el pedido trae vestuario[slot], ESE texto TEXTUAL; si no, la ropa completa en inglés
-                                             a partir del retrato: arriba, abajo y calzado>"}},
+                              "vestuario": "<si el elenco trae hoja_vestuario, ESE texto TEXTUAL; si no, pedido.vestuario[slot] TEXTUAL; nunca inventes otra ropa>"}},
     "cuadros": []}
-   - En "personajes" van los integrantes del elenco del pedido que tienen retrato (todos los adultos y, si el producto es para
-     chicos o mascotas, esos también). El paso de fotos reparte quién sale en cada pieza.
+   - En "personajes" van SOLO los integrantes del elenco del pedido que tienen retrato Y `vistas` (`vistas.lamina` aprobada). Si un avatar no tiene hoja (`vistas`), NO lo incluyas ni lo uses en el carrusel: elegí otro del elenco que sí tenga hoja hasta que la tenga.
+   - El paso de fotos reparte quién sale en cada pieza.
    - "cuadros" queda vacío: no hay storyboard.
 4. Antes de terminar, controlá: producto.md, medidas.md, angulos/a1.jpg, a2.jpg y a3.jpg existen; plan.json se lee como JSON y
    trae producto_lock, casa_lock y personajes.

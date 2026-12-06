@@ -28,11 +28,11 @@ description: Arma carruseles de 12 fotos verticales (1125x2000 px, 9:16) y resue
 ## Paso 2 · Armar un carrusel de 12 fotos (`1125×2000`)
 
 1. **Tomar el pedido:** llamá `fotos_propia_tomar(cust_id?, carrusel_id)`. Pasa el carrusel a `estado: "armando"`, `origen: "propia"`.
-2. **Leer contexto completo:** llamá `clip_receta(cust_id?, item_id, incluir_imagenes=true)` (y si hace falta detalle de marca o locaciones, `marca_estado` y `elenco_estado`). Usá las fotos reales de la publicación elegidas, los retratos/hoja del elenco aprobado, el logo y los colores/tipografía del kit.
+2. **Leer contexto completo:** llamá `clip_receta(cust_id?, item_id, incluir_imagenes=true)` (y si hace falta detalle de marca o locaciones, `marca_estado` y `elenco_estado`). Usá las fotos reales de la publicación elegidas, los retratos + lámina de 8 vistas + `hoja_vestuario` del elenco aprobado, el logo y los colores/tipografía del kit. **Nunca uses un avatar sin hoja aprobada (`tiene_hoja !== true`) en las piezas de fotos** hasta que tenga su hoja.
 3. **Planificar las 12 piezas (`01` a `12`)** siguiendo `references/fotos-plan.md` y `references/fotos.md`:
    - Formato obligatorio **vertical 9:16 de 1125×2000 px** en todas las piezas (también portada `01`).
    - **Portada `01` siempre en fondo blanco puro (`#FFFFFF`), solo el producto sin persona ni avatar;** la alternativa con avatar va en `01b` (Portada B del Laboratorio o posición 2 si se suma al set).
-   - Prompts en inglés, una generación por vez (2 variantes si está disponible tu modelo de imagen), referenciando las fotos reales del producto y (para `01b` y `02..12`) las vistas de la hoja de personaje/locación subidas con `flow_upload_image`.
+   - Prompts en inglés, una generación por vez (2 variantes si está disponible tu modelo de imagen), referenciando las fotos reales del producto y (para `01b` y `02..12` con persona) SIEMPRE el retrato + lámina (`hoja_url_firmada`) + la vista exacta de la hoja de personaje (`hoja_vistas_firmadas`) según el plano (busto/primer plano o cuerpo entero/costado/espalda) subidos con `flow_upload_image`, más `hoja_vestuario` textual en el prompt.
 4. **Componer con la fábrica local:**
    - Guardá las bases descargadas (`flow_download_media`) y el archivo `carrusel.json` en tu carpeta de trabajo (`Documentos/Fabrica DomUP/clips/...` o `${CLAUDE_PLUGIN_ROOT}` como raíz de scripts).
    - Ejecutá `python "${CLAUDE_PLUGIN_ROOT}/fabrica/montaje/componer_fotos.py" <carpeta> <logo.png> <color_hex> <nombre_marca>` para generar las placas finales (`carrusel/01.jpg` a `carrusel/12.jpg`, 1125×2000 px).

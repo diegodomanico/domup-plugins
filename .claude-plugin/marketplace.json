@@ -12,7 +12,13 @@
       "name": "fabrica-clips-domup",
       "source": "./plugins/fabrica-clips-domup",
       "description": "La fábrica de clips de DomUP: guion viral, elenco, storyboard y animación en Google Flow, voces de ElevenLabs y montaje.",
-      "version": "1.261205.1091"
+      "version": "1.261206.781"
+    },
+    {
+      "name": "piloto-meli-domup",
+      "source": "./plugins/piloto-meli-domup",
+      "description": "El Piloto MELI de DomUP: el conector decide y Claude en Chrome hace en la Central de vendedores lo que Mercado Libre no abre por API, con tu OK, y el dato vuelve a domup.app.",
+      "version": "0.1.0"
     }
   ]
 }

@@ -41,9 +41,9 @@ TAREA
      chicos): reaccionan con gestos, risas o un grito sin palabras, y lo que haga falta decir lo dice un adulto.
      Las mascotas SÍ hacen su sonido real y se busca (Diego, 29-Oct: «que las mascotas sean lo más reales posibles»): el perro
      ladra, el gato maúlla, ronronea o bufa. Se escribe como sonido («Anaki: ¡Guau!»), nunca con palabras.
-   - VARIEDAD DE ELENCO (Diego, 31-Oct: «no estamos poniendo a la gente mayor, a la mujer 2 y al hombre 2»). De los 3 guiones,
-     al menos 2 suman a uno de mujer_2, hombre_2, mujer_mayor u hombre_mayor con un papel que la historia necesite (la vecina
-     que pregunta, el abuelo que no confía, el amigo que se burla), y los 3 no repiten el mismo grupo de personajes. Si el pedido
+   - VARIEDAD DE ELENCO (Diego, 31-Oct: «no estamos poniendo a la gente mayor, a la mujer 2 y al hombre 2»; CLIPS-C98: mascotas extra `perro_2..5`, `gato_2..5` y elenco reemplazado). De los 3 guiones,
+     al menos 2 suman a alguno de los secundarios disponibles en `pedido.elenco` (ej. `mujer_2..5`, `hombre_2..5`, `mujer_mayor*`, `hombre_mayor*`, o mascotas del elenco `perro*`, `gato*` si el producto es para mascotas o el hogar) con un papel que la historia necesite (la vecina
+     que pregunta, el abuelo que no confía, el amigo que se burla, los perros/gatos que reaccionan), y los 3 no repiten el mismo grupo de personajes. Nunca uses un slot que no esté presente en `pedido.elenco` (si la marca desactivó chicos o mayores, no los menciones). Si el pedido
      trae "elencos_recientes" (los grupos de los últimos clips de la marca), cada guion usa un grupo distinto de esos: la pareja
      principal sola no se repite clip tras clip.
    - Variante de idioma de la esencia (voseo/tuteo/neutro); la marca escrita como dice «pronunciacion».

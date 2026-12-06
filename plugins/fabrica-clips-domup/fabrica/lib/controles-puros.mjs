@@ -88,8 +88,10 @@ export function controlarGuionesForma(dir, pedido) {
   const elencoLista = Array.isArray(pedido?.elenco) ? pedido.elenco : [];
   const slots = new Set(elencoLista.map((a) => a.slot));
   // Chicos y animales no hablan (23-Oct: ElevenLabs no tiene voces de chicos; la máscara de bruja salió con «Benja grita: «¡Mamá!»»).
-  const mudos = elencoLista.filter((a) => ['perro', 'gato', 'nina', 'nino'].includes(a.slot)).map((a) => ({ ...a, animal: ['perro', 'gato'].includes(a.slot) }));
-  const hablan = new Set(elencoLista.filter((a) => !['perro', 'gato', 'nina', 'nino'].includes(a.slot)).map((a) => a.slot));
+  const esAnimalSlot = (a) => ['perro', 'gato'].includes(a?.tipo) || /^(perro|gato)(_\d+)?$/.test(String(a?.slot || ''));
+  const esChicoSlot = (a) => ['nina', 'nino'].includes(a?.tipo) || /^(nina|nino)(_\d+)?$/.test(String(a?.slot || ''));
+  const mudos = elencoLista.filter((a) => esAnimalSlot(a) || esChicoSlot(a)).map((a) => ({ ...a, animal: esAnimalSlot(a) }));
+  const hablan = new Set(elencoLista.filter((a) => !esAnimalSlot(a) && !esChicoSlot(a)).map((a) => a.slot));
   if (!Array.isArray(guiones) || guiones.length < 2 || guiones.length > 3) errores.push(`guiones.json tiene ${guiones.length ?? 0} guiones (tienen que ser 3; 2 solo si se sacó uno que no pasó)`);
   // Uno solo recomendado, con su porqué (25-Oct: la app lo muestra con «⭐ Recomendado»).
   const recs = (guiones || []).filter((g) => g.recomendado === true);

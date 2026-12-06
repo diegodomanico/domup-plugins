@@ -116,7 +116,8 @@ export function guardiaAnimacion(dir) {
     }
     fr.forEach((f) => {
       const p = elenco[f.personaje];
-      const esSecundarioAdulto = ['mujer_2', 'hombre_2', 'mujer_mayor', 'hombre_mayor'].includes(f.personaje);
+      const esMudoTipo = ['perro', 'gato', 'nina', 'nino'].includes(p?.tipo) || /^(perro|gato|nina|nino)(_\d+)?$/.test(String(f.personaje || ''));
+      const esSecundarioAdulto = !esMudoTipo && /^(mujer|hombre)_(2|3|4|5|mayor(_\d+)?)$/.test(String(f.personaje || ''));
       if (!p) malos.push(`escena ${n}: «${f.personaje}» no está en el elenco`);
       else if (!p.voz_id && !esSecundarioAdulto) malos.push(`escena ${n}: habla ${p.nombre}, que no tiene voz de ElevenLabs (chicos y animales no hablan; lo narra un adulto)`);
       if (!['off', 'camara'].includes(f.modo)) malos.push(`escena ${n}: modo «${f.modo}», tiene que ser off o camara`);
@@ -130,7 +131,15 @@ export function guardiaAnimacion(dir) {
       todas.push(f);
     });
     // ep09: Flow rechazó dos escenas por menores cuando un adulto y un chico se tocaban o se pasaban algo.
-    const adulto = (cuadro.personajes || []).some((x) => /^(mujer|hombre)/.test(x)), chico = (cuadro.personajes || []).some((x) => /^(nina|nino)/.test(x));
+    const adulto = (cuadro.personajes || []).some((x) => {
+      const av = elenco[x];
+      if (['perro', 'gato', 'nina', 'nino'].includes(av?.tipo)) return false;
+      return /^(mujer|hombre)(_|$)/.test(String(x || ''));
+    });
+    const chico = (cuadro.personajes || []).some((x) => {
+      const av = elenco[x];
+      return ['nina', 'nino'].includes(av?.tipo) || /^(nina|nino)(_|$)/.test(String(x || ''));
+    });
     if (adulto && chico && /\b(hands? (it|the|her|him)|passes|gives|handing|hugs?|kiss|touch(es|ing)?|holds? (her|his) hand|on (her|his) shoulder|strok(es|ing) (her|his) (hair|head|back|cheek))/i.test(e.prompt || ''))
       malos.push(`escena ${n}: adulto y chico con contacto o pase de objetos en el prompt; Flow la rechaza (ep09)`);
     if (!camara.length && /\bsays\b/i.test(e.prompt || '')) malos.push(`escena ${n}: el prompt hace hablar a alguien y la escena no tiene frase a cámara`);
@@ -146,7 +155,7 @@ export function guardiaAnimacion(dir) {
   if (esInstruccion) {
     if (!cv || (marcaN && !limpio(cv.texto).toLowerCase().includes(marcaN))) malos.push(`falta cierre_voz que diga el nombre de la marca («${esencia.nombre_marca}»), como pide la esencia: «${esencia.cierre}»`);
   } else if (esencia.cierre && (!cv || limpio(cv.texto) !== limpio(esencia.cierre))) malos.push(`falta cierre_voz con el cierre de la marca textual: «${esencia.cierre}»`);
-  if (cv && !elenco[cv.personaje]?.voz_id && !['mujer_2', 'hombre_2', 'mujer_mayor', 'hombre_mayor'].includes(cv.personaje)) malos.push(`cierre_voz: «${cv.personaje}» no tiene voz de ElevenLabs`);
+  if (cv && !elenco[cv.personaje]?.voz_id && !(/^(mujer|hombre)_(2|3|4|5|mayor(_\d+)?)$/.test(String(cv.personaje || '')) && !['perro', 'gato', 'nina', 'nino'].includes(elenco[cv.personaje]?.tipo))) malos.push(`cierre_voz: «${cv.personaje}» no tiene voz de ElevenLabs`);
   if (cv && pedido.cierre_audio?.texto && limpio(cv.texto) !== limpio(pedido.cierre_audio.texto)) malos.push(`cierre_voz: tiene que ser textual la toma verificada «${pedido.cierre_audio.texto}»`);
   // Voseo (07-Oct): imperativo con pronombre pegado sin tilde en lo que va a la voz → ElevenLabs lo lee en tuteo.
   const VOSEO = /\b(encontr|sum|mir|prob|us|llev|compr|regal|pon|guard|arm|prend|abr|elegi|cambi|prepar|disfrut|aprovech)(a|e|i)(lo|la|los|las|le|les|me|te|nos)\b/i;

@@ -27,9 +27,20 @@ muestra. El elenco y los lugares salen de plan.json ("personajes", "sets_usados"
 
 MÉTODO: el mismo del storyboard (skill shorts-mtl y ~/domup-app/docs/videos/ESTANDAR_VIDEOS_PRODUCTO.md, leelos antes):
 SUBIR LAS REFERENCIAS: usá `flow_upload_image({ project_id, paths, names })` del conector `domup-flow` (sube en el mismo navegador del conector, hasta 20 imágenes por llamada, sin cerrar Chrome ni correr comandos de terminal).
-Flow en modo MANUAL, nunca el agente; imágenes subidas con nombre ÚNICO (prefijo fotos-<id del pedido>); personajes SIEMPRE
-desde su retrato con sus rasgos; producto_lock, casa_lock y la frase de escala TEXTUALES en cada prompt; cada prompt pasa por
-python ${CLAUDE_PLUGIN_ROOT}/vendor/shorts-mtl/scripts/prevuelo.py --lint "<prompt>". Las imágenes de Flow no gastan créditos.
+Flow en modo MANUAL, nunca el agente; imágenes subidas con nombre ÚNICO (prefijo fotos-<id del pedido>).
+   REGLA DE IDENTIDAD Y REFERENCIAS DEL ELENCO (CLIPS-C97, obligatoria en TODA pieza con persona o mascota):
+   - NUNCA uses en fotos un avatar que no tenga `vistas.lamina` (hoja de 8 vistas aprobada). Si `plan.json` o `pedido.elenco` omitió a un avatar por falta de hoja, usá solo los disponibles con hoja aprobada.
+   - En CADA pieza donde aparezca un personaje del elenco, subí a Flow con `flow_upload_image` del conector `domup-flow` y pasá en `reference_media_ids` SIEMPRE las referencias visuales completas de ESE personaje (además de las 3 fotos del producto y la placa del set si aplica):
+     1) su `retrato` (`elenco/<slot>.png`, para los rasgos exactos de la cara),
+     2) su lámina maestra (`vistas.lamina`: `elenco/<slot>-lamina.png`, las 8 vistas juntas), Y
+     3) la(s) vista(s) recortada(s) de `vistas` que corresponden al plano/postura de la pieza:
+        - Primer plano o busto/torso: de frente → `cara_frente`; girado a su derecha → `cara_tq_der`; perfil mirando a la izquierda → `cara_perfil_der`; girado a su izquierda → `cara_tq_izq`; perfil mirando a la derecha → `cara_perfil_izq`.
+        - Plano medio largo o cuerpo entero: de frente → `cuerpo_frente`; de costado → `cuerpo_costado`; de espaldas → `cuerpo_espalda`.
+   - En el prompt en inglés, incluí TEXTUALES la `semilla` (`rasgos`) y el vestuario exacto (`hoja_vestuario` o `vestuario[slot]`, colores de marca como `#E61B1F`) atando explícitamente al personaje al retrato y a la hoja adjuntos (`SAME person, face, eye color, hairstyle, age, skin tone and exact outfit as in the attached character portrait and reference sheet`).
+   - Producto_lock, casa_lock y la frase de escala van TEXTUALES en cada prompt; cada prompt pasa por
+   python ${CLAUDE_PLUGIN_ROOT}/vendor/shorts-mtl/scripts/prevuelo.py --lint "<prompt>". Las imágenes de Flow no gastan créditos.
+   REGLA DE ESCALA EN FLOW (CLIPS-C99): en TODA pieza (y al regenerar una pieza rechazada) donde el producto aparezca con persona, mano, mueble u objeto, incluí TEXTUALES las frases antropométricas de escala de `medidas.md` / `plan.json.escala` contra la mano, rostro o cuerpo (`same proportion to the hand as in product photo 1`, etc.). NUNCA pongas números en `cm`, `mm` ni `m` dentro del prompt a Flow (`prevuelo.py --lint` los bloquea porque Flow dibuja cotas sobre la foto); los valores en `cm` de `medidas.md` son solo para tus tarjetas de texto/medidas (`carrusel.json`) y para el revisor.
+   REGLA DE REGENERACIÓN (CLIPS-C99): si tenés que regenerar una pieza marcada por producto (criterio 2), escala (criterio 15) o identidad (criterio 14), adjuntá SIEMPRE las 3 fotos reales (`angulos/a1.jpg`, `a2.jpg`, `a3.jpg`), reforzá el `producto_lock` + la frase de escala de `medidas.md` (sin números en `cm`), y si sale una persona o mascota adjuntá `retrato` + `vistas.lamina` + vista del plano de `vistas`.
 
 0. LA RECETA DE LA CATEGORÍA (receta-carrusel.md, Diego 31-Oct-2026: «es distinto autopartes que juguetería que muebles»).
    Leela primero: dice qué decide la compra en ESTA categoría, qué piezas cambian, qué tiene que verse sí o sí, qué está
@@ -115,10 +126,12 @@ python ${CLAUDE_PLUGIN_ROOT}/vendor/shorts-mtl/scripts/prevuelo.py --lint "<prom
      python <componer de marca-fotos.json> . <logo de marca-fotos.json> <color de marca-fotos.json> "<nombre de marca-fotos.json>" <kit de marca-fotos.json> <iconos de marca-fotos.json>
    (si marca-fotos.json no trae kit, los dos últimos se omiten).
    carrusel.json = [{"n":"01","tipo":"portada","base":"crudo/x.png"},
-                    {"n":"02","tipo":"foto","base":"crudo/y.png","titular":"…","iconos":[{"icono":"calor","txt":"6 niveles"}]},
+                    {"n":"01b","tipo":"portada","base":"crudo/x2.png","personajes":["<slot>"]},
+                    {"n":"02","tipo":"foto","base":"crudo/y.png","titular":"…","personajes":["<slot>"],"iconos":[{"icono":"calor","txt":"6 niveles"}]},
                     {"n":"05","tipo":"medidas","base":"…","titular":"…","datos":{"Alto":"80 cm","Ancho":"28 cm"}},
                     {"n":"09","tipo":"pasos","bases":["a.png","b.png","c.png"],"pasos":["…","…","…"],"titular":"…"},
                     {"n":"12","tipo":"specs","base":"…","titular":"…","datos":{…}}]
+   Declarar `"personajes": ["<slot>", ...]` en cada pieza que muestre personas (el slot exacto de `pedido.elenco`) permite que el control automático corra `revisor_caras.py` sobre esas piezas.
    NOTAS CON FLECHA (Diego 01-Nov: «textos con emojis, más desordenados, con flechas a lo que quieren destacar, y los íconos de la
    marca cuando no vaya un emoji»): en cada pieza tipo foto, después de MIRAR la base, sumá "emoji" al titular y de 1 a 2 "notas":
      "emoji":"🌊", "notas":[{"emoji":"🤿" | "icono":"material","txt":"Vidrio templado","en":[0.05,0.62],"apunta":[0.47,0.50],
@@ -140,7 +153,7 @@ python ${CLAUDE_PLUGIN_ROOT}/vendor/shorts-mtl/scripts/prevuelo.py --lint "<prom
    cuotas, oferta, envío, «#1», «el mejor», promesas absolutas o de salud, contacto, marcas ajenas, logos de Mercado Libre.
 
 4. TUS CONTROLES ANTES DE TERMINAR
-   - Caras: revisor_caras.py con el retrato de cada personaje sobre las piezas donde aparece; ✗ → regenerar.
+   - Caras e identidad del elenco (CLIPS-C97, obligatorio): corré `python ${CLAUDE_PLUGIN_ROOT}/vendor/shorts-mtl/scripts/revisor_caras.py <retrato> caras-<slot>.jpg <piezas donde aparece>` por cada personaje humano usando Bash (no hace falta Read del script para correrlo) y además compará visualmente cada pieza con persona contra su `retrato` y su `lamina` (cara, edad, pelo/colita/barba, piel y `hoja_vestuario` exacto). Si marca `✗` o cambia cara, pelo o ropa → regenerar esa pieza con retrato + lámina + vista del plano.
    - Escala: medir_panel.py en las piezas con el producto en las manos, igual que en el storyboard.
    - Mismo producto: las 12 al lado de las 3 fotos reales; si cambia forma, color o piezas, regenerar.
    - Texto: leé cada pieza final y verificá que el titular y las medidas sean exactamente los de carrusel.md.

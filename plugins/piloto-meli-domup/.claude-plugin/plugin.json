@@ -1,0 +1,8 @@
+{
+  "name": "piloto-meli-domup",
+  "version": "0.1.0",
+  "description": "El Piloto MELI de DomUP: el conector DomUP decide y Claude en Chrome hace en la Central de vendedores lo que Mercado Libre no abre por API (Mi Página, Canal de difusión, cupones, relámpagos, envíos y puntaje de Full, Follow y Brand Ads), con tu OK en cada acción, y el dato vuelve a domup.app.",
+  "author": { "name": "Domup Digital S.A." },
+  "homepage": "https://domup.app",
+  "keywords": ["mercadolibre", "central de vendedores", "full", "mi pagina", "canal de difusion", "cupones", "domup"]
+}
