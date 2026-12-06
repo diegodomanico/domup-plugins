@@ -29,6 +29,7 @@ logueado en Mercado Libre.
 | `full-envio` | Arma el envío a Full con las cantidades del día y reserva la cita |
 | `full-puntaje` | Lee el puntaje y el espacio de Full y pide espacio extra |
 | `ads-follow-brand` | Lee y ajusta Follow Ads y Brand Ads |
+| `clips-medir` | Lee vistas, retención y seguidores de cada clip y los lleva a domup.app |
 | `ads-aplicar-propuesta` | Aplica en Mercado Ads lo que aprobaste en DomUP |
 | `habilidades-taller` | Las habilidades del taller: Consejo, Cazador, publicación frenada, cierre de semana, Gerente y auditor de ficha |
 
