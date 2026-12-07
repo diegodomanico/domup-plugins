@@ -19,8 +19,8 @@ Generá con `mcp__domup-flow__flow_generate_image` en ese proyecto: `aspect 16:9
 
 ```text
 Professional character reference sheet, landscape, a clean grid of 8 equal panels in 4 columns and 2 rows separated by thin white gutters, plain medium-gray studio background in every panel, soft even studio light, {{ESTILO_FRASE_PERSONA}}, sharp focus. The SAME person as the reference image(s) in all 8 panels (same face, hair, skin, age and build), wearing <vestuario TEXTUAL>.
-TOP ROW, head-and-shoulders bust, left to right: 1) facing the camera, smiling; 2) three-quarter view turned to his/her right; 3) strict side profile with the nose pointing to the LEFT edge of the image; 4) three-quarter view turned to his/her left.
-BOTTOM ROW, left to right: 5) head-and-shoulders strict side profile with the nose pointing to the RIGHT edge of the image (the opposite side of panel 3); 6) full body from head to feet facing the camera, arms relaxed; 7) full body from head to feet in side view facing left; 8) full body from head to feet seen from the back.
+TOP ROW, head-and-shoulders bust, left to right: 1) facing the camera, smiling; 2) three-quarter view turned to his/her right; 3) 90-degree strict LEFT-FACING side profile with the nose, chin and gaze pointing strictly toward the LEFT edge of the image (showing only the left cheek and left ear, back of the head toward the right, facing the opposite way from panel 5); 4) three-quarter view turned to his/her left.
+BOTTOM ROW, left to right: 5) head-and-shoulders 90-degree strict RIGHT-FACING side profile with the nose, chin and gaze pointing strictly toward the RIGHT edge of the image (showing only the right cheek and right ear, back of the head toward the left, opposite side of panel 3); 6) full body from head to feet facing the camera, arms relaxed; 7) full body from head to feet in side view facing left; 8) full body from head to feet seen from the back.
 No text, no labels, no numbers, no extra logos (only the logo described in the outfit, if any).
 ```
 *(Usá «his» o «her» según el personaje.)*
@@ -31,8 +31,8 @@ Generá con `mcp__domup-flow__flow_generate_image` en ese proyecto: `aspect 16:9
 
 ```text
 Professional animal character reference sheet, landscape, a clean grid of 8 equal panels in 4 columns and 2 rows separated by thin white gutters, plain medium-gray studio background in every panel, soft even studio light, {{ESTILO_FRASE_MASCOTA}}, sharp focus. ANIMAL ONLY, NO HUMAN, NO PERSON, NO CLOTHES, NO HUMAN POSES: the EXACT SAME animal as the attached reference photo(s) in all 8 panels (same species/breed, coat/fur/quills, colors, markings, ears, eye color, muzzle and build), with <collar o accesorio TEXTUAL del kit, sin ropa>.
-TOP ROW, head-and-chest close-up, left to right: 1) facing the camera; 2) three-quarter view turned to its right; 3) strict side profile with the nose pointing to the LEFT edge of the image; 4) three-quarter view turned to its left.
-BOTTOM ROW, left to right: 5) head-and-chest strict side profile with the nose pointing to the RIGHT edge of the image (the opposite side of panel 3); 6) full body from head to paws/feet in natural standing or sitting animal posture facing the camera; 7) full body from head to paws/feet in natural side view facing left; 8) full body seen from the back showing coat/back markings and tail.
+TOP ROW, head-and-chest close-up, left to right: 1) facing the camera; 2) three-quarter view turned to its right; 3) 90-degree strict LEFT-FACING side profile with the muzzle and nose pointing strictly toward the LEFT edge of the image (showing only its left side, opposite way from panel 5); 4) three-quarter view turned to its left.
+BOTTOM ROW, left to right: 5) head-and-chest 90-degree strict RIGHT-FACING side profile with the muzzle and nose pointing strictly toward the RIGHT edge of the image (showing only its right side, opposite side of panel 3); 6) full body from head to paws/feet in natural standing or sitting animal posture facing the camera; 7) full body from head to paws/feet in natural side view facing left; 8) full body seen from the back showing coat/back markings and tail.
 No clothes, no human posture, no text, no labels, no numbers, no logos.
 ```
 
