@@ -561,7 +561,325 @@ export async function voces(dir, log = console.log) {
   return { ok: !fallas.length, fallas, frases: out, repuestos: [...repuestosUsados.values()], acentos_aviso: [...acentosAviso.values()] };
 }
 
+function normalizarPlanYCierre(dir, log = console.log) {
+  const plan = JSON.parse(readFileSync(join(dir, 'anim-plan.json'), 'utf8'));
+  const pedido = JSON.parse(readFileSync(join(dir, 'pedido.json'), 'utf8'));
+  const elenco = Object.fromEntries((pedido.elenco || []).map((e) => [e.slot, e]));
+  mkdirSync(join(dir, 'voz'), { recursive: true });
+  const es = pedido.esencia || {};
+  const dicha = marcaDicha(es);
+  const decir = (t) => es.nombre_marca && dicha ? String(t || '').split(es.nombre_marca).join(dicha) : String(t || '');
+  if (plan.cierre_voz?.texto && es.nombre_marca) {
+    const tc = plan.cierre_voz.texto.trim().toLowerCase();
+    if (['cierra ', 'cerrar ', 'termina ', 'terminar ', 'que cierre ', 'usar ', 'usá ', 'decir ', 'decí '].some((v) => tc.startsWith(v)) || tc.includes('sin frases')) {
+      log(`cierre: el plan traía la instrucción de la esencia («${plan.cierre_voz.texto.slice(0, 60)}…»); queda «${es.nombre_marca}.»`);
+      plan.cierre_voz = { personaje: plan.cierre_voz.personaje, texto: `${es.nombre_marca}.` };
+      writeFileSync(join(dir, 'anim-plan.json'), JSON.stringify(plan, null, 1));
+    }
+  }
+  {
+    const lim = (t) => String(t || '').replace(/[.!¡¿?]/g, '').trim().toLowerCase();
+    const ec = String(es.cierre || '').trim().toLowerCase();
+    const instr = ['cierra ', 'cerrar ', 'termina ', 'terminar ', 'que cierre ', 'usar ', 'usá ', 'decir ', 'decí '].some((v) => ec.startsWith(v)) || ec.includes('sin frases');
+    if (plan.cierre_voz?.texto && es.cierre && !instr && !pedido.cierre_audio?.archivo && lim(plan.cierre_voz.texto) !== lim(es.cierre)) {
+      log(`cierre: el plan decía «${plan.cierre_voz.texto.slice(0, 60)}» y la marca ahora cierra con «${es.cierre.slice(0, 60)}»; se usa el de la marca`);
+      plan.cierre_voz = { personaje: plan.cierre_voz.personaje, texto: es.cierre };
+      writeFileSync(join(dir, 'anim-plan.json'), JSON.stringify(plan, null, 1));
+    }
+  }
+  const sinCierre = Boolean(pedido?.sin_cierre || es?.sin_cierre || pedido?.kit?.sin_cierre);
+  const items = [...(plan.escenas || []), ...(!sinCierre && plan.cierre_voz ? [{ n: 'cierre', frases: [{ ...plan.cierre_voz, modo: 'off' }] }] : [])];
+  const todas = items.flatMap((e) => (e.frases || []).map((f, i) => ({ e, f, i })));
+  return { plan, pedido, elenco, es, dicha, decir, sinCierre, todas };
+}
+
+function cortarTomaConPalabras(mp3, ws, textos, totalOverride = null) {
+  if (!Array.isArray(ws) || !ws.length) return null;
+  const letras = (s) => palabrasEnLetras(s).join('').length;
+  const out = [];
+  let k = 0;
+  const son = (s) => fon(plano(s));
+  for (let j = 0; j < textos.length; j++) {
+    const tx = textos[j];
+    const meta = letras(tx);
+    let acc = 0;
+    const ini = k;
+    while (k < ws.length && acc < meta - 1) { acc += letras(ws[k].t); k++; }
+    if (k === ini) return null;
+    if (j < textos.length - 1) {
+      const quedan = textos.length - 1 - j;
+      let mejor = k, dm = Infinity;
+      for (let e = Math.max(ini + 1, k - 4); e <= Math.min(ws.length - quedan, k + 4); e++) {
+        const d = distancia(son(tx), son(ws.slice(ini, e).map((w) => w.t).join(' ')));
+        if (d < dm || (d === dm && Math.abs(e - k) < Math.abs(mejor - k))) { dm = d; mejor = e; }
+      }
+      k = mejor;
+    }
+    out.push({ a: ws[ini].s, b: ws[k - 1].e, pri: ini, ult: k - 1 });
+  }
+  const total = Number.isFinite(totalOverride) && totalOverride > 0 ? totalOverride : dur(mp3);
+  const r = existsSync(mp3)
+    ? (spawnSync('ffmpeg', ['-i', mp3, '-af', 'silencedetect=noise=-45dB:d=0.12', '-f', 'null', '-'], { encoding: 'utf8' }).stderr || '')
+    : '';
+  const sIni = [...r.matchAll(/silence_start: ([\d.]+)/g)].map((m) => +m[1]);
+  const sFin = [...r.matchAll(/silence_end: ([\d.]+)/g)].map((m) => +m[1]);
+  const sil = sIni.map((a, j) => [a, sFin[j] ?? total]);
+  const fronteras = out.slice(0, -1).map((x, i) => {
+    const desde = ws[out[i].ult].s, hasta = ws[out[i + 1].pri].e;
+    const c = sil.filter(([a, b]) => b > desde && a < hasta).sort((p, q) => (q[1] - q[0]) - (p[1] - p[0]))[0];
+    return c ? { fin: c[0] + 0.12, ini: c[1] - 0.04 } : { fin: (x.b + out[i + 1].a) / 2, ini: (x.b + out[i + 1].a) / 2 };
+  });
+  return out.map((x, i) => ({
+    ini: Math.max(0, i ? fronteras[i - 1].ini : x.a - 0.08),
+    fin: Math.min(total, i < out.length - 1 ? fronteras[i].fin : x.b + 0.15),
+    palabras: ws.slice(x.pri, x.ult + 1).map((w) => ({
+      t: w.t,
+      s: +Math.max(0, w.s - (i ? fronteras[i - 1].ini : Math.max(0, x.a - 0.08))).toFixed(3),
+      e: +Math.max(0, w.e - (i ? fronteras[i - 1].ini : Math.max(0, x.a - 0.08))).toFixed(3),
+    })),
+  }));
+}
+
+// Modo puente (CLIPS-C107): prepara las líneas aprobadas y los WAV de frases a cámara para `clip_voces_generar` cuando no hay llave local.
+export async function prepararPuenteVoces(dir, log = console.log) {
+  const { pedido, decir, todas } = normalizarPlanYCierre(dir, log);
+  const cfgPath = join(dir, 'config.json');
+  const cfg = existsSync(cfgPath) ? JSON.parse(readFileSync(cfgPath, 'utf8')) : {};
+  const itemId = String(pedido.item_id || pedido.item?.id || cfg.item_id || '').trim();
+  const clipRef = String(cfg.clip_ref || pedido.clip_ref || `${itemId || 'clip'}-local`).trim();
+  const storeId = pedido.official_store_id ?? pedido.item?.official_store_id ?? null;
+  const clave = (x) => `${x.e.n}-${x.i}`;
+
+  let cierreVerificado = null;
+  const cierreX = todas.find((x) => x.e.n === 'cierre');
+  if (cierreX && pedido.cierre_audio?.archivo && existsSync(pedido.cierre_audio.archivo)) {
+    const destino = join(dir, 'voz', 'cierre-marca.wav');
+    if (/\.wav$/i.test(pedido.cierre_audio.archivo)) copyFileSync(pedido.cierre_audio.archivo, destino);
+    else spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', pedido.cierre_audio.archivo, '-ac', '1', '-ar', '44100', destino]);
+    cierreVerificado = { clave: clave(cierreX), archivo: 'voz/cierre-marca.wav', dur: dur(destino), texto: pedido.cierre_audio.texto || cierreX.f.texto };
+  }
+
+  const lineas = [];
+  const metaTomas = {};
+  const porCam = {};
+  todas
+    .filter((x) => clave(x) !== cierreVerificado?.clave && x.f.modo === 'camara' && existsSync(join(dir, 'anim', `e${x.e.n}.mp4`)))
+    .forEach((x) => (porCam[x.f.personaje] ||= []).push(x));
+
+  for (const [slot, xs] of Object.entries(porCam)) {
+    const partes = [], tramos = [];
+    for (const x of xs) {
+      const wav = join(dir, 'voz', `f${x.e.n}-${x.i + 1}-flow.wav`);
+      spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(dir, 'anim', `e${x.e.n}.mp4`), '-vn', '-ac', '1', '-ar', '44100', wav]);
+      const tw = groqKey() ? await transcribir(wav).catch(() => null) : null;
+      const ws = tw?.palabras || [], dwav = dur(wav);
+      const nGuion = palabrasEnLetras(x.f.texto).length;
+      const ult = ws.length > nGuion + 1 ? ws[nGuion - 1] : ws.at(-1);
+      const t = ws.length ? { a: Math.max(0, ws[0].s - 0.08), b: Math.min(dwav, ult.e + 0.25) } : tramoVoz(wav);
+      const rec = wav.replace('.wav', '-voz.wav');
+      spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', wav, '-ss', String(t.a), '-to', String(t.b), rec]);
+      partes.push(rec);
+      tramos.push({ clave: clave(x), escena: x.e.n, i: x.i + 1, texto: x.f.texto, inicio: t.a, dur: dur(rec) });
+    }
+    const juntoRel = `voz/cam-${slot}-flow.wav`;
+    const junto = join(dir, juntoRel);
+    const orden = [];
+    partes.forEach((pp, k) => {
+      orden.push('-i', pp);
+      if (k < partes.length - 1) orden.push('-f', 'lavfi', '-t', '1', '-i', 'anullsrc=r=44100:cl=mono');
+    });
+    const n = partes.length * 2 - 1;
+    spawnSync('ffmpeg', ['-y', '-loglevel', 'error', ...orden, '-filter_complex', Array.from({ length: n }, (_, k) => `[${k}:a]`).join('') + `concat=n=${n}:v=0:a=1[o]`, '-map', '[o]', '-ac', '1', '-ar', '44100', junto]);
+    let cur = 0;
+    const cortes = tramos.map((tr) => {
+      const c = { ...tr, ini: cur, fin: +(cur + tr.dur).toFixed(3) };
+      cur += tr.dur + 1;
+      return c;
+    });
+    const id = `cam-${slot}`;
+    lineas.push({
+      id,
+      slot,
+      modo: 'sts',
+      texto: xs.map((x) => x.f.texto).join(' '),
+      wav_local: juntoRel,
+    });
+    metaTomas[id] = { modo: 'sts', slot, cortes };
+  }
+
+  const cubiertas = new Set([
+    ...(cierreVerificado ? [cierreVerificado.clave] : []),
+    ...Object.values(porCam).flat().map((x) => clave(x)),
+  ]);
+  const porOff = {};
+  todas.filter((x) => !cubiertas.has(clave(x))).forEach((x) => (porOff[x.f.personaje] ||= []).push(x));
+  for (const [slot, xs] of Object.entries(porOff)) {
+    const id = `off-${slot}`;
+    lineas.push({
+      id,
+      slot,
+      modo: 'tts',
+      texto: xs.map((x) => decir(x.f.decir || x.f.texto)).join(' ... '),
+      toma: 0,
+    });
+    metaTomas[id] = {
+      modo: 'tts',
+      slot,
+      frases: xs.map((x) => ({ clave: clave(x), escena: x.e.n, i: x.i + 1, texto: x.f.texto, decir: decir(x.f.decir || x.f.texto) })),
+    };
+  }
+
+  const solicitud = {
+    cust_id: pedido.cust_id ?? null,
+    item_id: itemId,
+    clip_ref: clipRef,
+    ...(storeId ? { official_store_id: Number(storeId) } : {}),
+    preparar_subidas_sts: lineas.filter((l) => l.modo === 'sts').length || undefined,
+    lineas,
+    cierre_verificado: cierreVerificado,
+    meta_tomas: metaTomas,
+  };
+  const outPath = join(dir, 'voz', 'puente-solicitud.json');
+  writeFileSync(outPath, JSON.stringify(solicitud, null, 2));
+  log(`puente preparado: ${lineas.length} toma(s) en voz/puente-solicitud.json`);
+  return { ok: true, archivo: outPath, solicitud };
+}
+
+// Modo puente (CLIPS-C107): descarga las URLs firmadas de `voz/puente-respuesta.json`, corta cada frase y escribe `voz/manifest.json`.
+export async function aplicarPuenteVoces(dir, log = console.log) {
+  const { elenco, todas } = normalizarPlanYCierre(dir, log);
+  const sol = JSON.parse(readFileSync(join(dir, 'voz', 'puente-solicitud.json'), 'utf8'));
+  const resp = JSON.parse(readFileSync(join(dir, 'voz', 'puente-respuesta.json'), 'utf8'));
+  if (!resp || resp.ok !== true || !Array.isArray(resp.tomas)) {
+    throw new Error(resp?.error || 'voz/puente-respuesta.json no contiene una respuesta ok=true de clip_voces_generar');
+  }
+  const clave = (x) => `${x.e.n}-${x.i}`;
+  const resultado = new Map();
+  const fallas = [];
+
+  if (sol.cierre_verificado?.clave && existsSync(join(dir, sol.cierre_verificado.archivo))) {
+    resultado.set(sol.cierre_verificado.clave, {
+      via: 'toma-verificada',
+      archivo: sol.cierre_verificado.archivo,
+      ini: 0,
+      fin: sol.cierre_verificado.dur || dur(join(dir, sol.cierre_verificado.archivo)),
+      inicio: null,
+      palabras: [],
+      oido: sol.cierre_verificado.texto || '',
+    });
+  }
+
+  const tomasPorId = new Map(resp.tomas.map((t) => [t.id, t]));
+  for (const [id, meta] of Object.entries(sol.meta_tomas || {})) {
+    const toma = tomasPorId.get(id);
+    if (!toma) { fallas.push(`falta la toma '${id}' en voz/puente-respuesta.json`); continue; }
+    const relMp3 = `voz/${id}.mp3`;
+    const absMp3 = join(dir, relMp3);
+    if (toma.archivo_local && existsSync(join(dir, toma.archivo_local))) {
+      if (join(dir, toma.archivo_local) !== absMp3) copyFileSync(join(dir, toma.archivo_local), absMp3);
+    } else if (toma.audio_url_firmada) {
+      const dl = await fetch(toma.audio_url_firmada);
+      if (!dl.ok) throw new Error(`no se pudo descargar audio firmado de ${id} (${dl.status})`);
+      writeFileSync(absMp3, Buffer.from(await dl.arrayBuffer()));
+    } else {
+      fallas.push(`la toma '${id}' no trae audio_url_firmada`);
+      continue;
+    }
+
+    const palabrasToma = Array.isArray(toma.palabras) ? toma.palabras : [];
+    const durToma = Number(toma.dur_s) > 0 ? Number(toma.dur_s) : dur(absMp3);
+
+    if (meta.modo === 'sts') {
+      for (const c of meta.cortes || []) {
+        const wsSeg = palabrasToma
+          .filter((w) => w.e >= c.ini - 0.05 && w.s <= c.fin + 0.05)
+          .map((w) => ({ t: w.t, s: +Math.max(0, w.s - c.ini).toFixed(3), e: +Math.max(0, w.e - c.ini).toFixed(3) }));
+        resultado.set(c.clave, {
+          via: 'sts',
+          archivo: relMp3,
+          ini: c.ini,
+          fin: c.fin,
+          inicio: c.inicio,
+          palabras: wsSeg,
+          oido: wsSeg.map((w) => w.t).join(' '),
+        });
+      }
+    } else {
+      const frasesMeta = meta.frases || [];
+      let cortes = cortarTomaConPalabras(absMp3, palabrasToma, frasesMeta.map((f) => f.texto), durToma);
+      if (!cortes && frasesMeta.length === 1) {
+        cortes = [{ ini: 0, fin: durToma, palabras: palabrasToma }];
+      }
+      if (!cortes) {
+        fallas.push(`voz en off (${id}): no se pudieron separar las ${frasesMeta.length} frases`);
+        continue;
+      }
+      frasesMeta.forEach((f, idx) => {
+        const ct = cortes[idx];
+        resultado.set(f.clave, {
+          via: 'tts',
+          archivo: relMp3,
+          ini: ct.ini,
+          fin: ct.fin,
+          inicio: null,
+          palabras: ct.palabras || [],
+          oido: (ct.palabras || []).map((w) => w.t).join(' ') || f.texto,
+        });
+      });
+    }
+  }
+
+  const out = [];
+  for (const x of todas) {
+    const r = resultado.get(clave(x));
+    if (!r) continue;
+    const p = elenco[x.f.personaje] || { nombre: x.f.personaje };
+    const tramo = join(dir, 'voz', `f${x.e.n}-${x.i + 1}.mp3`);
+    if (existsSync(join(dir, r.archivo))) {
+      spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(dir, r.archivo), '-ss', String(r.ini), '-to', String(r.fin), tramo]);
+    }
+    let textoOido = r.oido || '';
+    let palabrasTramo = r.palabras || [];
+    if (groqKey() && existsSync(tramo)) {
+      const oLoc = await transcribir(tramo).catch(() => null);
+      if (oLoc?.texto) { textoOido = oLoc.texto; palabrasTramo = oLoc.palabras || palabrasTramo; }
+    }
+    if (textoOido && !coincide(x.f.texto, textoOido) && r.via !== 'toma-verificada') {
+      fallas.push(`escena ${x.e.n}: «${x.f.texto}» se oye «${textoOido.trim()}»`);
+    }
+    const d = Math.max(0.1, +(r.fin - r.ini).toFixed(3));
+    out.push({
+      escena: x.e.n,
+      i: x.i + 1,
+      personaje: x.f.personaje,
+      nombre: p.nombre || x.f.personaje,
+      modo: x.f.modo,
+      texto: x.f.texto,
+      via: r.via,
+      inicio_en_escena: r.inicio,
+      receta: RECETA,
+      archivo: r.archivo,
+      voz_ini: +r.ini.toFixed(3),
+      dur: d,
+      palabras_por_seg: +(x.f.texto.split(/\s+/).length / d).toFixed(2),
+      palabras: palabrasTramo,
+      origen_voz: resp.via || 'puente_domup',
+    });
+  }
+  writeFileSync(join(dir, 'voz', 'manifest.json'), JSON.stringify(out, null, 1));
+  log(`puente aplicado: ${out.length} frases · ${fallas.length} fallas · caracteres cobrados: ${resp.caracteres_cobrados_total ?? 0}`);
+  return { ok: !fallas.length, fallas, frases: out, caracteres_elevenlabs: resp.caracteres_cobrados_total ?? 0 };
+}
+
 if (process.argv[1]?.endsWith('voces.mjs')) {
-  voces(process.argv[2]).then((r) => { for (const x of r.fallas) console.log('✗', x); process.exit(r.ok ? 0 : 1); })
+  const dirArg = process.argv[2];
+  const flags = new Set(process.argv.slice(3));
+  const runner = flags.has('--preparar-puente')
+    ? () => prepararPuenteVoces(dirArg)
+    : flags.has('--aplicar-puente')
+      ? () => aplicarPuenteVoces(dirArg)
+      : () => voces(dirArg);
+  runner()
+    .then((r) => { for (const x of r.fallas || []) console.log('✗', x); process.exit(r.ok ? 0 : 1); })
     .catch((e) => { console.log('ERROR', e.message); process.exit(1); });
 }

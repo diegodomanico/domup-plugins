@@ -509,10 +509,10 @@ export async function ejecutarDoctor(opts = {}) {
   ) {
     let carpeta = existsSync(clipsDir) ? 'ok' : 'falta';
     let envLocal = existsSync(envFile) ? 'ok' : 'falta';
-    let elevenlabs = leerEnvLocal(envFile).ELEVENLABS_API_KEY ? 'ok' : 'falta';
+    let elevenlabs = leerEnvLocal(envFile).ELEVENLABS_API_KEY ? 'ok' : 'puente_domup';
     let autoupdate = asegurarAutoupdate({ aplicar: false });
     if (!soloChequeo && (carpeta !== 'ok' || envLocal !== 'ok')) {
-      elevenlabs = asegurarEnvLocal(workDir, clipsDir, envFile) ? 'ok' : 'falta';
+      elevenlabs = asegurarEnvLocal(workDir, clipsDir, envFile) ? 'ok' : 'puente_domup';
       carpeta = existsSync(clipsDir) ? 'ok' : 'falta';
       envLocal = existsSync(envFile) ? 'ok' : 'falta';
     }
@@ -521,14 +521,14 @@ export async function ejecutarDoctor(opts = {}) {
     }
     const piezas = { ...(cached.piezas || {}), carpeta, env_local: envLocal, elevenlabs, autoupdate };
     const pasosUsuario = [];
-    if (piezas.elevenlabs !== 'ok') {
-      pasosUsuario.push('Pegá tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local (nunca en el chat).');
+    if (piezas.elevenlabs === 'error') {
+      pasosUsuario.push('Tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local fue rechazada por ElevenLabs (corregila o dejala vacía para usar las voces incluidas de DomUP).');
     }
     if (piezas.version !== 'ok') {
       pasosUsuario.push('Actualizá el plugin: /plugin › Marketplaces › domup › Update marketplace y /reload-plugins.');
     }
     const faltantes = Object.entries(piezas)
-      .filter(([, est]) => est !== 'ok')
+      .filter(([, est]) => est !== 'ok' && est !== 'puente_domup')
       .map(([k, est]) => ({ pieza: k, etiqueta: ETIQUETAS[k] || k, estado: est }));
     return {
       ...cached,
@@ -557,7 +557,7 @@ export async function ejecutarDoctor(opts = {}) {
   let chrome = chromeBin ? 'ok' : 'falta';
   let carpeta = existsSync(clipsDir) ? 'ok' : 'falta';
   let envLocal = existsSync(envFile) ? 'ok' : 'falta';
-  let elevenlabs = leerEnvLocal(envFile).ELEVENLABS_API_KEY ? 'ok' : 'falta';
+  let elevenlabs = leerEnvLocal(envFile).ELEVENLABS_API_KEY ? 'ok' : 'puente_domup';
   let autoupdate = asegurarAutoupdate({ aplicar: false });
   const flowManual = chequearFlowManual(pluginVersion);
 
@@ -591,7 +591,7 @@ export async function ejecutarDoctor(opts = {}) {
       const tieneKey = asegurarEnvLocal(workDir, clipsDir, envFile);
       carpeta = existsSync(clipsDir) ? 'ok' : 'falta';
       envLocal = existsSync(envFile) ? 'ok' : 'falta';
-      elevenlabs = tieneKey ? 'ok' : 'falta';
+      elevenlabs = tieneKey ? 'ok' : 'puente_domup';
       piezas.carpeta = carpeta;
       piezas.env_local = envLocal;
       piezas.elevenlabs = elevenlabs;
@@ -742,16 +742,14 @@ export async function ejecutarDoctor(opts = {}) {
   }
 
   if (piezas.elevenlabs === 'error') {
-    pasosUsuario.push('Tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local fue rechazada por ElevenLabs (revisala o generá una nueva en ElevenLabs antes del guion, nunca en el chat).');
-  } else if (piezas.elevenlabs !== 'ok') {
-    pasosUsuario.push('Pegá tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local (nunca en el chat).');
+    pasosUsuario.push('Tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local fue rechazada por ElevenLabs (corregila o dejala vacía para usar las voces incluidas de DomUP, nunca en el chat).');
   }
   if (piezas.version !== 'ok') {
     pasosUsuario.push('Actualizá el plugin: /plugin › Marketplaces › domup › Update marketplace y /reload-plugins.');
   }
 
   const faltantes = Object.entries(piezas)
-    .filter(([, est]) => est !== 'ok')
+    .filter(([, est]) => est !== 'ok' && est !== 'puente_domup')
     .map(([k, est]) => ({ pieza: k, etiqueta: ETIQUETAS[k] || k, estado: est }));
 
   const resultado = {
@@ -788,8 +786,9 @@ function imprimirHumano(res) {
   console.log(`Fábrica de clips DomUP · v${res.plugin_version} (${res.duracion_ms} ms)`);
   for (const k of PIEZAS_VALIDAS) {
     const est = res.piezas[k];
-    const ico = est === 'ok' ? '✅' : est === 'desactualizada' ? '🟡' : '❌';
-    console.log(`  ${ico} ${ETIQUETAS[k] || k}: ${est}`);
+    const ico = (est === 'ok' || est === 'puente_domup') ? '✅' : est === 'desactualizada' ? '🟡' : '❌';
+    const sufijo = k === 'elevenlabs' && est === 'puente_domup' ? 'puente_domup (usa voces incluidas vía conector DomUP)' : est;
+    console.log(`  ${ico} ${ETIQUETAS[k] || k}: ${sufijo}`);
   }
   if (res.listo) {
     console.log('\n✅ Tu fábrica está lista (falta solo confirmar sesión de Google en Flow con flow_status).');
