@@ -17,7 +17,7 @@ La fábrica corre en una **sesión local** (Claude Code o la app de escritorio d
 2. **Verificar Flow y reportar a DomUP:** llamá a `flow_status` del conector `domup-flow`.
    - Si responde sin sesión (`NOT_SIGNED_IN`), llamá a `flow_login` para abrir la ventana visible de Google Flow.
    - Llamá a `flow_estado_reportar(conectado, plugin_version, piezas, cust_id?)` con el `version` de `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` y el mapa `piezas` del doctor sumando `"flow_sesion": conectado ? "ok" : "falta"` (nunca mandes valores de `.env.local`, cuentas de Google ni rutas con nombre de usuario).
-   - Si `plugin.estado` viene `"atrasada"` o `"bloqueada"`, mostrale `plugin.mensaje` y los `plugin.pasos` (`/plugin` › Marketplaces › domup › Update marketplace y `/reload-plugins`).
+   - Si `plugin.estado` viene `"atrasada"` o `"bloqueada"`, mostrale `plugin.mensaje` y los `plugin.pasos` (en la app de Claude: **Personalizar → Plugins → domup → actualizar `fabrica-clips-domup`**, cerrar por completo la app y volver a abrir).
 3. **Solo si falta algo que requiere al vendedor (de a UN paso por vez, con el texto exacto):**
    - **Falta Homebrew en Mac (pide contraseña de la Mac):**
      > «Abrí `${CLAUDE_PLUGIN_ROOT}/instalar/` y hacé doble clic en **`instalar-fabrica.command`** (si macOS pregunta por seguridad la primera vez: clic derecho → Abrir; cuando pida la contraseña de tu Mac, escribila y presioná Enter). Después cerrá y volvé a abrir Claude.»

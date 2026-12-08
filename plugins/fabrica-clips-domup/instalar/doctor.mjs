@@ -525,7 +525,7 @@ export async function ejecutarDoctor(opts = {}) {
       pasosUsuario.push('Tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local fue rechazada por ElevenLabs (corregila o dejala vacía para usar las voces incluidas de DomUP).');
     }
     if (piezas.version !== 'ok') {
-      pasosUsuario.push('Actualizá el plugin: /plugin › Marketplaces › domup › Update marketplace y /reload-plugins.');
+      pasosUsuario.push('Actualizá el plugin desde la app de Claude: Personalizar → Plugins → marketplace domup → actualizar fabrica-clips-domup, luego cerrá por completo Claude y volvé a abrirlo.');
     }
     const faltantes = Object.entries(piezas)
       .filter(([, est]) => est !== 'ok' && est !== 'puente_domup')
@@ -745,7 +745,7 @@ export async function ejecutarDoctor(opts = {}) {
     pasosUsuario.push('Tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local fue rechazada por ElevenLabs (corregila o dejala vacía para usar las voces incluidas de DomUP, nunca en el chat).');
   }
   if (piezas.version !== 'ok') {
-    pasosUsuario.push('Actualizá el plugin: /plugin › Marketplaces › domup › Update marketplace y /reload-plugins.');
+    pasosUsuario.push('Actualizá el plugin desde la app de Claude: Personalizar → Plugins → marketplace domup → actualizar fabrica-clips-domup, luego cerrá por completo Claude y volvé a abrirlo.');
   }
 
   const faltantes = Object.entries(piezas)

@@ -38,9 +38,8 @@ Al arrancar, si `flow_status` responde (confirme la sesión o falle; si falla po
 
 **Versión de la fábrica (CLIPS-C84), en cada trabajo y antes de seguir:** mirá `plugin` en la respuesta de `flow_estado_reportar`.
 - `estado: "al_dia"` o `"desconocida"` → seguí sin decir nada.
-- `estado: "atrasada"` → mostrale al vendedor `plugin.mensaje` y los `plugin.pasos` tal cual (`/plugin` › Marketplaces › domup › Update marketplace, después `/reload-plugins`) y seguí con el trabajo.
-- `frenar: true` (`estado: "bloqueada"`) → **no sigas**: mostrale `plugin.mensaje` y los pasos, y esperá a que actualice y te diga «seguí desde donde quedó».
-Si ves que Claude avisa «Run /reload-plugins», decile al vendedor que lo escriba: es la actualización automática que llegó.
+- `estado: "atrasada"` → mostrale al vendedor `plugin.mensaje` y los `plugin.pasos` tal cual (en la app de Claude: **Personalizar → Plugins → domup → actualizar `fabrica-clips-domup`**, cerrar por completo Claude y volver a abrir) y seguí con el trabajo.
+- `frenar: true` (`estado: "bloqueada"`) → **no sigas**: mostrale `plugin.mensaje` y los `plugin.pasos` (sin pedir comandos de terminal), y esperá a que actualice desde **Personalizar → Plugins**, reinicie la app de Claude y te diga «seguí desde donde quedó».
 
 Flow se usa con la cuenta de Google del vendedor (por el conector local o en su Chrome), para gastar los créditos de su plan (50 gratis por día; Google AI Pro suma 1.000 por mes). Nunca generes imágenes ni video por otra vía paga sin que el vendedor lo pida.
 
