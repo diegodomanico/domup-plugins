@@ -176,10 +176,17 @@ export function coincideFlojo(a, b) {
 export const HUECO_MAX_SILENCIO_S = 0.85;
 
 /**
+ * Calcula el silencio máximo en segundos a partir del listado de huecos del montaje.
+ */
+export function maxHuecoSilencio(huecos) {
+  return Math.max(0, ...(Array.isArray(huecos) ? huecos : []));
+}
+
+/**
  * Comprueba que la pausa máxima entre frases no supere el límite permitido (+0,05 s de tolerancia sobre 0,80 s).
  */
 export function validarHuecoSilencio(huecos) {
-  const huecoMax = Math.max(0, ...(Array.isArray(huecos) ? huecos : []));
+  const huecoMax = maxHuecoSilencio(huecos);
   if (huecoMax > HUECO_MAX_SILENCIO_S) {
     return `hay un silencio de ${huecoMax} s entre frases; el máximo es ${String(HUECO_MAX_SILENCIO_S).replace('.', ',')} s (narración permanente)`;
   }
@@ -208,6 +215,7 @@ export async function controlarClip(dir, pedido) {
   if (!existsSync(out)) errores.push('no está el MP4 de la entrega');
   if (!existsSync(join(dir, 'montaje', 'caratula.png'))) errores.push(sinLogo ? 'falta la carátula (producto + pregunta) como primer cuadro' : 'falta la carátula (producto + logo + pregunta) como primer cuadro');
   if (errores.length) return { ok: false, errores, temprano: true };
+  const huecoMax = maxHuecoSilencio(linea.huecos);
   const errHueco = validarHuecoSilencio(linea.huecos);
   if (errHueco) errores.push(errHueco);
   const mp3 = join(dir, 'entrega', '_final.mp3');
