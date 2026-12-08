@@ -10,12 +10,128 @@
 //   - carteles por escena (fx): "circulos" que se dibujan sobre puntos de la imagen, "paso" (numero grande +
 //     texto), "reloj" (anillo que se llena + texto), "checks" (lista que se tilda), "contador" (cuenta 1..N + texto)
 // Uso: node 5c-build-index-pro.mjs <config.json>   (ejemplo: assets/config-ejemplo-negro.json)
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, realpathSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
-const C = JSON.parse(readFileSync(process.argv[2], 'utf8'));
-const W = 720, H = 1280, REEL = C.reel, SIN_LOGO = Boolean(C.sin_logo), SIN_CIERRE = Boolean(C.sin_cierre), OD = SIN_CIERRE ? 0 : (C.od ?? 4.1), DUR = +(REEL + OD).toFixed(2);
-const words = JSON.parse(readFileSync(C.words, 'utf8')); // [{t,s,e}] ya con offsets del clip
+export const W = 720;
+export const H = 1280;
+export const LOGO_CAJA = [518, 48, 694, 234];
+
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const emojiFile = (em) => [...em].map((ch) => ch.codePointAt(0).toString(16)).filter((h) => h !== 'fe0f').join('-');
 const norm = (x) => x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9ñ]/g, '');
+
+export function chocaCajas([x1, y1, x2, y2], [a, c, b, d], margen = 10) {
+  return !(x2 + margen < a || b < x1 - margen || y2 + margen < c || d < y1 - margen);
+}
+
+export function anchoPlacaPersonaje(nombre) {
+  return Math.min(640, Math.max(280, String(nombre || '').trim().length * 46 + 64));
+}
+
+export function partirLineaBloque(b) {
+  if (!Array.isArray(b) || b.length <= 1) return b?.length || 0;
+  const ch = (arr) => arr.reduce((x, w, idx) => x + w.t.length + (idx ? 1 : 0), 0);
+  if (b.length <= 2 && ch(b) <= 18) return b.length;
+  let mejor = Math.ceil(b.length / 2);
+  let mejorScore = Infinity;
+  for (let top = 1; top < b.length; top++) {
+    const l0 = ch(b.slice(0, top));
+    const l1 = ch(b.slice(top));
+    const score = Math.max(l0, l1) * 100 + Math.abs(l0 - l1) + (l0 > l1 ? 5 : 0);
+    if (score < mejorScore) {
+      mejorScore = score;
+      mejor = top;
+    }
+  }
+  return mejor;
+}
+
+export function tamanoFuenteBloque(ws) {
+  const anchoLinea = (arr) => {
+    if (!arr.length) return 0;
+    const letras = arr.reduce((acc, w) => acc + String(w.t || '').length, 0);
+    const emojis = arr.reduce((acc, w) => acc + (w.em ? 1 : 0), 0);
+    // Montserrat 900 en mayúsculas + -webkit-text-stroke 10px: ~0,72 em por carácter + padding/margen de cada palabra
+    return letras * 0.72 * 44 + arr.length * 32 + emojis * 56;
+  };
+  const l0 = anchoLinea(ws.filter((w) => !w.line));
+  const l1 = anchoLinea(ws.filter((w) => w.line));
+  const maxAncho = Math.max(l0, l1);
+  if (maxAncho <= 640) return 44;
+  return Math.max(26, Math.floor(44 * (632 / maxAncho)));
+}
+
+export function ajustarPlacaSinChoques(f, C, subTop = 740) {
+  const fx = { ...f };
+  const [l0, l1] = C.logo_t || [0, 0];
+  const conLogo = !C.sin_logo && fx.t < l1 && fx.t + fx.d > l0;
+  const wPl = anchoPlacaPersonaje(fx.nombre);
+  const hPl = fx.rol ? 148 : 120;
+  const subCaja = [0, subTop - 10, W, subTop + 125];
+  const chocaLogo = (y) => conLogo && chocaCajas([fx.x, y, fx.x + wPl, y + hPl], LOGO_CAJA, 10);
+  const chocaSub = (y) => chocaCajas([fx.x, y, fx.x + wPl, y + hPl], subCaja, 10);
+  if (chocaLogo(fx.y) || chocaSub(fx.y)) {
+    const alt = [270, 300, 420, 560, 700, 860, 180].find((y) => !chocaLogo(y) && !chocaSub(y));
+    if (alt != null) fx.y = alt;
+  }
+  return fx;
+}
+
+export function construirBloques(words, C) {
+  const REEL = C.reel;
+  const cuts = Array.isArray(C.cuts) ? C.cuts : [];
+  const SUBS_TOP = C.subs_top || [];
+  const sceneOf = (t) => cuts.filter((c) => t >= c).length;
+  const blocks = [];
+  let cur = [];
+  const cutAt = (t) => cuts.some((c) => cur.length && cur[0].s < c && t >= c);
+  const pausa = (t) => {
+    if (!cur.length) return false;
+    const p = cur[cur.length - 1];
+    return t - p.e > 0.3 || p.e - p.s > 0.12 + 0.09 * p.t.replace(/[^\p{L}\d]/gu, '').length + 0.3;
+  };
+  const CON = /^(y|a|o|la|el|en|con|de|que|los|las|un|una|me|se|lo|su|mi|es|del|al|por|para)$/i;
+  const soloEnlaces = () => cur.every((x) => CON.test(x.t.replace(/[^\p{L}]/gu, '')));
+  const letras = () => cur.reduce((x, y) => x + y.t.length + 1, 0);
+  for (const w of words) {
+    const cierra = /[.?!]$/.test(w.t);
+    if (cur.length && (cutAt(w.s) || (pausa(w.s) && !soloEnlaces()))) { blocks.push(cur); cur = []; }
+    else if ((cur.length >= 4 && !(cierra && cur.length === 4 && letras() + w.t.length <= 34)) || (cur.length >= 2 && letras() + w.t.length > 26 && !(cierra && letras() + w.t.length <= 34))) {
+      const c = []; while (cur.length > 1 && CON.test(cur[cur.length - 1].t.replace(/[^\p{L}]/gu, ''))) c.unshift(cur.pop());
+      blocks.push(cur); cur = c;
+    }
+    cur.push(w);
+    if (cierra) { blocks.push(cur); cur = []; }
+  }
+  if (cur.length) blocks.push(cur);
+
+  let wi = 0;
+  return blocks.map((b, bi) => {
+    const top = partirLineaBloque(b);
+    const nx = blocks[bi + 1];
+    const cutFin = cuts.find((c) => c > b[0].s) ?? REEL;
+    const finPermitido = +(Math.min(REEL - 0.05, cutFin - 0.08, nx ? nx[0].s : REEL)).toFixed(3);
+    const bloqueEnd = +Math.max(b[0].s + 0.14, Math.min(finPermitido, b[b.length - 1].e + (nx ? 0.25 : 0.4))).toFixed(3);
+    const ws = b.map((w, j) => {
+      const k = norm(w.t);
+      const wsTime = +Math.min(w.s, Math.max(b[0].s, bloqueEnd - 0.10)).toFixed(3);
+      const weTime = +Math.min(bloqueEnd, Math.max(w.e, wsTime + 0.14)).toFixed(3);
+      return { id: `w${wi++}`, s: wsTime, e: weTime, enf: !!(C.enfasis || {})[k], em: (C.emojis || {})[k] || '', t: w.t.replace(/[.,:!]+$/, ''), line: j < top ? 0 : 1 };
+    });
+    return {
+      id: `sb${bi}`,
+      top: SUBS_TOP[sceneOf(b[0].s)] ?? 740,
+      fs: tamanoFuenteBloque(ws),
+      s: ws[0].s,
+      e: bloqueEnd,
+      ws,
+    };
+  });
+}
+
+export function generarHtmlBuildVq(C, words, { hasProductoJpg = false } = {}) {
+const REEL = C.reel, SIN_LOGO = Boolean(C.sin_logo), SIN_CIERRE = Boolean(C.sin_cierre), OD = SIN_CIERRE ? 0 : (C.od ?? 4.1), DUR = +(REEL + OD).toFixed(2);
 const sceneOf = (t) => C.cuts.filter((c) => t >= c).length;
 // CONTROLES (ep10, 18-Oct): errores que ya pasaron frenan el build en vez de llegar a Diego.
 {
@@ -30,52 +146,12 @@ const sceneOf = (t) => C.cuts.filter((c) => t >= c).length;
     const c = C.cuts.find((x) => x > f.t);
     if (c != null && f.t + f.d > c + 0.05) malos.push(`placa «${f.nombre}» termina en ${(f.t + f.d).toFixed(2)} y el corte es ${c}: acortar d`);
   });
-  if (malos.length) { console.error('✗ CONTROLES DEL MONTAJE:\n  ' + malos.join('\n  ')); process.exit(1); }
+  if (malos.length) { throw new Error('✗ CONTROLES DEL MONTAJE:\n  ' + malos.join('\n  ')); }
 }
 const SUBS_TOP = C.subs_top || [];
-
-// ---- subtitulos (mismo motor que 5b) ----
-const blocks = []; let cur = [];
-const cutAt = (t) => C.cuts.some((c) => cur.length && cur[0].s < c && t >= c);
-// Un bloque se muestra entero desde su primera palabra: si la voz hace una pausa adentro, las palabras de después aparecen antes
-// de decirse (29-Oct, duda D008: «y… yo que lo creía» mostró «Y YO» 0,86 s antes del «yo»). Una pausa de más de 0,3 s corta el bloque.
-// Whisper suele tapar la pausa estirando la palabra anterior (ahí la «y» duró 0,99 s): una palabra que dura más que lo que dan sus
-// letras (0,12 s + 0,09 s por letra) también cuenta como pausa.
-// (10-Nov, LeMirk: el tope de 0,5 s desde la primera palabra partía los bloques de a una o dos palabras y se leía entrecortado. Ya no hace
-// falta: cada palabra aparece recién cuando se dice, así que el bloque puede juntar la frase sin adelantar nada.)
-const pausa = (t) => {
-  if (!cur.length) return false;
-  const p = cur[cur.length - 1];
-  return t - p.e > 0.3 || p.e - p.s > 0.12 + 0.09 * p.t.replace(/[^\p{L}\d]/gu, '').length + 0.3;
-};
-// 10-Nov (LeMirk, Diego: «textos cortados sin fluidez, van nombrando palabras»): el bloque junta la frase. Solo cortan el cambio de
-// escena, una pausa real de la voz, el punto final o el tamaño (4 palabras o 26 letras; una quinta entra si cierra la frase). La coma
-// ya no corta, y un bloque nunca termina en una palabra suelta de enlace («el», «con», «es»): pasa al bloque siguiente.
-const CON = /^(y|a|o|la|el|en|con|de|que|los|las|un|una|me|se|lo|su|mi|es|del|al|por|para)$/i;
-const soloEnlaces = () => cur.every((x) => CON.test(x.t.replace(/[^\p{L}]/gu, '')));
-const letras = () => cur.reduce((x, y) => x + y.t.length + 1, 0);
-for (const w of words) {
-  const cierra = /[.?!]$/.test(w.t);
-  if (cur.length && (cutAt(w.s) || (pausa(w.s) && !soloEnlaces()))) { blocks.push(cur); cur = []; }
-  else if ((cur.length >= 4 && !(cierra && cur.length === 4 && letras() + w.t.length <= 34)) || (cur.length >= 2 && letras() + w.t.length > 26 && !(cierra && letras() + w.t.length <= 34))) {
-    const c = []; while (cur.length > 1 && CON.test(cur[cur.length - 1].t.replace(/[^\p{L}]/gu, ''))) c.unshift(cur.pop());
-    blocks.push(cur); cur = c;
-  }
-  cur.push(w);
-  if (cierra) { blocks.push(cur); cur = []; }
-}
-if (cur.length) blocks.push(cur);
-const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-const emojiFile = (em) => [...em].map((ch) => ch.codePointAt(0).toString(16)).filter((h) => h !== 'fe0f').join('-');
-let wi = 0;
-const B = blocks.map((b, bi) => {
-  let top = b.length > 2 ? Math.ceil(b.length / 2) : b.length; const ch = (n) => b.slice(0, n).reduce((x, w) => x + w.t.length + 1, 0); while (top > 1 && ch(top) > 20) top--; if (b.length === 2 && ch(2) > 20) top = 1; // LINEAS POR LETRAS: dos palabras largas no entran en una linea
-  const ws = b.map((w, j) => { const k = norm(w.t); return { id: `w${wi++}`, s: w.s, e: Math.max(w.e, w.s + 0.14), enf: !!C.enfasis[k], em: C.emojis[k] || '', t: w.t.replace(/[.,:!]+$/, ''), line: j < top ? 0 : 1 }; });
-  const nx = blocks[bi + 1];
-  return { id: `sb${bi}`, top: SUBS_TOP[sceneOf(b[0].s)] ?? 740, s: b[0].s, e: Math.min(REEL - 0.05, nx ? Math.min(b[b.length - 1].e + 0.25, nx[0].s) : b[b.length - 1].e + 0.4), ws };
-});
+const B = construirBloques(words, C);
 const wordHtml = (w) => `<span class="w${w.enf ? ' enf' : ''}"><span class="t" id="${w.id}">${esc(w.t)}</span>${w.em ? `<img class="em" src="emoji/${emojiFile(w.em)}.svg" alt="">` : ''}</span>`;
-const subsHtml = B.map((b) => `<div class="sb" id="${b.id}" style="top:${b.top - 905}px"><div class="ln">${b.ws.filter((w) => !w.line).map(wordHtml).join('')}</div>${b.ws.some((w) => w.line) ? `<div class="ln">${b.ws.filter((w) => w.line).map(wordHtml).join('')}</div>` : ''}</div>`).join('\n        ');
+const subsHtml = B.map((b) => `<div class="sb" id="${b.id}" style="top:${b.top - 905}px;--sb-fs:${b.fs}px"><div class="ln">${b.ws.filter((w) => !w.line).map(wordHtml).join('')}</div>${b.ws.some((w) => w.line) ? `<div class="ln">${b.ws.filter((w) => w.line).map(wordHtml).join('')}</div>` : ''}</div>`).join('\n        ');
 
 // ---- carteles (fx) ----
 let fxHtml = '', fxCamHtml = '', fxJs = '';
@@ -118,13 +194,10 @@ let fxHtml = '', fxCamHtml = '', fxJs = '';
     fxHtml += `<div class="fx tablero" id="${id}" style="left:${f.x}px;top:${f.y}px"><div class="tj">${f.notas.map((n, j) => `<div class="tc" id="${id}c${j}"><small>JUEZ ${j + 1}</small>${n}</div>`).join('')}</div><div class="med" id="${id}m"><div class="mc">${f.medalla}</div></div></div>`;
     fxJs += `tl.set("#${id}",{opacity:1},${f.t});` + f.notas.map((_, j) => `tl.fromTo("#${id}c${j}",{opacity:0,y:40,rotationX:-80},{opacity:1,y:0,rotationX:0,duration:0.3,ease:"back.inOut(1.8)"},${(f.t + j * 0.22).toFixed(2)});`).join('') + `tl.fromTo("#${id}m",{opacity:0,scale:0.2,rotation:-30},{opacity:1,scale:1,rotation:0,duration:0.45,ease:"back.inOut(2.2)"},${(f.t + f.notas.length * 0.22 + 0.1).toFixed(2)});tl.to("#${id}",{opacity:0,duration:0.25,ease:"power2.inOut"},${f.t + f.d});`;
   } else if (f.tipo === 'personaje') {
-    // D040 (29-Oct): la placa no se arrima al logo de la tienda (arriba a la derecha, hasta y≈234). Si comparte tiempo con el
-    // logo y cae en su franja, baja debajo con aire.
-    const [l0, l1] = C.logo_t || [0, 0];
-    if (f.t < l1 && f.t + f.d > l0 && f.y < 270 && f.x + 340 > W - 230) f.y = 270;
-    fxCamHtml += `<svg class="fxsvg mira" id="${id}m" viewBox="0 0 ${W} ${H}"><g transform="translate(${f.px},${f.py})"><path d="M-110 -60 v-50 h50 M60 -110 h50 v50 M110 60 v50 h-50 M-60 110 h-50 v-50"/></g></svg>`;
-    fxHtml += `<div class="fx personaje" id="${id}" style="left:${f.x}px;top:${f.y}px">${f.rol ? `<div class="rol">${f.rol}</div>` : ''}<div class="nom">${f.nombre}</div><div class="bar"></div></div>`;
-    fxJs += `tl.fromTo("#${id}m",{opacity:0,scale:1.6,transformOrigin:"${f.px}px ${f.py}px"},{opacity:1,scale:1,duration:0.3,ease:"expo.inOut"},${f.t});tl.fromTo("#${id}",{opacity:0,x:-60},{opacity:1,x:0,duration:0.32,ease:"expo.inOut"},${f.t + 0.08});tl.fromTo("#${id} .bar",{scaleX:0},{scaleX:1,duration:0.4,ease:"power3.inOut"},${f.t + 0.2});tl.fromTo("#${id} .nom",{scaleX:1.5,transformOrigin:"0% 50%"},{scaleX:1,duration:0.5,ease:"power3.inOut"},${f.t + 0.08});tl.to(["#${id}","#${id}m"],{opacity:0,duration:0.22,ease:"power2.inOut"},${f.t + f.d});`;
+    const pl = ajustarPlacaSinChoques(f, C, SUBS_TOP[sceneOf(f.t)] ?? 740);
+    fxCamHtml += `<svg class="fxsvg mira" id="${id}m" viewBox="0 0 ${W} ${H}"><g transform="translate(${pl.px},${pl.py})"><path d="M-110 -60 v-50 h50 M60 -110 h50 v50 M110 60 v50 h-50 M-60 110 h-50 v-50"/></g></svg>`;
+    fxHtml += `<div class="fx personaje" id="${id}" style="left:${pl.x}px;top:${pl.y}px">${pl.rol ? `<div class="rol">${pl.rol}</div>` : ''}<div class="nom">${pl.nombre}</div><div class="bar"></div></div>`;
+    fxJs += `tl.fromTo("#${id}m",{opacity:0,scale:1.6,transformOrigin:"${pl.px}px ${pl.py}px"},{opacity:1,scale:1,duration:0.3,ease:"expo.inOut"},${pl.t});tl.fromTo("#${id}",{opacity:0,x:-40},{opacity:1,x:0,duration:0.32,ease:"expo.inOut"},${pl.t + 0.08});tl.fromTo("#${id} .bar",{scaleX:0},{scaleX:1,duration:0.4,ease:"power3.inOut"},${pl.t + 0.2});tl.fromTo("#${id} .nom",{scaleX:1.06,transformOrigin:"0% 50%"},{scaleX:1,duration:0.4,ease:"power3.inOut"},${pl.t + 0.08});tl.to(["#${id}","#${id}m"],{opacity:0,duration:0.22,ease:"power2.inOut"},${pl.t + pl.d});`;
   } else if (f.tipo === 'punch') {
     fxJs += `tl.to("#cam",{scale:${f.s || 1.22},transformOrigin:"${f.ox || 50}% ${f.oy || 45}%",duration:0.28,ease:"power2.out"},${f.t});tl.to("#cam",{scale:1.03,duration:0.3,ease:"power2.inOut"},${f.t + f.d});`;
   } else if (f.tipo === 'pantalla') {
@@ -196,7 +269,7 @@ let fxHtml = '', fxCamHtml = '', fxJs = '';
     }
   } else if (f.tipo === 'palabra') {
     fxHtml += `<div class="fx palabra" id="${id}" style="left:${f.x}px;top:${f.y}px">${f.txt}</div>`;
-    fxJs += `tl.fromTo("#${id}",{opacity:0,scale:1.5,rotation:-4},{opacity:1,scale:1,rotation:-2,duration:0.2,ease:"power4.in"},${f.t});tl.fromTo("#cam",{y:0},{y:10,duration:0.05,yoyo:true,repeat:5,ease:"sine.inOut"},${f.t + 0.2});tl.to("#${id}",{opacity:0,scale:0.9,duration:0.2},${f.t + f.d});`;
+    fxJs += `tl.fromTo("#${id}",{opacity:0,scale:1.5,rotation:-4},{opacity:1,scale:1,rotation:-2,duration:0.2,ease:"power4.in"},${f.t});tl.fromTo("#cam",{y:0},{y:10,duration:0.05,yoyo:true,repeat:5,ease:"sine.inOut",immediateRender:false},${f.t + 0.2});tl.to("#${id}",{opacity:0,scale:0.9,duration:0.2},${f.t + f.d});`;
   } else if (f.tipo === 'barra') {
     fxHtml += `<div class="fx barra" id="${id}" style="left:${f.x}px;top:${f.y}px"><div class="btxt"><span>${f.txt}</span>${f.pct < 100 ? `<b>${f.pct}%</b>` : ''}</div><div class="bt"><div class="bf" id="${id}f"></div></div></div>`;
     fxJs += `tl.fromTo("#${id}",{opacity:0,x:-30},{opacity:1,x:0,duration:0.25,ease:"power3.out"},${f.t});tl.fromTo("#${id}f",{scaleX:0},{scaleX:${(f.pct / 100).toFixed(2)},duration:1.0,ease:"power2.inOut"},${f.t + 0.2});tl.to("#${id}",{opacity:0,duration:0.2},${f.t + f.d});`;
@@ -205,7 +278,7 @@ let fxHtml = '', fxCamHtml = '', fxJs = '';
     fxJs += `tl.set("#${id}",{opacity:1},${f.t});tl.fromTo("#${id}a",{opacity:0,x:-40},{opacity:1,x:0,duration:0.22},${f.t});tl.to("#${id}a",{opacity:0.5,duration:0.2},${f.t + 0.7});tl.fromTo("#${id}b",{opacity:0,scale:1.6},{opacity:1,scale:1,duration:0.25,ease:"back.out(2.2)"},${f.t + 0.6});tl.to("#${id}",{opacity:0,duration:0.2},${f.t + f.d});`;
   } else if (f.tipo === 'sello') {
     fxHtml += `<div class="fx sello" id="${id}" style="left:${f.x}px;top:${f.y}px">${f.txt}</div>`;
-    fxJs += `tl.fromTo("#${id}",{opacity:0,scale:1.6,rotation:-14},{opacity:1,scale:1,rotation:-6,duration:0.22,ease:"power4.in"},${f.t});tl.fromTo("#cam",{x:0},{x:8,duration:0.05,yoyo:true,repeat:5,ease:"sine.inOut"},${f.t + 0.22});tl.to("#${id}",{opacity:0,duration:0.25,ease:"power2.inOut"},${f.t + f.d});`;
+    fxJs += `tl.fromTo("#${id}",{opacity:0,scale:1.6,rotation:-14},{opacity:1,scale:1,rotation:-6,duration:0.22,ease:"power4.in"},${f.t});tl.fromTo("#cam",{x:0},{x:8,duration:0.05,yoyo:true,repeat:5,ease:"sine.inOut",immediateRender:false},${f.t + 0.22});tl.to("#${id}",{opacity:0,duration:0.25,ease:"power2.inOut"},${f.t + f.d});`;
   }
 });
 // Gráficas achicadas (30-Oct): montar.py manda «zoom» cuando a tamaño normal no entraban; se aplica al contenedor de la gráfica.
@@ -290,7 +363,7 @@ const html = `<!doctype html>
       .sb { position: absolute; left: 0; right: 0; opacity: 0; text-align: center; }
       .sb .ln { line-height: 1.25; white-space: nowrap; }
       .sb .w { display: inline-block; margin: 0 10px; white-space: nowrap; }
-      .sb .w .t { display: inline-block; font-weight: 900; font-size: 44px; text-transform: uppercase; color: #fff; -webkit-text-stroke: 10px #000; paint-order: stroke fill; padding: 0 6px; border-radius: 8px; filter: drop-shadow(0 3px 6px rgba(0,0,0,.55)); }
+      .sb .w .t { display: inline-block; font-weight: 900; font-size: var(--sb-fs, 44px); text-transform: uppercase; color: #fff; -webkit-text-stroke: 10px #000; paint-order: stroke fill; padding: 0 6px; border-radius: 8px; filter: drop-shadow(0 3px 6px rgba(0,0,0,.55)); }
       .sb .w .em { display: inline-block; width: 46px; height: 46px; padding: 6px; margin-left: 10px; vertical-align: -8px; background: #fff; border-radius: 50%; box-shadow: 0 0 0 3px #000, 0 3px 8px rgba(0,0,0,.45); }
       /* carteles */
       .fx { position: absolute; z-index: 14; opacity: 0; color: #fff; }
@@ -452,7 +525,7 @@ const html = `<!doctype html>
         <div id="c2col">${SIN_LOGO ? '' : `<div id="c2logo"><img src="${existsSync('motion/logo-hd.png') ? 'logo-hd.png' : 'logo-sq-abierto.png'}" alt="" /><span class="shine"></span></div>`}
         <div id="c2frase"${CI.palabras.map((p) => p.t).join(' ').length > 48 ? ' style="font-size:52px"' : ''}>${CI.palabras.map((p, i) => `<span id="c2w${i}">${esc(p.t.replace(/[,]+$/, ''))}</span>`).join('')}</div>
         <div id="c2fx">${[0, 1, 2].map((i) => `<div class="c2ring" id="c2r${i}"></div>`).join('')}${DOTS.map((i) => `<div class="c2dot${i % 3 ? '' : ' m'}" id="c2d${i}"></div>`).join('')}<svg id="c2trazo" viewBox="0 0 528 278"><rect x="3" y="3" width="522" height="272" rx="30" pathLength="1"/></svg></div><div id="c2bars">${[0, 1, 2].map((i) => `<div class="c2bar" id="c2b${i}" style="top:${i * 90}px"></div>`).join('')}</div><div id="c2flash"></div>
-        <div id="c2fila">${existsSync('motion/producto.jpg') ? '<div id="c2prod"><img src="producto.jpg" alt="" /></div>' : ''}
+        <div id="c2fila">${hasProductoJpg ? '<div id="c2prod"><img src="producto.jpg" alt="" /></div>' : ''}
         <div id="c2btns"><div id="c2cta">${O.cta1}</div><div id="c2cta2">${O.cta2}</div></div></div></div></div>` : ''}
     </div>
     <script>
@@ -465,14 +538,16 @@ const html = `<!doctype html>
       tl.to("#grain", { x: 48, y: -32, duration: ${DUR}, ease: "steps(${Math.round(DUR * 24)})" }, 0);
       tl.fromTo("#pbar i", { scaleX: 0 }, { scaleX: 1, duration: OS, ease: "none" }, 0);
       tl.set("#pbar", { opacity: 0 }, OS);
-      tl.fromTo("#cam", { scale: 1.0 }, { scale: 1.05, duration: CUTS[0], ease: "none" }, 0);
+      tl.set("#cam", { scale: 1.04, x: 0, rotation: 0 }, 0);
+      tl.fromTo("#cam", { scale: 1.04 }, { scale: 1.07, duration: CUTS[0], ease: "none" }, 0);
       CUTS.forEach((t, i) => {
-        tl.fromTo("#dip", { opacity: 0 }, { opacity: 0.85, duration: 0.06, ease: "power1.in" }, t - 0.06);
+        tl.fromTo("#dip", { opacity: 0 }, { opacity: 0.85, duration: 0.06, ease: "power1.in", immediateRender: false }, t - 0.06);
         tl.to("#dip", { opacity: 0, duration: 0.16, ease: "power1.out" }, t);
-        tl.fromTo("#cam", { scale: 1.1 }, { scale: i % 2 ? 1.0 : 1.04, duration: (CUTS[i + 1] || OS) - t, ease: "power2.out" }, t);
-        // 30-Oct (Diego: «más fluidez»): cada tercer corte barre de costado y el siguiente entra con un giro corto.
-        if (i % 3 === 1) tl.fromTo("#cam", { x: -32 }, { x: 0, duration: 0.24, ease: "power3.out" }, t);
-        if (i % 3 === 2) tl.fromTo("#cam", { rotation: -2.2 }, { rotation: 0, duration: 0.26, ease: "back.out(2)" }, t);
+        // Sangría de escala >= 1,06..1,12 e immediateRender:false: evita cuñas negras en escenas 1-3 por giros o barridos (CLIPS-C112).
+        tl.set("#cam", { x: 0, rotation: 0 }, t);
+        tl.fromTo("#cam", { scale: 1.12 }, { scale: i % 2 ? 1.05 : 1.07, duration: (CUTS[i + 1] || OS) - t, ease: "power2.out", immediateRender: false }, t);
+        if (i % 3 === 1) tl.fromTo("#cam", { x: -20 }, { x: 0, duration: 0.24, ease: "power3.out", immediateRender: false }, t);
+        if (i % 3 === 2) tl.fromTo("#cam", { rotation: -1.4 }, { rotation: 0, duration: 0.26, ease: "power3.out", immediateRender: false }, t);
       });
       CHIPS.forEach((c, i) => {
         tl.fromTo("#chip" + i, { opacity: 0, y: 18, scale: 0.92 }, { opacity: 1, y: 0, scale: 1, duration: 0.2, ease: "back.out(2)" }, c.t);
@@ -531,5 +606,26 @@ const html = `<!doctype html>
   </body>
 </html>
 `;
-writeFileSync('motion/index.html', html, 'utf8');
-console.log('index.html listo:', B.length, 'bloques,', (C.fx || []).length, 'carteles, duracion', DUR);
+return html;
+}
+
+const esMain = () => {
+  try {
+    return Boolean(process.argv[1]) && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
+  } catch {
+    return false;
+  }
+};
+
+if (esMain()) {
+  try {
+    const C = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+    const words = JSON.parse(readFileSync(C.words, 'utf8'));
+    const html = generarHtmlBuildVq(C, words, { hasProductoJpg: existsSync('motion/producto.jpg') });
+    writeFileSync('motion/index.html', html, 'utf8');
+    console.log('index.html listo:', C.subs_top?.length || 0, 'escenas,', (C.fx || []).length, 'carteles, duracion', +(C.reel + (C.sin_cierre ? 0 : (C.od ?? 4.1))).toFixed(2));
+  } catch (err) {
+    console.error(err?.message || String(err));
+    process.exit(1);
+  }
+}

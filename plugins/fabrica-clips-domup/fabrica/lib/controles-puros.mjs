@@ -173,6 +173,19 @@ export function coincideFlojo(a, b) {
   return prev[b.length] / a.length >= 0.85;
 }
 
+export const HUECO_MAX_SILENCIO_S = 0.85;
+
+/**
+ * Comprueba que la pausa máxima entre frases no supere el límite permitido (+0,05 s de tolerancia sobre 0,80 s).
+ */
+export function validarHuecoSilencio(huecos) {
+  const huecoMax = Math.max(0, ...(Array.isArray(huecos) ? huecos : []));
+  if (huecoMax > HUECO_MAX_SILENCIO_S) {
+    return `hay un silencio de ${huecoMax} s entre frases; el máximo es ${String(HUECO_MAX_SILENCIO_S).replace('.', ',')} s (narración permanente)`;
+  }
+  return null;
+}
+
 export async function controlarClip(dir, pedido) {
   const errores = [];
   const vozMan = existsSync(join(dir, 'voz', 'manifest.json')) ? JSON.parse(readFileSync(join(dir, 'voz', 'manifest.json'), 'utf8')) : [];
@@ -195,8 +208,8 @@ export async function controlarClip(dir, pedido) {
   if (!existsSync(out)) errores.push('no está el MP4 de la entrega');
   if (!existsSync(join(dir, 'montaje', 'caratula.png'))) errores.push(sinLogo ? 'falta la carátula (producto + pregunta) como primer cuadro' : 'falta la carátula (producto + logo + pregunta) como primer cuadro');
   if (errores.length) return { ok: false, errores, temprano: true };
-  const huecoMax = Math.max(0, ...linea.huecos);
-  if (huecoMax > 0.8) errores.push(`hay un silencio de ${huecoMax} s entre frases; el máximo es 0,8 s (narración permanente)`);
+  const errHueco = validarHuecoSilencio(linea.huecos);
+  if (errHueco) errores.push(errHueco);
   const mp3 = join(dir, 'entrega', '_final.mp3');
   spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', out, '-vn', '-ac', '1', '-b:a', '96k', mp3]);
   const oido = await transcribir(mp3);

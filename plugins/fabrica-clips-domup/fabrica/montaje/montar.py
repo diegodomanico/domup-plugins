@@ -108,10 +108,37 @@ def subtitulos(frases):
             if t1 - t0 > plaus + 0.3: t0 = t1 - plaus
             out.append({'t': tx, 's': round(f['t'] + t0, 3), 'e': round(f['t'] + t1, 3)})
         if out and out[-1]['t'][-1] not in '.,!?': out[-1]['t'] += ','
-    for i in range(1, len(out)):
-        out[i]['s'] = max(out[i]['s'], out[i - 1]['s'] + 0.06); out[i]['e'] = max(out[i]['e'], out[i]['s'] + 0.12)
-    for i in range(len(out) - 1): out[i]['e'] = min(out[i]['e'], out[i + 1]['s'] - 0.01)
-    return out
+        for i in range(len(out)):
+            out[i]['s'] = round(max(0.0, out[i]['s']), 3); out[i]['e'] = round(max(out[i]['s'] + 0.12, out[i]['e']), 3)
+    return ajustar_duracion_subtitulos(out)
+
+
+def ajustar_duracion_subtitulos(out, min_dur=0.22):
+    """Evita palabras flash (< min_dur) repartiendo desde el final y garantiza orden monótono sin solapes."""
+    if not out:
+        return out
+    res = [dict(w) for w in out]
+    for i in range(1, len(res)):
+        res[i]['s'] = max(res[i]['s'], res[i - 1]['s'] + 0.06)
+        res[i]['e'] = max(res[i]['e'], res[i]['s'] + 0.12)
+    for i in range(len(res) - 1):
+        res[i]['e'] = min(res[i]['e'], res[i + 1]['s'] - 0.01)
+    for i in range(len(res) - 1, -1, -1):
+        dur_w = res[i]['e'] - res[i]['s']
+        if dur_w >= min_dur:
+            continue
+        lim_s = (res[i - 1]['s'] + 0.06) if i > 0 else 0.0
+        nuevo_s = max(lim_s, round(res[i]['e'] - min_dur, 3))
+        if nuevo_s < res[i]['s']:
+            res[i]['s'] = nuevo_s
+            if i > 0:
+                res[i - 1]['e'] = min(res[i - 1]['e'], round(res[i]['s'] - 0.01, 3))
+    for i in range(len(res) - 1):
+        res[i]['e'] = min(res[i]['e'], round(res[i + 1]['s'] - 0.01, 3))
+    for w in res:
+        w['s'] = round(w['s'], 3)
+        w['e'] = round(max(w['s'] + 0.12, w['e']), 3)
+    return res
 
 # --- Choques visuales (Chilibeans 20-Oct, ep08, ep09, ep10): las caras se miden cuadro por cuadro y cada rótulo va a una
 #     franja libre de caras, del logo y de los subtítulos. Si no hay franja libre, el montaje frena (no se adivina).
@@ -161,6 +188,68 @@ def caras_en(mp4, t0, t1, solo_personajes=None):
 def choca(caja, otras, margen=10):
     x1, y1, x2, y2 = caja
     return any(not (x2 + margen < a or b < x1 - margen or y2 + margen < c or d < y1 - margen) for a, c, b, d in otras)
+
+
+def subtitulo_caja(top):
+    return (40, top - 10, 680, top + 125)
+
+
+def area_choque(caja, otras, margen=10):
+    x1, y1, x2, y2 = caja
+    total = 0.0
+    for a, c, b, d in otras:
+        ox = max(0.0, min(x2 + margen, b) - max(x1 - margen, a))
+        oy = max(0.0, min(y2 + margen, d) - max(y1 - margen, c))
+        total += ox * oy
+    return total
+
+
+_FRANJAS_BASE = (740, 660, 300, 560, 420, 360, 200, 140, 120)
+FRANJAS_SUBS = _FRANJAS_BASE + tuple(t for t in range(120, 741, 20) if t not in _FRANJAS_BASE)
+
+
+def elegir_franja_subtitulo(caras_e, prod=None, con_logo=False, con_chip_big=False, fijos=()):
+    """Elige franja de subtítulo cuidando CARAS primero:
+    1) Ideal: libre de logo/fijos, producto Y caras (preferencia abajo->arriba).
+    2) Si todo toca algo: libre de logo/fijos y CARAS (caras primero, igual que original; nunca sube sobre la cara).
+    3) Primer plano (todas las bandas tocan caras): solo (740, 200) donde menos cara tape, debajo del mentón."""
+    fijos_reales = list(fijos) + ([LOGO_CAJA] if con_logo else [])
+    prods = [prod] if prod else []
+    caras_l = list(caras_e or [])
+    candidatos = list(FRANJAS_SUBS)
+    if con_chip_big:
+        sin_arriba = [t for t in candidatos if not choca(subtitulo_caja(t), [(40, 40, 680, 230)])]
+        con_arriba = [t for t in candidatos if t not in sin_arriba]
+        candidatos = sin_arriba + con_arriba
+    if not caras_l and not prods and not fijos_reales:
+        return candidatos[0]
+
+    def metrics(t):
+        c = subtitulo_caja(t)
+        af = area_choque(c, fijos_reales)
+        ap = area_choque(c, prods)
+        ac = area_choque(c, caras_l)
+        return (af, ap, ac)
+
+    scored = [(idx, t, *metrics(t)) for idx, t in enumerate(candidatos)]
+
+    # Tier 1: cero choque con fijos/logo, producto y caras
+    limpias_total = [x for x in scored if not choca(subtitulo_caja(x[1]), fijos_reales + prods + caras_l)]
+    if limpias_total:
+        return limpias_total[0][1]
+
+    # Tier 2: cero choque con fijos/logo y cero choque con CARAS (prioridad caras > producto)
+    limpias_caras = [x for x in scored if not choca(subtitulo_caja(x[1]), fijos_reales + caras_l)]
+    if limpias_caras:
+        return min(limpias_caras, key=lambda x: (x[3], x[0]))[1]
+
+    # Tier 3 (primer plano): respetar regla original (740 o 200), evitando fijos/logo primero y minimizando caras
+    cierre_pp = [(idx, t, *metrics(t)) for idx, t in enumerate((740, 200))]
+    return min(cierre_pp, key=lambda x: (x[2] > 0, x[4], x[3], x[0]))[1]
+
+
+def ancho_placa_personaje(nombre):
+    return min(640, max(280, len(str(nombre or '').strip()) * 46 + 64))
 
 def fuente_titulos(tipografia):
     """La familia de los títulos que nombra la esencia («Títulos: Poppins SemiBold ...»); None si no dice."""
@@ -404,36 +493,8 @@ def main(d):
     con_cara = re.search(r'\b(mask|careta|doll|figure|mannequin|puppet)\b', plan_sb.get('producto_lock', ''), re.I) or any(c.get('cara_tapada') for c in plan_sb.get('cuadros', []))
     solo = firmas([x['retrato'] for x in pedido['elenco'] if x.get('retrato') and x['slot'] not in ('perro', 'gato')]) if con_cara else None
     caras = {e['n']: caras_en(f'{d}/anim/e{e["n"]}.mp4', e['s0'], e['s0'] + (e['fin'] - e['ini']) * e['vel'], solo) for e in esc}
-    subs_top = []
-    for e in esc:
-        # Abajo primero; si no hay lugar (23-Oct: la máscara en la falda también es una cara), más arriba, y por último el tercio
-        # de arriba, que en el confesionario es la pared roja libre a propósito.
-        # Zona segura (Diego, 29-Oct): debajo de ~880 px de 1280 Reels, Shorts y TikTok tapan con sus botones y textos (Reels el
-        # 31 % de abajo, Shorts el 30 %), y arriba de ~90 px van las pestañas. El subtítulo (125 px de alto) va entre 200 y 740.
-        top = next((t for t in (740, 660, 300, 200, 560) if not choca((40, t - 10, 680, t + 125), caras[e['n']])), None)
-        if top is None:
-            # Primer plano: la cara ocupa todo el cuadro (29-Oct, joystick de los Maku). Se elige la franja que menos tapa de la
-            # cara en vez de frenar el clip; abajo de todo suele quedar sobre el mentón o el cuello, no sobre los ojos.
-            def tapa(t):
-                return sum(max(0, min(680, b) - max(40, a)) * max(0, min(t + 125, d2) - max(t - 10, c)) for a, c, b, d2 in caras[e['n']])
-            top = min((740, 200), key=tapa)
-            print(f'escena {e["n"]}: primer plano, subtítulos en la franja que menos tapa ({top})')
-        subs_top.append(top)
-    con_chip = {c['escena'] for c in plan.get('chips', [])}
-    # 18-Nov (espejo de 60 cm de VentiMaku 6bd6d69d): en la escena 4 las caras ocupaban todas las franjas bajas, el subtítulo quedó
-    # arriba (200) y el logo, que va en esa escena, quedó pisado por «PIERDES»; el revisor final frenó el clip terminado. El logo va
-    # primero a una escena cuyo subtítulo no toca su lugar; si ninguna, la regla de antes.
-    _orden_n = [e['n'] for e in esc]
-    if sin_logo:
-        logo_t = [0, 0]
-    else:
-        _libre = lambda n: not choca((40, subs_top[_orden_n.index(n)] - 10, 680, subs_top[_orden_n.index(n)] + 125), [LOGO_CAJA])
-        medio_n = next((n for n in (4, 3, 5, 2, 6) if n in ini and n in _orden_n and n not in con_chip and _libre(n)), None) \
-            or next((n for n in (4, 3, 5, 2) if n in ini and n not in con_chip), 4)
-        medio = ini[medio_n]; logo_t = [round(medio['ini'] + 0.1, 2), round(medio['fin'] - 0.1, 2)]
-    # Dónde está el producto al empezar cada escena (09-Nov, cámara domo de VentiMaku 7714cd89: el rótulo «CÁMARA DOMO WI-FI» cayó
-    # justo encima de la cámara y su flecha apuntaba a los brazos de Héctor; el revisor final frenó el clip). El storyboard ya lo
-    # midió: manifest[n].medida.caja, en píxeles del panel. Se pasa a 720x1280. Sin medida, no se sabe y la flecha no se dibuja.
+    # Dónde está el producto al empezar cada escena (09-Nov, cámara domo de VentiMaku 7714cd89): se mide antes de elegir
+    # subtítulos y logo para que ninguna franja caiga sobre el producto ni el logo.
     prod_caja = {}
     try:
         import cv2 as _cv
@@ -446,33 +507,36 @@ def main(d):
             prod_caja[i + 1] = (round(cj[0] * sx), round(cj[1] * sy), round(cj[2] * sx), round(cj[3] * sy))
     except Exception as ex:
         print(f'caja del producto: no se pudo leer ({ex})')
-    # La caja medida sobre la escena YA ANIMADA manda sobre la del cuadro del storyboard (10-Nov, lib/ubicar-producto.mjs): es donde
-    # el producto está de verdad en el video. Si la caja ocupa más de la mitad del cuadro no sirve para esquivar y no se usa.
     try:
         for k, cj in (json.load(open(f'{d}/montaje-cajas.json', encoding='utf8')).get('cajas') or {}).items():
             if (cj[2] - cj[0]) * (cj[3] - cj[1]) <= 0.5 * 720 * 1280: prod_caja[int(k)] = tuple(cj)
             else: prod_caja.pop(int(k), None)
     except Exception:
         pass
-    # 11-Nov (lámpara de Grupo Alterna b225e040: «INGENIERA PAULINA» y «PRUEBA DE VAPOR» escritos encima de la lámpara que sostiene
-    # Paulina; el revisor final frenó el clip): la franja de subtítulos esquivaba las caras pero no el producto. Con el producto
-    # ubicado en la escena, se busca una franja libre de caras Y de producto; si no hay ninguna, queda la que esquiva las caras.
-    for _i, e in enumerate(esc):
-        _pc = prod_caja.get(e['n'])
-        if not _pc or not choca((40, subs_top[_i] - 10, 680, subs_top[_i] + 125), [_pc]): continue
-        _alt = next((t for t in (740, 660, 300, 200, 560) if not choca((40, t - 10, 680, t + 125), list(caras[e['n']]) + [_pc])), None)
-        if _alt is not None:
-            print(f'escena {e["n"]}: subtítulos de {subs_top[_i]} a {_alt} para no escribir sobre el producto'); subs_top[_i] = _alt
-    # 14-Nov (Cari Amici de TecnoTienda 1acb4653: «ASADA» escrito encima del logo de la tienda; el revisor final frenó el clip): la
-    # franja de arriba (200) llega hasta y=325 y el logo ocupa hasta y=234. En las escenas donde se ve el logo, el subtítulo no va
-    # en una franja que lo pise: se busca otra libre de caras, del logo y del producto; si no hay, libre de caras y del logo.
+    chips_big_esc = {c['escena'] for c in plan.get('chips', []) if c.get('big')}
+    con_chip = {c['escena'] for c in plan.get('chips', [])}
+    subs_top = []
+    for e in esc:
+        # Zona segura [120..740] (alto 125 px, sin pisar pestañas ni botones inferiores); elegir_franja_subtitulo esquiva producto, caras y logo.
+        top = elegir_franja_subtitulo(caras[e['n']], prod=prod_caja.get(e['n']), con_logo=False, con_chip_big=(e['n'] in chips_big_esc))
+        if top != 740:
+            print(f'escena {e["n"]}: subtítulos en y={top} (esquiva caras/producto)')
+        subs_top.append(top)
+    _orden_n = [e['n'] for e in esc]
+    if sin_logo:
+        logo_t = [0, 0]
+    else:
+        _libre_sub = lambda n: not choca(subtitulo_caja(subs_top[_orden_n.index(n)]), [LOGO_CAJA])
+        _libre_prod = lambda n: (n not in prod_caja) or (not choca(prod_caja[n], [LOGO_CAJA]))
+        medio_n = next((n for n in (4, 3, 5, 2, 6) if n in ini and n in _orden_n and n not in con_chip and _libre_sub(n) and _libre_prod(n)), None) \
+            or next((n for n in (4, 3, 5, 2, 6) if n in ini and n in _orden_n and n not in con_chip and _libre_sub(n)), None) \
+            or next((n for n in (4, 3, 5, 2) if n in ini and n not in con_chip), 4)
+        medio = ini[medio_n]; logo_t = [round(medio['ini'] + 0.1, 2), round(medio['fin'] - 0.1, 2)]
     for _i, e in enumerate(esc):
         if sin_logo or e['fin'] < logo_t[0] or e['ini'] > logo_t[1]: continue
-        if not choca((40, subs_top[_i] - 10, 680, subs_top[_i] + 125), [LOGO_CAJA]): continue
-        _pc = prod_caja.get(e['n']); _base = list(caras[e['n']]) + [LOGO_CAJA]
-        _alt = next((t for t in (740, 660, 300, 560) if not choca((40, t - 10, 680, t + 125), _base + ([_pc] if _pc else []))), None)
-        if _alt is None: _alt = next((t for t in (740, 660, 300, 560) if not choca((40, t - 10, 680, t + 125), _base)), None)
-        if _alt is not None:
+        if not choca(subtitulo_caja(subs_top[_i]), [LOGO_CAJA]): continue
+        _alt = elegir_franja_subtitulo(caras[e['n']], prod=prod_caja.get(e['n']), con_logo=True, con_chip_big=(e['n'] in chips_big_esc))
+        if _alt != subs_top[_i]:
             print(f'escena {e["n"]}: subtítulos de {subs_top[_i]} a {_alt} para no escribir sobre el logo'); subs_top[_i] = _alt
     chips = []
     for c in plan.get('chips', [])[:7]:
@@ -535,11 +599,13 @@ def main(d):
         # las dos iban en x=40, una encima de la otra). El lado sale del prompt del cuadro («Cami on the left and Ramiro on the right»).
         nom = elenco[p['personaje']]['nombre']
         lado = re.search(rf'{re.escape(nom)}[^.]{{0,40}}?\bon the (left|right)\b', cuadro.get('prompt') or '', re.I)
-        x = 400 if lado and lado.group(1).lower() == 'right' else 40
+        ancho_pl = ancho_placa_personaje(nom)
+        x = max(40, 680 - ancho_pl) if lado and lado.group(1).lower() == 'right' else 40
         if not lado and len(cuadro.get('personajes') or []) > 1:
             print(f'placa de {nom} en la escena {p["escena"]}: no se sabe de qué lado está, se omite'); continue
-        prohibido = prohibido + [(f['x'], f['y'], f['x'] + 280, f['y'] + 115) for f in fx if f.get('tipo') == 'personaje' and e['ini'] <= f['t'] < e['fin']]
-        y = next((y for y in alturas if not choca((x, y, x + 280, y + 115), prohibido + [LOGO_CAJA])), None)
+        pc_p = prod_caja.get(p['escena'])
+        prohibido = prohibido + ([pc_p] if pc_p else []) + [(f['x'], f['y'], f['x'] + ancho_placa_personaje(f['nombre']), f['y'] + 120) for f in fx if f.get('tipo') == 'personaje' and e['ini'] <= f['t'] < e['fin']]
+        y = next((y for y in alturas if not choca((x, y, x + ancho_pl, y + 120), prohibido + [LOGO_CAJA])), None)
         if y is None and cuadro.get('muestra_producto'):
             print(f'placa de {p["personaje"]} en la escena {p["escena"]}: omitida para no tapar el producto'); continue
         # 05-Nov (batería de VentiMaku): en un primer plano la placa no entraba y el montaje frenaba el clip entero tres vueltas
