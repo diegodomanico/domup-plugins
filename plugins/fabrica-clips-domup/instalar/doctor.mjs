@@ -522,7 +522,7 @@ export async function ejecutarDoctor(opts = {}) {
     const piezas = { ...(cached.piezas || {}), carpeta, env_local: envLocal, elevenlabs, autoupdate };
     const pasosUsuario = [];
     if (piezas.elevenlabs === 'error') {
-      pasosUsuario.push('Tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local fue rechazada por ElevenLabs (corregila o dejala vacía para usar las voces incluidas de DomUP).');
+      pasosUsuario.push('Tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local fue rechazada por ElevenLabs (corregila o dejala vacía solo si DomUP te habilitó la voz prestada; si no, cargá tu clave de ElevenLabs).');
     }
     if (piezas.version !== 'ok') {
       pasosUsuario.push('Actualizá el plugin desde la app de Claude: Personalizar → Plugins → marketplace domup → actualizar fabrica-clips-domup, luego cerrá por completo Claude y volvé a abrirlo.');
@@ -742,7 +742,7 @@ export async function ejecutarDoctor(opts = {}) {
   }
 
   if (piezas.elevenlabs === 'error') {
-    pasosUsuario.push('Tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local fue rechazada por ElevenLabs (corregila o dejala vacía para usar las voces incluidas de DomUP, nunca en el chat).');
+    pasosUsuario.push('Tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local fue rechazada por ElevenLabs (corregila o dejala vacía solo si DomUP te habilitó la voz prestada; si no, cargá tu clave de ElevenLabs, nunca en el chat).');
   }
   if (piezas.version !== 'ok') {
     pasosUsuario.push('Actualizá el plugin desde la app de Claude: Personalizar → Plugins → marketplace domup → actualizar fabrica-clips-domup, luego cerrá por completo Claude y volvé a abrirlo.');
@@ -787,7 +787,7 @@ function imprimirHumano(res) {
   for (const k of PIEZAS_VALIDAS) {
     const est = res.piezas[k];
     const ico = (est === 'ok' || est === 'puente_domup') ? '✅' : est === 'desactualizada' ? '🟡' : '❌';
-    const sufijo = k === 'elevenlabs' && est === 'puente_domup' ? 'puente_domup (usa voces incluidas vía conector DomUP)' : est;
+    const sufijo = k === 'elevenlabs' && est === 'puente_domup' ? 'puente_domup (sin clave propia; usa voz prestada vía conector DomUP si tu cuenta está habilitada)' : est;
     console.log(`  ${ico} ${ETIQUETAS[k] || k}: ${sufijo}`);
   }
   if (res.listo) {
