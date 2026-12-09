@@ -143,7 +143,11 @@ def ajustar_duracion_subtitulos(out, min_dur=0.22):
 # --- Choques visuales (Chilibeans 20-Oct, ep08, ep09, ep10): las caras se miden cuadro por cuadro y cada rótulo va a una
 #     franja libre de caras, del logo y de los subtítulos. Si no hay franja libre, el montaje frena (no se adivina).
 CARAS = os.environ.get('SHORTS_MTL', os.path.join(AQUI, '..', '..', 'vendor', 'shorts-mtl')) + '/assets/modelos-caras/face_detection_yunet_2023mar.onnx'
-LOGO_CAJA = (518, 48, 694, 234)
+# Zonas seguras para el visor fullscreen de ML (9:20 / 1080x2400): 12% lateral, 14% arriba (X y contador), 25% abajo (tarjeta ML).
+SAFE_L, SAFE_R = 86, 634
+SAFE_T, SAFE_B = 180, 960
+SAFE_ANCHO = SAFE_R - SAFE_L
+LOGO_CAJA = (494, 184, 630, 328)
 
 REC = os.environ.get('SHORTS_MTL', os.path.join(AQUI, '..', '..', 'vendor', 'shorts-mtl')) + '/assets/modelos-caras/face_recognition_sface_2021dec.onnx'
 
@@ -191,7 +195,7 @@ def choca(caja, otras, margen=10):
 
 
 def subtitulo_caja(top):
-    return (40, top - 10, 680, top + 125)
+    return (SAFE_L, top - 10, SAFE_R, top + 120)
 
 
 def area_choque(caja, otras, margen=10):
@@ -204,21 +208,21 @@ def area_choque(caja, otras, margen=10):
     return total
 
 
-_FRANJAS_BASE = (740, 660, 300, 560, 420, 360, 200, 140, 120)
-FRANJAS_SUBS = _FRANJAS_BASE + tuple(t for t in range(120, 741, 20) if t not in _FRANJAS_BASE)
+_FRANJAS_BASE = (740, 660, 800, 300, 560, 420, 360, 200, 185)
+FRANJAS_SUBS = _FRANJAS_BASE + tuple(t for t in range(SAFE_T + 5, SAFE_B - 120 + 1, 10) if t not in _FRANJAS_BASE)
 
 
 def elegir_franja_subtitulo(caras_e, prod=None, con_logo=False, con_chip_big=False, fijos=()):
-    """Elige franja de subtítulo cuidando CARAS primero:
+    """Elige franja de subtítulo dentro de [SAFE_L..SAFE_R] x [SAFE_T..SAFE_B] cuidando CARAS primero:
     1) Ideal: libre de logo/fijos, producto Y caras (preferencia abajo->arriba).
-    2) Si todo toca algo: libre de logo/fijos y CARAS (caras primero, igual que original; nunca sube sobre la cara).
-    3) Primer plano (todas las bandas tocan caras): solo (740, 200) donde menos cara tape, debajo del mentón."""
+    2) Si todo toca algo: libre de logo/fijos y CARAS (caras primero; nunca sube sobre la cara).
+    3) Primer plano (todas las bandas tocan caras): solo (740, 200) dentro de zona segura donde menos cara tape."""
     fijos_reales = list(fijos) + ([LOGO_CAJA] if con_logo else [])
     prods = [prod] if prod else []
     caras_l = list(caras_e or [])
     candidatos = list(FRANJAS_SUBS)
     if con_chip_big:
-        sin_arriba = [t for t in candidatos if not choca(subtitulo_caja(t), [(40, 40, 680, 230)])]
+        sin_arriba = [t for t in candidatos if not choca(subtitulo_caja(t), [(SAFE_L, SAFE_T, SAFE_R, SAFE_T + 170)])]
         con_arriba = [t for t in candidatos if t not in sin_arriba]
         candidatos = sin_arriba + con_arriba
     if not caras_l and not prods and not fijos_reales:
@@ -243,13 +247,13 @@ def elegir_franja_subtitulo(caras_e, prod=None, con_logo=False, con_chip_big=Fal
     if limpias_caras:
         return min(limpias_caras, key=lambda x: (x[3], x[0]))[1]
 
-    # Tier 3 (primer plano): respetar regla original (740 o 200), evitando fijos/logo primero y minimizando caras
+    # Tier 3 (primer plano): respetar (740, 200) dentro de [SAFE_T..SAFE_B], evitando fijos/logo y minimizando caras
     cierre_pp = [(idx, t, *metrics(t)) for idx, t in enumerate((740, 200))]
     return min(cierre_pp, key=lambda x: (x[2] > 0, x[4], x[3], x[0]))[1]
 
 
 def ancho_placa_personaje(nombre):
-    return min(640, max(280, len(str(nombre or '').strip()) * 46 + 64))
+    return min(SAFE_ANCHO, max(240, len(str(nombre or '').strip()) * 36 + 48))
 
 def fuente_titulos(tipografia):
     """La familia de los títulos que nombra la esencia («Títulos: Poppins SemiBold ...»); None si no dice."""
@@ -517,10 +521,10 @@ def main(d):
     con_chip = {c['escena'] for c in plan.get('chips', [])}
     subs_top = []
     for e in esc:
-        # Zona segura [120..740] (alto 125 px, sin pisar pestañas ni botones inferiores); elegir_franja_subtitulo esquiva producto, caras y logo.
+        # Zona segura visor ML (9:20): x=[86..634], y=[185..835] para dejar libre arriba X+contador y abajo tarjeta ML.
         top = elegir_franja_subtitulo(caras[e['n']], prod=prod_caja.get(e['n']), con_logo=False, con_chip_big=(e['n'] in chips_big_esc))
         if top != 740:
-            print(f'escena {e["n"]}: subtítulos en y={top} (esquiva caras/producto)')
+            print(f'escena {e["n"]}: subtítulos en y={top} (zona segura ML)')
         subs_top.append(top)
     _orden_n = [e['n'] for e in esc]
     if sin_logo:
@@ -540,72 +544,53 @@ def main(d):
             print(f'escena {e["n"]}: subtítulos de {subs_top[_i]} a {_alt} para no escribir sobre el logo'); subs_top[_i] = _alt
     chips = []
     for c in plan.get('chips', [])[:7]:
-        e = ini[c['escena']]; alto = 170 if c.get('big') else 64; ancho = 600 if c.get('big') else min(640, 40 + 22 * len(c['txt']))
+        e = ini[c['escena']]; alto = 148 if c.get('big') else 56; ancho = min(532, 532 if c.get('big') else (36 + 20 * len(c['txt'])))
         x1 = 360 - ancho / 2; sub = subs_top[c['escena'] - 1]
         con_logo = (not sin_logo) and (not (e['fin'] < logo_t[0] or e['ini'] > logo_t[1]))
-        # Caras solo del tramo en que se ve el chip (31-Oct: con la cara protegida más grande, mentón y cuello, el chip del gancho
-        # de VentiMaku f4d1697b no entraba midiendo la escena entera). Se suman dos alturas más (arriba de todo y bien abajo).
         dur_c = min(2.7 if c.get('big') else 1.6, e['fin'] - e['ini'] - 0.2)
         try:
             caras_c = caras_en(f'{d}/anim/e{c["escena"]}.mp4', e['s0'] + 0.1 * e['vel'], e['s0'] + (0.1 + dur_c) * e['vel'], solo)
         except Exception:
             caras_c = caras[c['escena']]
-        prohibido = caras_c + ([LOGO_CAJA] if con_logo else []) + [(0, sub - 10, 720, sub + 125)]
-        # El chip se dibuja centrado y con su tamaño fijo (build-vq usa solo top): por eso se prueban alturas, no costados.
+        prohibido = caras_c + ([LOGO_CAJA] if con_logo else []) + [(SAFE_L, sub - 10, SAFE_R, sub + 120)]
         pc_c = prod_caja.get(c['escena'])
-        # Con los subtítulos arriba (sub < 400) la mitad de abajo está libre: el rótulo puede bajar hasta y=1010 (10-Nov, asiento Viper:
-        # el gancho tapaba el asiento habiendo lugar más abajo, porque el tope de 860 era el de los subtítulos abajo).
-        lim_c = (1011 if sub < 400 else 861) - alto
-        top = next((t for t in (150, 100, 250, 560, 480, 400, 330, 600, 760, 680, 40, 820) if not choca((x1, t, x1 + ancho, t + alto), prohibido + [pc_c])), None) if pc_c else None
-        # 10-Nov (asiento Viper de Racer): sin saber dónde está el producto, el rótulo del gancho cayó a la altura del pecho y tapó el
-        # asiento que Fede sostenía. El gancho, que es grande, prueba primero arriba y bien abajo; el medio del cuadro (donde se
-        # sostiene el producto) queda para lo último.
-        orden = (150, 100, 40, 250, 760, 680, 820, 600, 330, 400, 480, 560) if c.get('big') and not pc_c else (150, 100, 250, 560, 480, 400, 330, 600, 760, 680, 40, 820)
+        lim_c = SAFE_B - 10 - alto
+        pref_chip = (190, 260, 340, 560, 480, 400, 620, 740, 680)
+        top = next((t for t in pref_chip if t <= lim_c and not choca((x1, t, x1 + ancho, t + alto), prohibido + [pc_c])), None) if pc_c else None
+        orden = (190, 250, 740, 680, 620, 340, 400, 480, 560) if c.get('big') and not pc_c else pref_chip
         if top is None and pc_c:
-            # Sin franja libre de caras Y de producto (10-Nov, asiento Viper de Racer, 2.ª vez): entre las alturas libres de caras,
-            # logo y subtítulos, va la que MENOS producto tapa, no la primera de la lista.
-            libres_c = [t for t in range(40, lim_c, 10) if not choca((x1, t, x1 + ancho, t + alto), prohibido)]
+            libres_c = [t for t in range(SAFE_T + 5, lim_c + 1, 10) if not choca((x1, t, x1 + ancho, t + alto), prohibido)]
             if libres_c:
-                # con 28 px de aire alrededor del producto: pegado al borde, el revisor lo lee como tapado (asiento Viper, 3.ª vez)
                 tapa_p = lambda t: max(0, min(x1 + ancho, pc_c[2] + 28) - max(x1, pc_c[0] - 28)) * max(0, min(t + alto, pc_c[3] + 28) - max(t, pc_c[1] - 28))
                 top = min(libres_c, key=tapa_p)
-        if top is None: top = next((t for t in orden if not choca((x1, t, x1 + ancho, t + alto), prohibido)), None)
-        # 09-Nov (asiento Viper de Racer, 6cbca174: «ANTES DE INSTALAR» no entraba en las 12 alturas fijas y el clip entero quedó
-        # frenado, con las 8 escenas ya animadas). Primero se busca cada 10 px; si aun así no entra, un rótulo chico se omite con
-        # aviso (el clip sale igual) y el del gancho, que tiene que estar, va donde menos cara tapa sin pisar el logo ni los subtítulos.
+        if top is None: top = next((t for t in orden if t <= lim_c and not choca((x1, t, x1 + ancho, t + alto), prohibido)), None)
         if top is None:
-            top = next((t for t in range(40, lim_c, 10) if not choca((x1, t, x1 + ancho, t + alto), prohibido)), None)
+            top = next((t for t in range(SAFE_T + 5, lim_c + 1, 10) if not choca((x1, t, x1 + ancho, t + alto), prohibido)), None)
         if top is None and not c.get('big'):
-            print(f'rótulo «{c["txt"]}» de la escena {c["escena"]}: omitido, no entra sin tapar una cara, el logo o los subtítulos'); continue
+            print(f'rótulo «{c["txt"]}» de la escena {c["escena"]}: omitido, no entra en zona segura'); continue
         if top is None:
-            fijo = ([LOGO_CAJA] if con_logo else []) + [(0, sub - 10, 720, sub + 125)]
+            fijo = ([LOGO_CAJA] if con_logo else []) + [(SAFE_L, sub - 10, SAFE_R, sub + 120)]
             def pisa(t): return sum(max(0, min(x1 + ancho, b) - max(x1, a)) * max(0, min(t + alto, d2) - max(t, c0)) for a, c0, b, d2 in caras_c)
-            libres = [t for t in range(40, lim_c, 10) if not choca((x1, t, x1 + ancho, t + alto), fijo)]
-            if not libres: raise SystemExit(f'✗ escena {c["escena"]}: el chip «{c["txt"]}» no entra sin tapar una cara, el logo o los subtítulos')
+            libres = [t for t in range(SAFE_T + 5, lim_c + 1, 10) if not choca((x1, t, x1 + ancho, t + alto), fijo)]
+            if not libres: raise SystemExit(f'✗ escena {c["escena"]}: el chip «{c["txt"]}» no entra en zona segura sin tapar caras o logo')
             top = min(libres, key=pisa)
             print(f'rótulo del gancho «{c["txt"]}»: no hay franja libre de caras; va en top={top}, donde menos tapa')
-        # Los rótulos chicos duran 1,6 s (alcanzan para 2-4 palabras) y liberan el lugar para la segunda gráfica (30-Oct).
         chips.append({'escena': c['escena'], 't': round(e['ini'] + 0.1, 2), 'd': round(min(2.7 if c.get('big') else 1.6, e['fin'] - e['ini'] - 0.2), 2), 'txt': c['txt'], 'top': top, 'alto': alto, 'x1': round(x1), 'ancho': round(ancho), **({'big': True} if c.get('big') else {})})
     fx = []
     for p in plan.get('placas', []):
         e = ini[p['escena']]; sub = subs_top[p['escena'] - 1]
-        prohibido = caras[p['escena']] + [(0, sub - 10, 720, sub + 125)] + [(40, c['top'], 680, c['top'] + c['alto']) for c in chips if c['escena'] == p['escena']]
-        # Si en la escena se ve el producto (casi siempre en las manos, a la altura del pecho), la placa va arriba: abajo lo tapaba
-        # (29-Oct, Grupo Alterna: «DOÑA LUPITA» encima del panel LED que sostenía Rodrigo).
+        prohibido = caras[p['escena']] + [(SAFE_L, sub - 10, SAFE_R, sub + 120)] + [(c['x1'], c['top'], c['x1'] + c['ancho'], c['top'] + c['alto']) for c in chips if c['escena'] == p['escena']]
         cuadro = (plan_sb.get('cuadros') or [{}] * 6)[p['escena'] - 1] if p['escena'] - 1 < len(plan_sb.get('cuadros') or []) else {}
-        # Con el producto a la vista solo se prueba arriba; si no entra, la placa se omite (es un adorno: tapar el producto, no).
-        alturas = (180, 300, 420) if cuadro.get('muestra_producto') else (860, 700, 560, 420)
-        # Del lado de la persona (30-Oct, Herramental Babilonia: «RAMIRO» quedó arriba de Cami y la placa de ella no se vio porque
-        # las dos iban en x=40, una encima de la otra). El lado sale del prompt del cuadro («Cami on the left and Ramiro on the right»).
+        alturas = (190, 310, 430) if cuadro.get('muestra_producto') else (780, 660, 540, 420)
         nom = elenco[p['personaje']]['nombre']
         lado = re.search(rf'{re.escape(nom)}[^.]{{0,40}}?\bon the (left|right)\b', cuadro.get('prompt') or '', re.I)
         ancho_pl = ancho_placa_personaje(nom)
-        x = max(40, 680 - ancho_pl) if lado and lado.group(1).lower() == 'right' else 40
+        x = max(SAFE_L, SAFE_R - ancho_pl) if lado and lado.group(1).lower() == 'right' else SAFE_L
         if not lado and len(cuadro.get('personajes') or []) > 1:
             print(f'placa de {nom} en la escena {p["escena"]}: no se sabe de qué lado está, se omite'); continue
         pc_p = prod_caja.get(p['escena'])
-        prohibido = prohibido + ([pc_p] if pc_p else []) + [(f['x'], f['y'], f['x'] + ancho_placa_personaje(f['nombre']), f['y'] + 120) for f in fx if f.get('tipo') == 'personaje' and e['ini'] <= f['t'] < e['fin']]
-        y = next((y for y in alturas if not choca((x, y, x + ancho_pl, y + 120), prohibido + [LOGO_CAJA])), None)
+        prohibido = prohibido + ([pc_p] if pc_p else []) + [(f['x'], f['y'], f['x'] + ancho_placa_personaje(f['nombre']), f['y'] + 106) for f in fx if f.get('tipo') == 'personaje' and e['ini'] <= f['t'] < e['fin']]
+        y = next((y for y in alturas if y >= SAFE_T and y + 106 <= SAFE_B and not choca((x, y, x + ancho_pl, y + 106), prohibido + [LOGO_CAJA])), None)
         if y is None and cuadro.get('muestra_producto'):
             print(f'placa de {p["personaje"]} en la escena {p["escena"]}: omitida para no tapar el producto'); continue
         # 05-Nov (batería de VentiMaku): en un primer plano la placa no entraba y el montaje frenaba el clip entero tres vueltas
@@ -615,16 +600,14 @@ def main(d):
                    'px': 360, 'py': 300, 'nombre': elenco[p['personaje']]['nombre'].upper(), 'rol': ''})
     # Efectos de misión, uno por escena (Diego, 29-Oct: «mínimo 6 efectos, 1 por escena»). Cada uno va donde no tapa caras,
     # subtítulos, chips, placas ni el logo; si en la escena se ve el producto, se prueba primero arriba.
-    TAM = {'paso': (460, 110), 'checks': (480, 230), 'contador': (260, 220), 'sello': (420, 190), 'timer': (300, 120), 'brillo': (360, 120),
-           'flecha': (420, 90), 'palabra': (640, 200), 'barra': (460, 110), 'versus': (440, 170), 'reloj': (160, 210), 'bateria': (300, 130),
-           'marcador': (440, 130), 'ondas': (240, 240)}
+    TAM = {'paso': (420, 105), 'checks': (440, 210), 'contador': (240, 205), 'sello': (400, 180), 'timer': (280, 115), 'brillo': (330, 115),
+           'flecha': (380, 86), 'palabra': (532, 165), 'barra': (420, 105), 'versus': (400, 155), 'reloj': (160, 195), 'bateria': (280, 125),
+           'marcador': (420, 125), 'ondas': (220, 220)}
     ocupado = {}
-    # Cada ocupación lleva su tramo de tiempo (30-Oct, espejo de Lemirk: de 17 gráficas entraron 10 porque todo el cuadro de la
-    # escena contaba como ocupado aunque dos gráficas no se vieran a la vez). Choca solo lo que se superpone en lugar Y en tiempo.
-    for c in chips: ocupado.setdefault(c['escena'], []).append(((c['x1'], c['top'], c['x1'] + c['ancho'], c['top'] + c['alto']), c['t'], c['t'] + c['d']))   # el ancho real del rótulo, no toda la banda
+    for c in chips: ocupado.setdefault(c['escena'], []).append(((c['x1'], c['top'], c['x1'] + c['ancho'], c['top'] + c['alto']), c['t'], c['t'] + c['d']))
     for f in fx:
         n = next((e['n'] for e in esc if e['ini'] <= f['t'] < e['fin']), None)
-        if n: ocupado.setdefault(n, []).append(((f['x'], f['y'], f['x'] + 280, f['y'] + 115), f['t'], f['t'] + f['d']))
+        if n: ocupado.setdefault(n, []).append(((f['x'], f['y'], f['x'] + ancho_placa_personaje(f['nombre']), f['y'] + 106), f['t'], f['t'] + f['d']))
     for ef in plan.get('efectos', []):
         e = ini.get(ef.get('escena'))
         if not e: continue
@@ -649,70 +632,54 @@ def main(d):
             except Exception: caras_s = caras[ef['escena']]
             # las líneas se dibujan a los DOS costados (de r+14 a r+46 px del centro, 80 px de alto): se miran esas dos franjas
             franjas = lambda x, y: [(x - r_s - 50, y - 45, x - r_s - 10, y + 45), (x + r_s + 10, y - 45, x + r_s + 50, y + 45)]
-            lugar = next(((x, y) for x, y in ((360, 640), (360, 480), (360, 780), (360, 330), (360, 900)) if not any(choca(fr, caras_s) for fr in franjas(x, y))), None)
+            lugar = next(((x, y) for x, y in ((360, 640), (360, 480), (360, 760), (360, 360), (360, 860)) if not any(choca(fr, caras_s) for fr in franjas(x, y))), None)
             if lugar: fx.append({'tipo': 'sacudida', 't': t, 'x': lugar[0], 'y': lugar[1], 'r': r_s})
             else: print(f'efecto sacudida de la escena {ef["escena"]}: omitido, las caras ocupan el cuadro')
             continue
         if tipo not in TAM: continue
         w, h = TAM[tipo]
-        # El sello es nowrap a 64 px (~42 px por letra + borde y relleno) y va girado: con el ancho fijo de 420, «¡CONECTADO!»
-        # medía ~530 y tapó el logo de VentiMaku (31-Oct). Se reserva su ancho real más el margen del giro.
-        if tipo == 'sello': w, h = max(w, len(ef.get('txt') or '¡LISTO!') * 42 + 110), h + 30
-        # El marcador (texto + nota) tenía el mismo problema (31-Oct, Mamá Coxis: «VEREDICTO · ADOPTADA» se pasó de los 440 px, tapó la
-        # boca de Héctor y se cortó en el borde). Se reserva el ancho real: ~30 px por letra del renglón más largo, más el relleno.
-        if tipo == 'marcador': w = min(680, max(w, max(len(ef.get('txt') or ''), len(ef.get('nota') or '')) * 30 + 140, len((ef.get('txt') or '') + ' · ' + (ef.get('nota') or '')) * 24 + 100))
+        if tipo == 'sello': w, h = min(SAFE_ANCHO, max(w, len(ef.get('txt') or '¡LISTO!') * 36 + 96)), h + 24
+        if tipo == 'marcador': w = min(SAFE_ANCHO, max(w, max(len(ef.get('txt') or ''), len(ef.get('nota') or '')) * 26 + 120, len((ef.get('txt') or '') + ' · ' + (ef.get('nota') or '')) * 22 + 90))
         sub = subs_top[ef['escena'] - 1]
         cuadro = (plan_sb.get('cuadros') or [])[ef['escena'] - 1] if ef['escena'] - 1 < len(plan_sb.get('cuadros') or []) else {}
-        # Caras medidas SOLO en el tramo en que se ve esta gráfica, no en toda la escena (30-Oct: la suma de toda la escena tapaba
-        # casi todo el cuadro en los planos cortos y se omitían 7 de 17 gráficas). Si la medición falla, va la de la escena.
         try:
             w0 = e['s0'] + max(0.0, t - e['ini'] - 0.1) * e['vel']; w1 = e['s0'] + (t + dur_ef + 0.1 - e['ini']) * e['vel']
             caras_t = caras_en(f'{d}/anim/e{ef["escena"]}.mp4', w0, w1, solo)
         except Exception:
             caras_t = caras[ef['escena']]
-        logo_ahora = t < logo_t[1] + 0.15 and t + dur_ef > logo_t[0] - 0.15   # el lugar del logo se reserva solo mientras se ve (30-Oct)
-        prohibido = caras_t + [b for b, t0, t1 in ocupado.get(ef['escena'], []) if t0 < t + dur_ef + 0.15 and t < t1 + 0.15] + ([LOGO_CAJA] if logo_ahora else []) + [(0, sub - 10, 720, sub + 125)]
-        # 29-Oct (bidones: 5 de 6 efectos se omitían sin aviso): primero las alturas preferidas y después toda la franja segura
-        # (de 96 px a 880 px, cada 30), en el centro y a los costados. Nunca tapa caras, subtítulos, rótulos ni el logo.
-        pref = (150, 260) if cuadro.get('muestra_producto') else (300, 180, 420, 700, 560)
-        # Cada 10 px y con más posiciones horizontales (30-Oct, espejo: entre el rótulo y las caras quedaba una franja libre de
-        # 140 px y la grilla de 30 px la salteaba; se omitían 7 de 17 gráficas).
-        ys = list(pref) + [y for y in range(96, 880 - h + 1, 10) if y not in pref]
-        xs = list(dict.fromkeys([round(360 - w / 2), 40, 680 - w] + list(range(40, 680 - w + 1, 40))))
+        logo_ahora = (not sin_logo) and t < logo_t[1] + 0.15 and t + dur_ef > logo_t[0] - 0.15
+        prohibido = caras_t + [b for b, t0, t1 in ocupado.get(ef['escena'], []) if t0 < t + dur_ef + 0.15 and t < t1 + 0.15] + ([LOGO_CAJA] if logo_ahora else []) + [(SAFE_L, sub - 10, SAFE_R, sub + 120)]
+        pref = (195, 290) if cuadro.get('muestra_producto') else (300, 200, 420, 700, 560)
+        ys = [y for y in pref if SAFE_T <= y <= SAFE_B - h] + [y for y in range(SAFE_T, SAFE_B - h + 1, 10) if y not in pref]
+        xs = list(dict.fromkeys([max(SAFE_L, min(SAFE_R - w, round(360 - w / 2))), SAFE_L, SAFE_R - w] + list(range(SAFE_L, SAFE_R - w + 1, 20)))) if w <= SAFE_ANCHO else []
         pos = [(x, y) for y in ys for x in xs]
-        # Flecha: el rótulo va AL LADO del producto, a su altura, con la punta hacia él. Ancho real: ~21 px por letra + relleno +
-        # la flecha de 126 px (con los 420 fijos, un texto de 17 letras medía 520 y la punta se salía de lo reservado).
         pc = prod_caja.get(ef['escena'])
         lado = None; xy = None; k = 1
         if tipo == 'flecha':
-            w = max(300, len(ef.get('txt') or '') * 21 + 38 + 126)
+            w = min(SAFE_ANCHO, max(280, len(ef.get('txt') or '') * 19 + 34 + 116))
             if pc:
                 cy = (pc[1] + pc[3]) / 2
                 for kk in (1, 0.75, 0.6):
                     wk, hk = round(w * kk), round(h * kk)
-                    yk = round(min(880 - hk, max(96, cy - hk / 2)))
+                    yk = round(min(SAFE_B - hk, max(SAFE_T, cy - hk / 2)))
                     for ld, xk in (('izq', pc[0] - wk - 4), ('der', pc[2] + 4)):
-                        if xk >= 8 and xk + wk <= 712 and not choca((xk, yk, xk + wk, yk + hk), prohibido):
+                        if xk >= SAFE_L and xk + wk <= SAFE_R and not choca((xk, yk, xk + wk, yk + hk), prohibido):
                             xy, lado, k = (xk, yk), ld, kk; break
                     if xy: w, h = wk, hk; break
-            if xy is None: w = max(180, w - 126)   # sin lugar al lado del producto, o sin saber dónde está: rótulo solo, sin flecha
-        # Ninguna gráfica tapa el producto si hay otro lugar (el producto es lo que se vende); si no hay, vale la regla de siempre.
+            if xy is None: w = min(SAFE_ANCHO, max(180, w - 116))
+            xs = list(dict.fromkeys([max(SAFE_L, min(SAFE_R - w, round(360 - w / 2))), SAFE_L, SAFE_R - w] + list(range(SAFE_L, SAFE_R - w + 1, 20)))) if w <= SAFE_ANCHO else []
+            pos = [(x, y) for y in ys for x in xs]
         if xy is None and pc:
-            xy = next(((x, y) for x, y in pos if y + h <= 880 and not choca((x, y, x + w, y + h), prohibido + [pc])), None)
+            xy = next(((x, y) for x, y in pos if y + h <= SAFE_B and not choca((x, y, x + w, y + h), prohibido + [pc])), None)
         if xy is None and not pc:
-            xy = next(((x, y) for x, y in pos if y + h <= 880 and not choca((x, y, x + w, y + h), prohibido)), None)
-        # Si no entra a tamaño normal, se prueba achicada (75 % y 60 %) antes de omitirla (30-Oct, espejo: las gráficas grandes no
-        # cabían en los planos cerrados). Se achica con zoom de CSS en la plantilla; las animaciones de GSAP no se tocan.
+            xy = next(((x, y) for x, y in pos if y + h <= SAFE_B and not choca((x, y, x + w, y + h), prohibido)), None)
         if xy is None and tipo not in ('ondas', 'reloj'):
-            # Achicada, primero sin tapar el producto y recién después tapándolo (10-Nov, espejo de Lemirk: la lista de tildes achicada
-            # cayó sobre el espejo habiendo lugar al costado, porque al achicar ya no se miraba la caja del producto).
-            # Con el producto ubicado, una gráfica que solo entra tapándolo no va: el clip sale sin ella (el revisor final frena un
-            # rótulo sobre el producto, y un clip terminado vale más que una lista de tildes).
             for veda in ([prohibido + [pc]] if pc else [prohibido]):
                 for k in (0.75, 0.6):
                     wk, hk = round(w * k), round(h * k)
-                    xs_k = list(dict.fromkeys([round(360 - wk / 2), 40, 680 - wk] + list(range(40, 680 - wk + 1, 40))))
-                    xy = next(((x, y) for y in range(96, 880 - hk + 1, 10) for x in xs_k if not choca((x, y, x + wk, y + hk), veda)), None)
+                    if wk > SAFE_ANCHO: continue
+                    xs_k = list(dict.fromkeys([max(SAFE_L, min(SAFE_R - wk, round(360 - wk / 2))), SAFE_L, SAFE_R - wk] + list(range(SAFE_L, SAFE_R - wk + 1, 20))))
+                    xy = next(((x, y) for y in range(SAFE_T, SAFE_B - hk + 1, 10) for x in xs_k if not choca((x, y, x + wk, y + hk), veda)), None)
                     if xy: w, h = wk, hk; break
                 if xy: break
         if xy is None: print(f'efecto {tipo} de la escena {ef["escena"]}: no entra sin tapar nada ni achicada, se omite · {w}x{h} · ocupado: {[tuple(round(v) for v in b) for b in prohibido + ([pc] if pc else [])]}'); continue

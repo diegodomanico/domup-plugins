@@ -173,6 +173,15 @@ export function coincideFlojo(a, b) {
   return prev[b.length] / a.length >= 0.85;
 }
 
+export const ZONA_SEGURA_ML = {
+  width: 720,
+  height: 1280,
+  left: 86,
+  right: 634,
+  top: 180,
+  bottom: 960,
+};
+
 export const HUECO_MAX_SILENCIO_S = 0.85;
 
 /**
@@ -191,6 +200,69 @@ export function validarHuecoSilencio(huecos) {
     return `hay un silencio de ${huecoMax} s entre frases; el máximo es ${String(HUECO_MAX_SILENCIO_S).replace('.', ',')} s (narración permanente)`;
   }
   return null;
+}
+
+/**
+ * Comprueba que subtítulos, chips, placas y rótulos de montaje/config.json caigan dentro de la zona segura de ML (9:20).
+ */
+export function validarZonaSeguraMontaje(cfg) {
+  const errores = [];
+  if (!cfg || typeof cfg !== 'object') return errores;
+
+  (cfg.subs_top || []).forEach((y, i) => {
+    const top = Number(y);
+    if (!Number.isFinite(top) || top < ZONA_SEGURA_ML.top || top + 120 > ZONA_SEGURA_ML.bottom) {
+      errores.push(`escena ${i + 1}: subtítulo en y=${y} fuera de la zona segura vertical (${ZONA_SEGURA_ML.top}..${ZONA_SEGURA_ML.bottom - 120})`);
+    }
+  });
+
+  (cfg.chips || []).forEach((c, i) => {
+    const ancho = Number(c.ancho) || (c.big ? 532 : Math.min(532, 36 + 20 * String(c.txt || '').length));
+    const alto = Number(c.alto) || (c.big ? 148 : 56);
+    const x1 = c.x1 != null ? Number(c.x1) : 360 - ancho / 2;
+    const top = Number(c.top);
+    if (x1 < ZONA_SEGURA_ML.left || x1 + ancho > ZONA_SEGURA_ML.right || top < ZONA_SEGURA_ML.top || top + alto > ZONA_SEGURA_ML.bottom) {
+      errores.push(`chip #${i + 1} («${c.txt || ''}») en [${Math.round(x1)}..${Math.round(x1 + ancho)}, ${Math.round(top)}..${Math.round(top + alto)}] pisa la zona segura de ML`);
+    }
+  });
+
+  const fxIgnorar = new Set(['punch', 'pantalla', 'lcd', 'circulos', 'ondas', 'viento', 'sacudida', 'menu', 'contadorgrande']);
+  const safeAncho = ZONA_SEGURA_ML.right - ZONA_SEGURA_ML.left;
+  (cfg.fx || []).forEach((f, i) => {
+    if (!f || fxIgnorar.has(f.tipo)) return;
+    const zoom = Number(f.zoom) || 1;
+    let x = Number(f.x) * zoom;
+    let y = Number(f.y) * zoom;
+    let w = 0;
+    let h = 0;
+    if (f.tipo === 'personaje') {
+      w = Math.min(safeAncho, Math.max(240, String(f.nombre || '').trim().length * 36 + 48));
+      h = f.rol ? 136 : 106;
+    } else if (f.tipo === 'reloj') {
+      x -= 80;
+      y -= 80;
+      w = 160;
+      h = 195;
+    } else if (f.tipo === 'flecha') {
+      // montar.py arma la flecha con ancho min(SAFE_ANCHO, max(280, len(txt)*19+150)); si es sin_flecha (rótulo) le resta 116 antes del zoom
+      let baseW = Math.min(safeAncho, Math.max(280, String(f.txt || '').length * 19 + 150));
+      if (f.sin_flecha) {
+        baseW = Math.min(safeAncho, Math.max(180, baseW - 116));
+      }
+      w = baseW * zoom;
+      h = 86 * zoom;
+    } else {
+      const def = { paso: [420, 105], checks: [440, 210], contador: [240, 205], sello: [400, 180], timer: [280, 115], brillo: [330, 115], palabra: [532, 165], barra: [420, 105], versus: [400, 155], bateria: [280, 125], marcador: [420, 125] }[f.tipo];
+      if (!def) return;
+      w = def[0] * zoom;
+      h = def[1] * zoom;
+    }
+    if (x < ZONA_SEGURA_ML.left || x + w > ZONA_SEGURA_ML.right || y < ZONA_SEGURA_ML.top || y + h > ZONA_SEGURA_ML.bottom) {
+      errores.push(`cartel ${f.tipo} #${i + 1} fuera de la zona segura ML ([${Math.round(x)}..${Math.round(x + w)}, ${Math.round(y)}..${Math.round(y + h)}])`);
+    }
+  });
+
+  return errores;
 }
 
 export async function controlarClip(dir, pedido) {
@@ -218,6 +290,13 @@ export async function controlarClip(dir, pedido) {
   const huecoMax = maxHuecoSilencio(linea.huecos);
   const errHueco = validarHuecoSilencio(linea.huecos);
   if (errHueco) errores.push(errHueco);
+  const cfgPath = join(dir, 'montaje', 'config.json');
+  if (existsSync(cfgPath)) {
+    try {
+      const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'));
+      errores.push(...validarZonaSeguraMontaje(cfg));
+    } catch { /* sin config legible */ }
+  }
   const mp3 = join(dir, 'entrega', '_final.mp3');
   spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', out, '-vn', '-ac', '1', '-b:a', '96k', mp3]);
   const oido = await transcribir(mp3);

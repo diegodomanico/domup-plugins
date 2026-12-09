@@ -19,10 +19,11 @@ punto 4 compará la lista de arriba contra el guion; en la hoja mirá solo que e
 Lo que dice la voz, según el guion: {{GUION}}
 
 Revisá (Est. paso 9 y las fallas del historial):
-1. CARÁTULA: escena + producto real en tarjeta (+ logo salvo si `{{MARCA}}` trae `"sin_logo": true`) + pregunta gancho de ¿ a ?, todo legible y sin cortar. Si `"sin_logo": true`, confirmar que NO aparece ningún logo en la carátula ni a mitad del clip.
-2. CIERRE: si `{{MARCA}}` trae `"sin_cierre": true`, el video termina en la última escena con su subtítulo sin placa de cierre (no exigir cierre ni frase de marca). Si NO tiene `"sin_cierre": true`, revisar cierre: título, puntos, botones (+ logo salvo `"sin_logo": true`) enteros, centrados, sin letras cortadas ni corridas fuera del cuadro.
-3. CHOQUES: un subtítulo o un rótulo encima de una cara; un rótulo que toca o queda debajo del logo de la tienda; una placa de
-   nombre encima del producto. Mirá cada cuadro de la hoja.
+1. CARÁTULA: escena + producto real en tarjeta (+ logo salvo si `{{MARCA}}` trae `"sin_logo": true`) + pregunta gancho de ¿ a ?, todo legible, sin cortar y DENTRO de la zona segura de ML (12% libre a izq/der, 14% libre arriba y 25% libre abajo para la tarjeta flotante). Si `"sin_logo": true`, confirmar que NO aparece ningún logo en la carátula ni a mitad del clip.
+2. CIERRE: si `{{MARCA}}` trae `"sin_cierre": true`, el video termina en la última escena con su subtítulo sin placa de cierre (no exigir cierre ni frase de marca). Si NO tiene `"sin_cierre": true`, revisar cierre: título, puntos, botones centrados (+ logo salvo `"sin_logo": true`) enteros, sin letras cortadas y dentro de la zona segura de ML (sin quedar bajo la X o el contador `N/N` arriba, sin recorte en el 12% lateral y por encima del 25% inferior de tarjeta de producto).
+3. CHOQUES Y ZONA SEGURA DE ML (visor fullscreen 9:20 / 1080×2400):
+   - Requisito obligatorio: nada importante (logo de tienda, placa de personaje, rótulos/reloj/chips, subtítulos, botones del cierre ni tarjeta de carátula) puede quedar en el 12% izquierdo/derecho (el visor estira 9:16 y recorta bordes), en el 14% superior (bajo la X de cerrar y el contador N/N) ni en el 25% inferior (tarjeta flotante de producto ML). Cualquier texto/logo/botón cortado o tapado por esa máscara es BLOQUEANTE.
+   - Choques internos: un subtítulo o un rótulo encima de una cara; un rótulo que toca o queda debajo del logo de la tienda; una placa de nombre encima del producto. Mirá cada cuadro de la hoja.
    CONFIRMÁ EN GRANDE antes de marcarlo (09-Nov): abrí con Read el cuadro grande de ese momento y decidí con ese, no con la
    hoja. Es choque bloqueante solo si en el cuadro grande el texto o el rótulo pisa ojos, nariz o boca de una persona, pisa el
    logo, o tapa el producto. Un rótulo cerca de una cara, al lado, o sobre el pelo, el cuello o la ropa NO es choque. Si no lo
@@ -71,8 +72,7 @@ Revisá (Est. paso 9 y las fallas del historial):
     (e), menores.
 13. MONTAJE COMPLETO (animaciones + música + audio sano): deben verse rótulos/gráficas animadas del kit (HyperFrames) y, salvo `"sin_cierre": true`, el cierre animado; y en la verificación de audio no puede faltar la pista de música de la marca ni haber audio cortado. Todo eso es bloqueante.
 
-SEVERIDAD: «bloqueante» = lo que Diego vería y rechazaría (sin gancho de tres capas, un solo lugar, lo que se nombra no se ve y sí estaba en el storyboard aprobado, carátula o cierre cortados, texto sobre una cara, rótulo contra el
-logo, placa sobre el producto, subtítulo distinto al guion, texto prohibido, logo pixelado, falta de animaciones HyperFrames del kit, falta de música o audio cortado). «menor» = lo demás.
+SEVERIDAD: «bloqueante» = lo que Diego vería y rechazaría (sin gancho de tres capas, un solo lugar, lo que se nombra no se ve y sí estaba en el storyboard aprobado, carátula o cierre cortados o fuera de la zona segura de ML, subtítulo/logo/rótulo/botones cortados contra el 12% lateral o tapados por X/contador arriba 14% o tarjeta abajo 25%, texto sobre una cara, rótulo contra el logo, placa sobre el producto, subtítulo distinto al guion, texto prohibido, logo pixelado, falta de animaciones HyperFrames del kit, falta de música o audio cortado). «menor» = lo demás.
 
 Respondé SOLO con este JSON, sin nada antes ni después:
 {"apto": true|false, "fallas": [{"severidad": "bloqueante|menor", "donde": "<segundo o cuadro>", "falla": "<qué está mal, concreto>"}], "revisado": "<qué miraste en concreto>"}

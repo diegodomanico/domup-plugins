@@ -15,7 +15,11 @@ import { pathToFileURL } from 'node:url';
 
 export const W = 720;
 export const H = 1280;
-export const LOGO_CAJA = [518, 48, 694, 234];
+export const SAFE_L = 86;
+export const SAFE_R = 634;
+export const SAFE_T = 180;
+export const SAFE_B = 960;
+export const LOGO_CAJA = [494, 184, 630, 328];
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const emojiFile = (em) => [...em].map((ch) => ch.codePointAt(0).toString(16)).filter((h) => h !== 'fe0f').join('-');
@@ -26,13 +30,13 @@ export function chocaCajas([x1, y1, x2, y2], [a, c, b, d], margen = 10) {
 }
 
 export function anchoPlacaPersonaje(nombre) {
-  return Math.min(640, Math.max(280, String(nombre || '').trim().length * 46 + 64));
+  return Math.min(SAFE_R - SAFE_L, Math.max(240, String(nombre || '').trim().length * 36 + 48));
 }
 
 export function partirLineaBloque(b) {
   if (!Array.isArray(b) || b.length <= 1) return b?.length || 0;
   const ch = (arr) => arr.reduce((x, w, idx) => x + w.t.length + (idx ? 1 : 0), 0);
-  if (b.length <= 2 && ch(b) <= 18) return b.length;
+  if (b.length <= 2 && ch(b) <= 16) return b.length;
   let mejor = Math.ceil(b.length / 2);
   let mejorScore = Infinity;
   for (let top = 1; top < b.length; top++) {
@@ -48,18 +52,18 @@ export function partirLineaBloque(b) {
 }
 
 export function tamanoFuenteBloque(ws) {
+  const baseFs = 38;
+  const maxAnchoZona = SAFE_R - SAFE_L - 24; // 524 px útiles dentro del 12% lateral
   const anchoLinea = (arr) => {
     if (!arr.length) return 0;
     const letras = arr.reduce((acc, w) => acc + String(w.t || '').length, 0);
     const emojis = arr.reduce((acc, w) => acc + (w.em ? 1 : 0), 0);
-    // Montserrat 900 en mayúsculas + -webkit-text-stroke 10px: ~0,72 em por carácter + padding/margen de cada palabra
-    return letras * 0.72 * 44 + arr.length * 32 + emojis * 56;
+    // Montserrat 900 en mayúsculas + -webkit-text-stroke: ~0,72 em por carácter + padding/margen de cada palabra
+    return letras * 0.72 * baseFs + arr.length * 26 + emojis * 48;
   };
-  const l0 = anchoLinea(ws.filter((w) => !w.line));
-  const l1 = anchoLinea(ws.filter((w) => w.line));
-  const maxAncho = Math.max(l0, l1);
-  if (maxAncho <= 640) return 44;
-  return Math.max(26, Math.floor(44 * (632 / maxAncho)));
+  const maxAncho = Math.max(anchoLinea(ws.filter((w) => !w.line)), anchoLinea(ws.filter((w) => w.line)));
+  if (maxAncho <= maxAnchoZona) return baseFs;
+  return Math.max(24, Math.floor(baseFs * (maxAnchoZona / maxAncho)));
 }
 
 export function ajustarPlacaSinChoques(f, C, subTop = 740) {
@@ -67,13 +71,15 @@ export function ajustarPlacaSinChoques(f, C, subTop = 740) {
   const [l0, l1] = C.logo_t || [0, 0];
   const conLogo = !C.sin_logo && fx.t < l1 && fx.t + fx.d > l0;
   const wPl = anchoPlacaPersonaje(fx.nombre);
-  const hPl = fx.rol ? 148 : 120;
-  const subCaja = [0, subTop - 10, W, subTop + 125];
+  const hPl = fx.rol ? 136 : 106;
+  fx.x = Math.max(SAFE_L, Math.min(SAFE_R - wPl, fx.x));
+  const subCaja = [SAFE_L, subTop - 10, SAFE_R, subTop + 120];
   const chocaLogo = (y) => conLogo && chocaCajas([fx.x, y, fx.x + wPl, y + hPl], LOGO_CAJA, 10);
   const chocaSub = (y) => chocaCajas([fx.x, y, fx.x + wPl, y + hPl], subCaja, 10);
-  if (chocaLogo(fx.y) || chocaSub(fx.y)) {
-    const alt = [270, 300, 420, 560, 700, 860, 180].find((y) => !chocaLogo(y) && !chocaSub(y));
+  if (fx.y < SAFE_T || fx.y + hPl > SAFE_B || chocaLogo(fx.y) || chocaSub(fx.y)) {
+    const alt = [190, 270, 340, 420, 560, 700, 780].find((y) => y >= SAFE_T && y + hPl <= SAFE_B && !chocaLogo(y) && !chocaSub(y));
     if (alt != null) fx.y = alt;
+    else fx.y = Math.max(SAFE_T, Math.min(SAFE_B - hPl, fx.y));
   }
   return fx;
 }
@@ -83,8 +89,7 @@ export function construirBloques(words, C) {
   const cuts = Array.isArray(C.cuts) ? C.cuts : [];
   const SUBS_TOP = C.subs_top || [];
   const sceneOf = (t) => cuts.filter((c) => t >= c).length;
-  const blocks = [];
-  let cur = [];
+  const blocks = []; let cur = [];
   const cutAt = (t) => cuts.some((c) => cur.length && cur[0].s < c && t >= c);
   const pausa = (t) => {
     if (!cur.length) return false;
@@ -97,7 +102,7 @@ export function construirBloques(words, C) {
   for (const w of words) {
     const cierra = /[.?!]$/.test(w.t);
     if (cur.length && (cutAt(w.s) || (pausa(w.s) && !soloEnlaces()))) { blocks.push(cur); cur = []; }
-    else if ((cur.length >= 4 && !(cierra && cur.length === 4 && letras() + w.t.length <= 34)) || (cur.length >= 2 && letras() + w.t.length > 26 && !(cierra && letras() + w.t.length <= 34))) {
+    else if ((cur.length >= 4 && !(cierra && cur.length === 4 && letras() + w.t.length <= 30)) || (cur.length >= 2 && letras() + w.t.length > 22 && !(cierra && letras() + w.t.length <= 30))) {
       const c = []; while (cur.length > 1 && CON.test(cur[cur.length - 1].t.replace(/[^\p{L}]/gu, ''))) c.unshift(cur.pop());
       blocks.push(cur); cur = c;
     }
@@ -105,7 +110,6 @@ export function construirBloques(words, C) {
     if (cierra) { blocks.push(cur); cur = []; }
   }
   if (cur.length) blocks.push(cur);
-
   let wi = 0;
   return blocks.map((b, bi) => {
     const top = partirLineaBloque(b);
@@ -119,29 +123,19 @@ export function construirBloques(words, C) {
       const weTime = +Math.min(bloqueEnd, Math.max(w.e, wsTime + 0.14)).toFixed(3);
       return { id: `w${wi++}`, s: wsTime, e: weTime, enf: !!(C.enfasis || {})[k], em: (C.emojis || {})[k] || '', t: w.t.replace(/[.,:!]+$/, ''), line: j < top ? 0 : 1 };
     });
-    return {
-      id: `sb${bi}`,
-      top: SUBS_TOP[sceneOf(b[0].s)] ?? 740,
-      fs: tamanoFuenteBloque(ws),
-      s: ws[0].s,
-      e: bloqueEnd,
-      ws,
-    };
+    return { id: `sb${bi}`, top: SUBS_TOP[sceneOf(b[0].s)] ?? 740, fs: tamanoFuenteBloque(ws), s: ws[0].s, e: bloqueEnd, ws };
   });
 }
 
-export function generarHtmlBuildVq(C, words, { hasProductoJpg = false } = {}) {
+export function generarHtmlBuildVq(C, words, { hasProductoJpg = false, hasLogoHd = false } = {}) {
 const REEL = C.reel, SIN_LOGO = Boolean(C.sin_logo), SIN_CIERRE = Boolean(C.sin_cierre), OD = SIN_CIERRE ? 0 : (C.od ?? 4.1), DUR = +(REEL + OD).toFixed(2);
 const sceneOf = (t) => C.cuts.filter((c) => t >= c).length;
-// CONTROLES (ep10, 18-Oct): errores que ya pasaron frenan el build en vez de llegar a Diego.
 {
   const malos = [];
-  // 1. Chip grande que no entra en 720 px (ep10: «¿DE QUÉ ME DISFRAZO?» cortado en los bordes): máx. 14 letras por renglón
   (C.chips || []).forEach((c) => {
     if (c.big && c.txt.split(/<br\s*\/?>/).some((l) => l.replace(/<[^>]+>/g, '').length > 14))
       malos.push(`chip grande «${c.txt}»: más de 14 letras por renglón, partirlo con <br>`);
   });
-  // 2. Placa de personaje que pasa el corte de escena (ep10: VERO · NO LO RECONOCE quedó sobre la escena siguiente)
   (C.fx || []).filter((f) => f.tipo === 'personaje').forEach((f) => {
     const c = C.cuts.find((x) => x > f.t);
     if (c != null && f.t + f.d > c + 0.05) malos.push(`placa «${f.nombre}» termina en ${(f.t + f.d).toFixed(2)} y el corte es ${c}: acortar d`);
@@ -197,7 +191,7 @@ let fxHtml = '', fxCamHtml = '', fxJs = '';
     const pl = ajustarPlacaSinChoques(f, C, SUBS_TOP[sceneOf(f.t)] ?? 740);
     fxCamHtml += `<svg class="fxsvg mira" id="${id}m" viewBox="0 0 ${W} ${H}"><g transform="translate(${pl.px},${pl.py})"><path d="M-110 -60 v-50 h50 M60 -110 h50 v50 M110 60 v50 h-50 M-60 110 h-50 v-50"/></g></svg>`;
     fxHtml += `<div class="fx personaje" id="${id}" style="left:${pl.x}px;top:${pl.y}px">${pl.rol ? `<div class="rol">${pl.rol}</div>` : ''}<div class="nom">${pl.nombre}</div><div class="bar"></div></div>`;
-    fxJs += `tl.fromTo("#${id}m",{opacity:0,scale:1.6,transformOrigin:"${pl.px}px ${pl.py}px"},{opacity:1,scale:1,duration:0.3,ease:"expo.inOut"},${pl.t});tl.fromTo("#${id}",{opacity:0,x:-40},{opacity:1,x:0,duration:0.32,ease:"expo.inOut"},${pl.t + 0.08});tl.fromTo("#${id} .bar",{scaleX:0},{scaleX:1,duration:0.4,ease:"power3.inOut"},${pl.t + 0.2});tl.fromTo("#${id} .nom",{scaleX:1.06,transformOrigin:"0% 50%"},{scaleX:1,duration:0.4,ease:"power3.inOut"},${pl.t + 0.08});tl.to(["#${id}","#${id}m"],{opacity:0,duration:0.22,ease:"power2.inOut"},${pl.t + pl.d});`;
+    fxJs += `tl.fromTo("#${id}m",{opacity:0,scale:1.6,transformOrigin:"${pl.px}px ${pl.py}px"},{opacity:1,scale:1,duration:0.3,ease:"expo.inOut"},${pl.t});tl.fromTo("#${id}",{opacity:0,x:-30},{opacity:1,x:0,duration:0.32,ease:"expo.inOut"},${pl.t + 0.08});tl.fromTo("#${id} .bar",{scaleX:0},{scaleX:1,duration:0.4,ease:"power3.inOut"},${pl.t + 0.2});tl.fromTo("#${id} .nom",{scaleX:1.05,transformOrigin:"0% 50%"},{scaleX:1,duration:0.4,ease:"power3.inOut"},${pl.t + 0.08});tl.to(["#${id}","#${id}m"],{opacity:0,duration:0.22,ease:"power2.inOut"},${pl.t + pl.d});`;
   } else if (f.tipo === 'punch') {
     fxJs += `tl.to("#cam",{scale:${f.s || 1.22},transformOrigin:"${f.ox || 50}% ${f.oy || 45}%",duration:0.28,ease:"power2.out"},${f.t});tl.to("#cam",{scale:1.03,duration:0.3,ease:"power2.inOut"},${f.t + f.d});`;
   } else if (f.tipo === 'pantalla') {
@@ -329,9 +323,8 @@ const LOGO_ANIM = {
 // y acuarelas» cortado; en la v1 ya rozaba el borde). Medido en el render: Montserrat 800 ocupa ~0,56 em por letra y el texto
 // arranca en x=152; se deja 24 px de margen. La letra se achica (igual para los 3) hasta que el más largo entre.
 const PT_MAX = O.puntos?.length ? Math.max(...O.puntos.map((p) => p.length)) : 10;
-// En MAYÚSCULAS cada letra ocupa ~0,68 em, no 0,56 (26-Oct, luces LED: «APP, CABLE Y CONTROL REMOTO» perdió la última O).
-const ANCHO_LETRA = O.puntos.some((p) => p === p.toUpperCase()) ? 0.68 : 0.56;
-const PT_SIZE = Math.min(34, Math.floor((720 - 152 - 24) / (PT_MAX * ANCHO_LETRA)));
+const ANCHO_LETRA = (O.puntos || []).some((p) => p === p.toUpperCase()) ? 0.68 : 0.56;
+const PT_SIZE = Math.min(26, Math.floor((SAFE_R - 155) / (PT_MAX * ANCHO_LETRA)));
 
 const html = `<!doctype html>
 <html lang="es">
@@ -356,40 +349,39 @@ const html = `<!doctype html>
       #vig { position: absolute; inset: 0; z-index: 4; background: radial-gradient(ellipse at 50% 46%, rgba(0,0,0,0) 55%, rgba(0,0,0,.42) 100%); }
       #grain { position: absolute; inset: -64px; z-index: 6; background: url(grano.png); opacity: .07; mix-blend-mode: overlay; }
       #dip { position: absolute; inset: 0; background: #000; opacity: 0; z-index: 7; }
-      #pbar { position: absolute; left: 24px; right: 24px; top: 22px; height: 6px; border-radius: 99px; background: rgba(255,255,255,.28); z-index: 20; overflow: hidden; }
+      #pbar { position: absolute; left: 96px; right: 96px; top: 184px; height: 5px; border-radius: 99px; background: rgba(255,255,255,.28); z-index: 20; overflow: hidden; }
       #pbar i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: #E61B1F; transform-origin: 0 50%; transform: scaleX(0); }
-      /* subtitulos DomUP v4 · identidad MTL */
-      #subs { position: absolute; left: 24px; right: 24px; top: 905px; z-index: 16; text-align: center; }
+      /* subtitulos DomUP v4 · zona segura ML 9:20 ([86..634]) */
+      #subs { position: absolute; left: 86px; right: 86px; top: 905px; z-index: 16; text-align: center; }
       .sb { position: absolute; left: 0; right: 0; opacity: 0; text-align: center; }
-      .sb .ln { line-height: 1.25; white-space: nowrap; }
-      .sb .w { display: inline-block; margin: 0 10px; white-space: nowrap; }
-      .sb .w .t { display: inline-block; font-weight: 900; font-size: var(--sb-fs, 44px); text-transform: uppercase; color: #fff; -webkit-text-stroke: 10px #000; paint-order: stroke fill; padding: 0 6px; border-radius: 8px; filter: drop-shadow(0 3px 6px rgba(0,0,0,.55)); }
-      .sb .w .em { display: inline-block; width: 46px; height: 46px; padding: 6px; margin-left: 10px; vertical-align: -8px; background: #fff; border-radius: 50%; box-shadow: 0 0 0 3px #000, 0 3px 8px rgba(0,0,0,.45); }
+      .sb .ln { line-height: 1.24; white-space: nowrap; }
+      .sb .w { display: inline-block; margin: 0 7px; white-space: nowrap; }
+      .sb .w .t { display: inline-block; font-weight: 900; font-size: var(--sb-fs, 38px); text-transform: uppercase; color: #fff; -webkit-text-stroke: 8px #000; paint-order: stroke fill; padding: 0 5px; border-radius: 8px; filter: drop-shadow(0 3px 6px rgba(0,0,0,.55)); }
+      .sb .w .em { display: inline-block; width: 40px; height: 40px; padding: 5px; margin-left: 8px; vertical-align: -7px; background: #fff; border-radius: 50%; box-shadow: 0 0 0 3px #000, 0 3px 8px rgba(0,0,0,.45); }
       /* carteles */
-      .fx { position: absolute; z-index: 14; opacity: 0; color: #fff; }
-      /* gráficas nuevas (30-Oct): flecha, palabra golpe, barra y antes/después, con los colores de la marca */
+      .fx { position: absolute; z-index: 14; opacity: 0; color: #fff; max-width: 548px; }
       .flecha { display: flex; align-items: center; gap: 6px; } .flecha.der { flex-direction: row-reverse; }
-      .flecha .ftxt { background: var(--m1); color: #fff; font-weight: 900; font-size: 30px; padding: 10px 16px; border-radius: 10px; border-left: 6px solid var(--m2); box-shadow: 0 8px 22px rgba(0,0,0,.4); white-space: nowrap; }
-      .flecha .fsvg { width: 120px; height: 60px; overflow: visible; } .flecha .fsvg path { fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; filter: drop-shadow(0 3px 6px rgba(0,0,0,.5)); } .flecha .fsvg .fpunta { stroke-dasharray: none; }
-      .palabra { width: 620px; text-align: center; font-weight: 900; font-size: 84px; line-height: 1; color: #fff; -webkit-text-stroke: 3px var(--m1); text-shadow: 0 6px 0 var(--m1), 0 12px 26px rgba(0,0,0,.55); text-transform: uppercase; }
-      .barra { width: 460px; background: rgba(0,0,0,.62); border-radius: 14px; padding: 12px 16px; border: 3px solid var(--m1); box-sizing: border-box; }
-      .barra .btxt { display: flex; justify-content: space-between; font-weight: 900; font-size: 28px; } .barra .bt { height: 22px; background: rgba(255,255,255,.25); border-radius: 11px; margin-top: 8px; overflow: hidden; } .barra .bf { height: 100%; background: linear-gradient(90deg, var(--m1), var(--m2)); transform-origin: left center; border-radius: 11px; }
-      .versus { display: flex; flex-direction: column; gap: 10px; width: 440px; } .versus .va { background: #2b2b2b; color: #ddd; font-weight: 900; font-size: 32px; padding: 10px 16px; border-radius: 10px; text-decoration: line-through; text-decoration-color: #ff4d4d; text-decoration-thickness: 4px; } .versus .vd { background: var(--m1); color: #fff; font-weight: 900; font-size: 38px; padding: 12px 18px; border-radius: 12px; border: 3px solid var(--m2); box-shadow: 0 10px 26px rgba(0,0,0,.45); }
-      .paso { display: flex; align-items: center; gap: 14px; background: var(--m1); border: 3px solid var(--m2); box-shadow: 0 10px 28px rgba(0,0,0,.4); border-radius: 18px; padding: 12px 20px 12px 12px; backdrop-filter: blur(6px); }
-      .paso .num { width: 74px; height: 74px; border-radius: 50%; background: var(--m2); color: #fff; font-weight: 900; font-size: 50px; line-height: 74px; text-align: center; }
-      .paso .txt { font-weight: 900; font-size: 30px; line-height: 1.05; text-transform: uppercase; white-space: nowrap; }
-      .paso .txt small { display: block; font-size: 16px; letter-spacing: .2em; color: #cfcfcf; margin-bottom: 4px; }
-      .reloj { width: 160px; text-align: center; }
-      .reloj svg { width: 160px; height: 160px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)); }
+      .flecha .ftxt { background: var(--m1); color: #fff; font-weight: 900; font-size: 26px; padding: 8px 14px; border-radius: 10px; border-left: 5px solid var(--m2); box-shadow: 0 8px 22px rgba(0,0,0,.4); white-space: nowrap; }
+      .flecha .fsvg { width: 108px; height: 54px; overflow: visible; } .flecha .fsvg path { fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; filter: drop-shadow(0 3px 6px rgba(0,0,0,.5)); } .flecha .fsvg .fpunta { stroke-dasharray: none; }
+      .palabra { width: 532px; text-align: center; font-weight: 900; font-size: 68px; line-height: 1; color: #fff; -webkit-text-stroke: 3px var(--m1); text-shadow: 0 6px 0 var(--m1), 0 12px 26px rgba(0,0,0,.55); text-transform: uppercase; }
+      .barra { width: 420px; background: rgba(0,0,0,.62); border-radius: 14px; padding: 10px 14px; border: 3px solid var(--m1); box-sizing: border-box; }
+      .barra .btxt { display: flex; justify-content: space-between; font-weight: 900; font-size: 25px; } .barra .bt { height: 20px; background: rgba(255,255,255,.25); border-radius: 10px; margin-top: 8px; overflow: hidden; } .barra .bf { height: 100%; background: linear-gradient(90deg, var(--m1), var(--m2)); transform-origin: left center; border-radius: 10px; }
+      .versus { display: flex; flex-direction: column; gap: 8px; width: 400px; } .versus .va { background: #2b2b2b; color: #ddd; font-weight: 900; font-size: 28px; padding: 9px 14px; border-radius: 10px; text-decoration: line-through; text-decoration-color: #ff4d4d; text-decoration-thickness: 4px; } .versus .vd { background: var(--m1); color: #fff; font-weight: 900; font-size: 32px; padding: 10px 16px; border-radius: 12px; border: 3px solid var(--m2); box-shadow: 0 10px 26px rgba(0,0,0,.45); }
+      .paso { display: flex; align-items: center; gap: 12px; background: var(--m1); border: 3px solid var(--m2); box-shadow: 0 10px 28px rgba(0,0,0,.4); border-radius: 16px; padding: 10px 16px 10px 10px; backdrop-filter: blur(6px); }
+      .paso .num { width: 64px; height: 64px; border-radius: 50%; background: var(--m2); color: #fff; font-weight: 900; font-size: 42px; line-height: 64px; text-align: center; }
+      .paso .txt { font-weight: 900; font-size: 26px; line-height: 1.05; text-transform: uppercase; white-space: nowrap; }
+      .paso .txt small { display: block; font-size: 14px; letter-spacing: .18em; color: #cfcfcf; margin-bottom: 4px; }
+      .reloj { width: 148px; text-align: center; }
+      .reloj svg { width: 148px; height: 148px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)); }
       .reloj .bg { fill: rgba(0,0,0,.65); stroke: rgba(255,255,255,.35); stroke-width: 8; }
       .reloj .arc { fill: none; stroke: #fff; stroke-width: 8; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; transform: rotate(-90deg); transform-origin: 80px 80px; }
       .reloj .aguja { stroke: #fff; stroke-width: 6; stroke-linecap: round; }
-      .reloj .lbl { margin-top: 8px; font-weight: 900; font-size: 34px; background: var(--m1); color: #fff; border-radius: 10px; padding: 4px 10px; display: inline-block; }
-      .checks { background: var(--m1); border-radius: 18px; padding: 16px 20px 6px; }
-      .checks .ck { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; opacity: 0; }
-      .checks svg { width: 46px; height: 46px; }
+      .reloj .lbl { margin-top: 6px; font-weight: 900; font-size: 28px; background: var(--m1); color: #fff; border-radius: 10px; padding: 4px 10px; display: inline-block; }
+      .checks { background: var(--m1); border-radius: 16px; padding: 14px 18px 6px; }
+      .checks .ck { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; opacity: 0; }
+      .checks svg { width: 40px; height: 40px; }
       .checks rect { fill: var(--m2); } .checks path { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
-      .checks span { font-weight: 900; font-size: 32px; text-transform: uppercase; -webkit-text-stroke: 8px #000; paint-order: stroke fill; }
+      .checks span { font-weight: 900; font-size: 28px; text-transform: uppercase; -webkit-text-stroke: 6px #000; paint-order: stroke fill; }
       .contador { text-align: center; }
       .contador .nums { position: relative; width: 150px; height: 130px; margin: 0 auto; }
       .contador .nums span { position: absolute; inset: 0; opacity: 0; font-weight: 900; font-size: 130px; line-height: 130px; -webkit-text-stroke: 12px #000; paint-order: stroke fill; }
@@ -415,15 +407,15 @@ const html = `<!doctype html>
       .tablero .med { width: 120px; height: 120px; flex: none; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff6c8, #f2c94c 45%, #b8860b 100%); border: 6px solid #fff; box-shadow: 0 10px 26px rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; }
       .tablero .mc { font-weight: 900; font-size: 32px; color: #5a3d00; letter-spacing: .06em; }
       .mira path { fill: none; stroke: #fff; stroke-width: 6; filter: drop-shadow(0 0 4px rgba(0,0,0,.8)); }
-      .personaje { background: #E61B1F; color: #fff; padding: 14px 26px 16px; border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
-      .personaje .rol { font-weight: 800; font-size: 20px; letter-spacing: .22em; color: rgba(255,255,255,.88); }
-      .personaje .nom { font-weight: 900; font-size: 60px; line-height: 1.1; margin-top: 8px; letter-spacing: .06em; }
-      .personaje .bar { height: 6px; background: #fff; margin-top: 8px; transform-origin: 0 50%; }
+      .personaje { background: #E61B1F; color: #fff; padding: 10px 20px 12px; border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.45); max-width: 548px; }
+      .personaje .rol { font-weight: 800; font-size: 16px; letter-spacing: .18em; color: rgba(255,255,255,.88); }
+      .personaje .nom { font-weight: 900; font-size: 48px; line-height: 1.1; margin-top: 6px; letter-spacing: .04em; }
+      .personaje .bar { height: 5px; background: #fff; margin-top: 6px; transform-origin: 0 50%; }
       .timer { background: var(--m1); border: 3px solid var(--m2); border-radius: 10px; padding: 6px 14px 8px; text-align: center; }
       .timer small { display: block; font-weight: 800; font-size: 14px; letter-spacing: .2em; color: #ddd; }
-      .timer .dig { position: relative; width: 190px; height: 56px; margin-top: 6px; font-family: "Courier New", monospace; font-weight: 900; font-size: 46px; line-height: 50px; }
+      .timer .dig { position: relative; width: 170px; height: 48px; margin-top: 6px; font-family: "Courier New", monospace; font-weight: 900; font-size: 40px; line-height: 44px; }
       .timer .dig span { position: absolute; inset: 0; opacity: 0; }
-      .sello { font-weight: 900; font-size: 64px; line-height: 1.0; text-align: center; color: #fff; border: 8px solid var(--m2); border-radius: 14px; padding: 12px 22px; background: var(--m1); text-shadow: 0 3px 10px rgba(0,0,0,.6); box-shadow: 0 0 0 4px rgba(0,0,0,.5); white-space: nowrap; }
+      .sello { font-weight: 900; font-size: 52px; line-height: 1.0; text-align: center; color: #fff; border: 6px solid var(--m2); border-radius: 14px; padding: 10px 18px; background: var(--m1); text-shadow: 0 3px 10px rgba(0,0,0,.6); box-shadow: 0 0 0 4px rgba(0,0,0,.5); white-space: nowrap; max-width: 532px; }
       .pantalla rect { fill: #f4fbff; filter: drop-shadow(0 0 4px rgba(200,235,255,.9)); }
       .ondas .on { fill: none; stroke-width: 5; stroke-dasharray: none; stroke-dashoffset: 0; filter: drop-shadow(0 0 4px rgba(0,0,0,.7)); }
       .viento path { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; opacity: .9; filter: drop-shadow(0 0 3px rgba(0,0,0,.6)); }
@@ -444,57 +436,54 @@ const html = `<!doctype html>
       .brillo svg { width: 54px; height: 54px; } .brillo circle { fill: #ffd98a; } .brillo line { stroke: #ffd98a; stroke-width: 3; stroke-linecap: round; }
       .brillo .brail { width: 220px; height: 16px; border-radius: 99px; background: rgba(255,255,255,.3); overflow: hidden; }
       .brillo .bnivel { height: 100%; width: 100%; background: #ffd98a; transform-origin: 0 50%; }
-      .chip { position: absolute; left: 50%; top: 790px; transform: translateX(-50%); opacity: 0; z-index: 10; white-space: nowrap; font-weight: 900; font-size: 34px; color: var(--m1); background: #fff; padding: 8px 20px; border-radius: 6px; border-left: 8px solid var(--m2); }
-      .chip.small { font-size: 20px; padding: 5px 12px; letter-spacing: .06em; background: rgba(255,255,255,.92); }
-      .chip.big { top: 150px; font-size: 58px; line-height: 1.05; text-align: center; color: #fff; background: var(--m1); border: 3px solid var(--m2); border-radius: 14px; padding: 18px 30px; }
-      #logo { position: absolute; right: 26px; top: 48px; width: 176px; height: 186px; opacity: 0; z-index: 12; background: #fff; border-radius: 24px; box-shadow: 0 6px 18px rgba(0,0,0,.35); display: grid; place-items: center; padding: 8px; }
-      #logo img, .o-logo .ov { grid-area: 1 / 1; max-width: 160px; max-height: 170px; width: auto; height: auto; object-fit: contain; }
+      .chip { position: absolute; left: 50%; top: 760px; transform: translateX(-50%); opacity: 0; z-index: 10; white-space: nowrap; max-width: 536px; overflow: hidden; text-overflow: ellipsis; font-weight: 900; font-size: 28px; color: var(--m1); background: #fff; padding: 7px 16px; border-radius: 6px; border-left: 7px solid var(--m2); }
+      .chip.small { font-size: 18px; padding: 5px 12px; letter-spacing: .06em; background: rgba(255,255,255,.92); }
+      .chip.big { top: 190px; font-size: 46px; line-height: 1.05; text-align: center; color: #fff; background: var(--m1); border: 3px solid var(--m2); border-radius: 14px; padding: 14px 22px; }
+      #logo { position: absolute; right: 90px; top: 184px; width: 136px; height: 144px; opacity: 0; z-index: 12; background: #fff; border-radius: 20px; box-shadow: 0 6px 18px rgba(0,0,0,.35); display: grid; place-items: center; padding: 6px; }
+      #logo img, .o-logo .ov { grid-area: 1 / 1; max-width: 124px; max-height: 132px; width: auto; height: auto; object-fit: contain; }
       .cerr { opacity: 0; }
       .mira { display: none; }
-      /* cierre MTL */
+      /* cierre MTL · dentro de zona segura ML 9:20 ([86..634] x [180..960]) */
       #outro { position: absolute; inset: 0; z-index: 70; opacity: 0; overflow: hidden; color: #fff; text-align: center; background: radial-gradient(900px 900px at 50% 24%, #ffffff 0%, #fff6f6 55%, #fde3e3 100%); color: #1a1a1a; }
       .o-grid { display: none; position: absolute; left: -360px; top: 820px; width: 1440px; height: 800px; opacity: .35; background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.35) 0 1px, transparent 1px 48px), repeating-linear-gradient(0deg, rgba(255,255,255,.3) 0 1px, transparent 1px 56px); transform: perspective(420px) rotateX(62deg); transform-origin: 50% 0%; -webkit-mask-image: linear-gradient(to bottom, black, transparent 85%); }
-      .o-logo { position: absolute; left: 360px; top: 280px; width: 0; height: 0; }
+      .o-logo { position: absolute; left: 360px; top: 270px; width: 0; height: 0; }
       .o-ring { position: absolute; left: 50%; top: 50%; border-radius: 50%; border: 4px solid transparent; }
-      .o-ring.r1 { width: 230px; height: 230px; margin: -115px 0 0 -115px; border-top-color: #E61B1F; border-right-color: #E61B1F; }
-      .o-ring.r2 { width: 270px; height: 270px; margin: -135px 0 0 -135px; border-bottom-color: rgba(230,27,31,.55); border-left-color: rgba(230,27,31,.55); }
-      .o-ring.r3 { width: 310px; height: 310px; margin: -155px 0 0 -155px; border-top-color: rgba(230,27,31,.25); border-left-color: rgba(230,27,31,.25); }
-      .o-logo img { position: absolute; left: 50%; top: 50%; width: 236px; transform: translate(-50%, -50%); }
-      .o-eyebrow { position: absolute; left: 0; right: 0; top: 470px; font-weight: 800; font-size: 24px; letter-spacing: .12em; color: #E61B1F; opacity: 0; }
-      .o-titulo { position: absolute; left: 0; right: 0; top: 515px; font-weight: 900; font-size: 64px; line-height: 1.05; color: #1a1a1a; opacity: 0; }
-      .o-pts { position: absolute; left: 90px; right: 60px; top: 700px; text-align: left; }
-      .o-pt { font-weight: 800; font-size: 34px; margin-bottom: 18px; opacity: 0; white-space: nowrap; }
-      .o-pt .ck { display: inline-block; width: 46px; height: 46px; line-height: 46px; text-align: center; margin-right: 16px; border: 3px solid #E61B1F; color: #E61B1F; border-radius: 8px; font-size: 30px; }
-      .o-cta1 { position: absolute; left: 90px; right: 90px; top: 920px; height: 92px; line-height: 92px; opacity: 0; overflow: hidden; font-weight: 900; font-size: 40px; color: #fff; background: #E61B1F; border-radius: 14px; }
+      .o-ring.r1 { width: 180px; height: 180px; margin: -90px 0 0 -90px; border-top-color: #E61B1F; border-right-color: #E61B1F; }
+      .o-ring.r2 { width: 214px; height: 214px; margin: -107px 0 0 -107px; border-bottom-color: rgba(230,27,31,.55); border-left-color: rgba(230,27,31,.55); }
+      .o-ring.r3 { width: 248px; height: 248px; margin: -124px 0 0 -124px; border-top-color: rgba(230,27,31,.25); border-left-color: rgba(230,27,31,.25); }
+      .o-logo img { position: absolute; left: 50%; top: 50%; width: 186px; transform: translate(-50%, -50%); }
+      .o-eyebrow { position: absolute; left: 86px; right: 86px; top: 410px; font-weight: 800; font-size: 20px; letter-spacing: .1em; color: #E61B1F; opacity: 0; }
+      .o-titulo { position: absolute; left: 86px; right: 86px; top: 448px; font-weight: 900; font-size: 46px; line-height: 1.06; color: #1a1a1a; opacity: 0; }
+      .o-pts { position: absolute; left: 100px; right: 94px; top: 575px; text-align: left; }
+      .o-pt { font-weight: 800; font-size: 26px; margin-bottom: 12px; opacity: 0; white-space: nowrap; }
+      .o-pt .ck { display: inline-block; width: 38px; height: 38px; line-height: 38px; text-align: center; margin-right: 12px; border: 3px solid #E61B1F; color: #E61B1F; border-radius: 8px; font-size: 24px; }
+      .o-cta1 { position: absolute; left: 110px; right: 110px; top: 724px; height: 70px; line-height: 70px; opacity: 0; overflow: hidden; font-weight: 900; font-size: 30px; color: #fff; background: #E61B1F; border-radius: 14px; }
       .o-cta1 .shine { position: absolute; top: 0; bottom: 0; width: 120px; left: -160px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); transform: skewX(-20deg); }
-      .o-cta2 { position: absolute; left: 90px; right: 90px; top: 1030px; height: 80px; line-height: 74px; opacity: 0; font-weight: 900; font-size: 34px; color: #E61B1F; border: 3px solid #E61B1F; border-radius: 14px; }
-      .o-marca { position: absolute; left: 0; right: 0; top: 1150px; font-weight: 800; font-size: 26px; letter-spacing: .12em; color: #6b6b6b; opacity: 0; }
-      /* cierre con emoción (29-Oct): último cuadro congelado, frase palabra por palabra, logo grande, producto y botones */
+      .o-cta2 { position: absolute; left: 110px; right: 110px; top: 808px; height: 60px; line-height: 54px; opacity: 0; font-weight: 900; font-size: 24px; color: #E61B1F; border: 3px solid #E61B1F; border-radius: 14px; }
+      .o-marca { position: absolute; left: 86px; right: 86px; top: 888px; font-weight: 800; font-size: 20px; letter-spacing: .1em; color: #6b6b6b; opacity: 0; }
+      /* cierre con emoción dentro de zona segura ML 9:20: x=[86..634], y=[190..950] */
       #c2 { position: absolute; inset: 0; z-index: 71; opacity: 0; overflow: hidden; background: #000; }
       #c2bg { position: absolute; left: -40px; top: -40px; width: 800px; height: 1360px; object-fit: cover; transform-origin: 50% 45%; }
-      #c2grad { position: absolute; inset: 0; opacity: 0; background: linear-gradient(180deg, rgba(0,0,0,.25) 0%, rgba(0,0,0,0) 30%, rgba(230,27,31,.80) 62%, rgba(230,27,31,.96) 100%); }
-      /* Cierre compacto (Diego, 29-Oct: «más compacto como estaba antes») y dentro de la zona segura: logo, frase y la fila de
-         producto + botones van apilados en una columna con el mismo aire entre sí; termina antes de ~880 px, donde Reels,
-         Shorts y TikTok ponen sus botones. */
-      #c2col { position: absolute; left: 0; right: 0; top: 96px; display: flex; flex-direction: column; align-items: center; gap: 26px; }
-      #c2logo { position: relative; width: 520px; height: 270px; background: #fff; border-radius: 30px; box-shadow: 0 18px 50px rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; overflow: hidden; opacity: 0; }
-      #c2logo img { max-width: 460px; max-height: 230px; object-fit: contain; }
-      #c2logo .shine { position: absolute; top: -20px; bottom: -20px; width: 140px; left: -200px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.85), transparent); transform: skewX(-20deg); }
-      #c2fx, #c2bars { position: absolute; left: 100px; top: 96px; width: 520px; height: 270px; pointer-events: none; z-index: 3; }
-      #c2bars { overflow: hidden; border-radius: 30px; } .c2bar { position: absolute; left: 0; width: 100%; height: 90px; transform: translateX(-105%); }
+      #c2grad { position: absolute; inset: 0; opacity: 0; background: linear-gradient(180deg, rgba(0,0,0,.25) 0%, rgba(0,0,0,0) 28%, rgba(230,27,31,.82) 58%, rgba(230,27,31,.96) 100%); }
+      #c2col { position: absolute; left: 86px; right: 86px; top: 192px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+      #c2logo { position: relative; width: 380px; height: 188px; background: #fff; border-radius: 24px; box-shadow: 0 14px 40px rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; overflow: hidden; opacity: 0; }
+      #c2logo img { max-width: 332px; max-height: 156px; object-fit: contain; }
+      #c2logo .shine { position: absolute; top: -20px; bottom: -20px; width: 120px; left: -180px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.85), transparent); transform: skewX(-20deg); }
+      #c2fx, #c2bars { position: absolute; left: 170px; top: 192px; width: 380px; height: 188px; pointer-events: none; z-index: 3; }
+      #c2bars { overflow: hidden; border-radius: 24px; } .c2bar { position: absolute; left: 0; width: 100%; height: 63px; transform: translateX(-105%); }
       #c2b0 { background: var(--m1); } #c2b1 { background: var(--m2); } #c2b2 { background: #fff; }
-      .c2ring { position: absolute; left: 50%; top: 50%; width: 160px; height: 160px; margin: -80px 0 0 -80px; border: 5px solid #fff; border-radius: 50%; opacity: 0; } #c2r1 { border-color: var(--m1); }
-      .c2dot { position: absolute; left: 50%; top: 50%; width: 11px; height: 11px; margin: -5px 0 0 -5px; border-radius: 50%; background: #fff; opacity: 0; } .c2dot.m { background: var(--m1); }
-      #c2trazo { position: absolute; left: -4px; top: -4px; width: 528px; height: 278px; overflow: visible; opacity: 0; } #c2trazo rect { fill: none; stroke: var(--m1); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 1; }
+      .c2ring { position: absolute; left: 50%; top: 50%; width: 130px; height: 130px; margin: -65px 0 0 -65px; border: 4px solid #fff; border-radius: 50%; opacity: 0; } #c2r1 { border-color: var(--m1); }
+      .c2dot { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #fff; opacity: 0; } .c2dot.m { background: var(--m1); }
+      #c2trazo { position: absolute; left: -4px; top: -4px; width: 388px; height: 196px; overflow: visible; opacity: 0; } #c2trazo rect { fill: none; stroke: var(--m1); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 1; }
       #c2flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 4; }
-      #c2frase { width: 648px; text-align: center; font-weight: 900; font-size: 62px; line-height: 1.1; color: #fff; text-shadow: 0 4px 16px rgba(0,0,0,.45); }
-      #c2frase span { display: inline-block; opacity: 0; margin: 0 0.13em; }   /* sin espacio entre spans: margen simétrico, renglones centrados */
-      #c2fila { width: 608px; display: flex; gap: 26px; align-items: center; }
-      #c2prod { flex: 0 0 190px; height: 190px; border-radius: 22px; background: #fff; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.4); opacity: 0; }
+      #c2frase { width: 532px; max-width: 100%; text-align: center; font-weight: 900; font-size: 46px; line-height: 1.1; color: #fff; text-shadow: 0 4px 16px rgba(0,0,0,.45); }
+      #c2frase span { display: inline-block; opacity: 0; margin: 0 0.12em; }
+      #c2fila { width: 520px; max-width: 100%; margin: 0 auto; display: flex; gap: 16px; align-items: center; justify-content: center; }
+      #c2prod { flex: 0 0 136px; height: 136px; border-radius: 18px; background: #fff; overflow: hidden; box-shadow: 0 10px 28px rgba(0,0,0,.4); opacity: 0; }
       #c2prod img { width: 100%; height: 100%; object-fit: cover; }
-      #c2btns { flex: 1; display: flex; flex-direction: column; gap: 16px; }
-      #c2cta { height: 88px; line-height: 88px; text-align: center; font-weight: 900; font-size: 34px; color: #E61B1F; background: #fff; border-radius: 18px; opacity: 0; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
-      #c2cta2 { height: 66px; line-height: 60px; text-align: center; font-weight: 800; font-size: 26px; color: #fff; border: 3px solid #fff; border-radius: 16px; opacity: 0; }
+      #c2btns { flex: 1; min-width: 0; max-width: 400px; display: flex; flex-direction: column; gap: 12px; }
+      #c2cta { height: 64px; line-height: 64px; text-align: center; font-weight: 900; font-size: 25px; color: #E61B1F; background: #fff; border-radius: 16px; opacity: 0; box-shadow: 0 8px 24px rgba(0,0,0,.35); padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #c2cta2 { height: 52px; line-height: 46px; text-align: center; font-weight: 800; font-size: 19px; color: #fff; border: 3px solid #fff; border-radius: 14px; opacity: 0; padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     </style>
   </head>
   <body>
@@ -522,9 +511,9 @@ const html = `<!doctype html>
         <div class="o-marca" id="omarca">${O.marca}</div>
       </div>`}
       ${CI ? `<div id="c2"><img id="c2bg" src="ultimo.jpg" alt="" /><div id="c2grad"></div>
-        <div id="c2col">${SIN_LOGO ? '' : `<div id="c2logo"><img src="${existsSync('motion/logo-hd.png') ? 'logo-hd.png' : 'logo-sq-abierto.png'}" alt="" /><span class="shine"></span></div>`}
-        <div id="c2frase"${CI.palabras.map((p) => p.t).join(' ').length > 48 ? ' style="font-size:52px"' : ''}>${CI.palabras.map((p, i) => `<span id="c2w${i}">${esc(p.t.replace(/[,]+$/, ''))}</span>`).join('')}</div>
-        <div id="c2fx">${[0, 1, 2].map((i) => `<div class="c2ring" id="c2r${i}"></div>`).join('')}${DOTS.map((i) => `<div class="c2dot${i % 3 ? '' : ' m'}" id="c2d${i}"></div>`).join('')}<svg id="c2trazo" viewBox="0 0 528 278"><rect x="3" y="3" width="522" height="272" rx="30" pathLength="1"/></svg></div><div id="c2bars">${[0, 1, 2].map((i) => `<div class="c2bar" id="c2b${i}" style="top:${i * 90}px"></div>`).join('')}</div><div id="c2flash"></div>
+        <div id="c2col">${SIN_LOGO ? '' : `<div id="c2logo"><img src="${hasLogoHd ? 'logo-hd.png' : 'logo-sq-abierto.png'}" alt="" /><span class="shine"></span></div>`}
+        <div id="c2frase"${CI.palabras.map((p) => p.t).join(' ').length > 48 ? ' style="font-size:38px"' : ''}>${CI.palabras.map((p, i) => `<span id="c2w${i}">${esc(p.t.replace(/[,]+$/, ''))}</span>`).join('')}</div>
+        <div id="c2fx">${[0, 1, 2].map((i) => `<div class="c2ring" id="c2r${i}"></div>`).join('')}${DOTS.map((i) => `<div class="c2dot${i % 3 ? '' : ' m'}" id="c2d${i}"></div>`).join('')}<svg id="c2trazo" viewBox="0 0 388 196"><rect x="3" y="3" width="382" height="190" rx="24" pathLength="1"/></svg></div><div id="c2bars">${[0, 1, 2].map((i) => `<div class="c2bar" id="c2b${i}" style="top:${i * 63}px"></div>`).join('')}</div><div id="c2flash"></div>
         <div id="c2fila">${hasProductoJpg ? '<div id="c2prod"><img src="producto.jpg" alt="" /></div>' : ''}
         <div id="c2btns"><div id="c2cta">${O.cta1}</div><div id="c2cta2">${O.cta2}</div></div></div></div></div>` : ''}
     </div>
@@ -621,7 +610,10 @@ if (esMain()) {
   try {
     const C = JSON.parse(readFileSync(process.argv[2], 'utf8'));
     const words = JSON.parse(readFileSync(C.words, 'utf8'));
-    const html = generarHtmlBuildVq(C, words, { hasProductoJpg: existsSync('motion/producto.jpg') });
+    const html = generarHtmlBuildVq(C, words, {
+      hasProductoJpg: existsSync('motion/producto.jpg'),
+      hasLogoHd: existsSync('motion/logo-hd.png'),
+    });
     writeFileSync('motion/index.html', html, 'utf8');
     console.log('index.html listo:', C.subs_top?.length || 0, 'escenas,', (C.fx || []).length, 'carteles, duracion', +(C.reel + (C.sin_cierre ? 0 : (C.od ?? 4.1))).toFixed(2));
   } catch (err) {

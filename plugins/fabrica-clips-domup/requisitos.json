@@ -1,4 +1,4 @@
 {
-  "version_minima": "1.261205.375",
-  "motivo": "Corrección de revisores con logo/candado y numeración por escena, candidatas sin 0 ventas, y descarga robusta en Flow (CLIPS-C93; incluye C90 y C91)"
+  "version_minima": "1.261208.1180",
+  "motivo": "Zonas seguras del visor fullscreen de Mercado Libre (9:20: 12% lateral, 14% arriba, 25% abajo) en carátula, montaje, placa final y controles (CLIPS-C114)"
 }
