@@ -52,7 +52,7 @@ medidas pésimas, tres productos distintos, sin la fila de 3 ángulos y sin revi
      idénticas en cada cuadro), como en scripts/2-lienzo.mjs. Después recreá cada cuadro en alta (768x1376) usando el
      lienzo + las fotos + el retrato como referencia, como en scripts/3-paneles.mjs.
    - Cada prompt pasa por: python ${CLAUDE_PLUGIN_ROOT}/vendor/shorts-mtl/scripts/prevuelo.py --lint "<prompt>"
-     y se corrige lo que marque (contacto mano-producto, «same proportion to the hand as in product photo 1», sin texto).
+     y se corrige lo que marque (contacto mano-producto, «same proportion to the hand as in product photo 1», sin texto). En productos con bolsa/envase impreso, mantené colores, ilustración y diseño general desde las fotos reales sin pedirle a Flow texto chico ni porcentajes legibles (keep packaging artwork and colors from reference photo; do not invent or enlarge sharp micro-text), y en planos detalle priorizá contenido o enfoque suave.
    - Cuadros con "confesionario": true: subí también su ref_confesionario (con nombre único) y pasala como referencia del
      escenario, junto con el retrato oficial del personaje para la cara.
    - ENCUADRE DE PLACA (30-Oct): cada cuadro con "placa" en plan.json lleva como referencia del escenario ESA placa (la a, b o c

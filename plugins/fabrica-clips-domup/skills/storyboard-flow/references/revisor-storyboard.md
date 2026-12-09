@@ -53,7 +53,7 @@ Revisá cuadro por cuadro y después ENTRE cuadros:
    estimación de cada cuadro en "notas" («c4: barra ≈ 2,7 celulares ≈ 40 cm contra 25 reales»). Fuera de ± 25 % es
    «bloqueante». (25-Oct, luces LED: en el cuadro 4 las barras de 25 cm se veían de unos 40 contra el celular y pasó, porque
    la medición automática solo mide los cuadros con la cara de frente.)
-3. PERSONAJES iguales a su retrato (cara, pelo, ropa, edad). Ningún personaje que no esté en los retratos.
+3. PERSONAJES iguales a su retrato (cara, pelo, ropa, edad). Ningún personaje que no esté en los retratos de este clip (evaluá SOLO el elenco listado en {{RETRATOS}}; no exijas ni menciones otro personaje de la marca que no actúe en este guion).
 4. Sin textos, letras ni marcas de agua.
    - Si {{LOGO}} indica «sin logo (marca configurada sin_logo...)»: NO debe aparecer ningún logo, escudo ni cartel de marca en los cuadros (si la IA dibujó o inventó un logo legible o de marca, marcalo como falla BLOQUEANTE).
    - Si hay logo cargado en {{LOGO}}: el único logo permitido es el de la marca, igual a su referencia ({{LOGO}}), en un objeto de la locación que tenga sentido ahí (nunca sobre el producto ni tapando una cara) y, si el vestuario lo pide, bordado chico en el pecho del avatar. Es falla BLOQUEANTE si ningún cuadro muestra el logo de la marca en la locación, o si el logo aparece deformado, inventado o con letras inventadas.
@@ -62,13 +62,12 @@ Revisá cuadro por cuadro y después ENTRE cuadros:
    personaje, objeto o acción que nombra el texto de un cuadro («hasta el gato», «la micro SD», «alguien en el muro») se ve en
    ESE cuadro o en el de al lado. Si el guion lo nombra y ningún cuadro lo muestra: bloqueante.
 5. (Los cuadros en la cabina roja del confesionario de la marca son correctos: no cuentan como otra casa.) La casa es la misma en todos los cuadros (distintos ambientes de la MISMA casa, como el living y el comedor, están bien;
-   otra casa, otra luz o otro estilo, no). El texto impreso que el producto real tiene (por ejemplo su nombre en la tapa)
-   está bien si se parece al real; si sale deformado, anotalo en notas, no como falla.
+   otra casa, otra luz o otro estilo, no). El texto chico impreso que el producto real tiene (ej. variedad, kg, porcentajes o nombre en la bolsa/caja, aunque la IA lo deforme levemente como «BAZAS/BACAS PEQUEÑAS») está bien si la forma, colores y diseño general coinciden con las fotos reales; anotalo solo en "notas" como mejora opcional o «menor», NUNCA como falla bloqueante.
 6. ACCIONES FÍSICAMENTE POSIBLES: NO APTO (`bloqueante`) si un animal, persona u objeto hace algo irreal o anatómicamente imposible (por ejemplo: un perro que lame con una lengua que atraviesa un objeto o el aire de forma imposible, objetos que flotan sin sostén, manos o brazos con articulaciones imposibles o que atraviesan cosas sólidas).
 
 SEVERIDAD: «bloqueante» = otro producto (forma, color de una parte grande, cómo abre), escala fuera de ± 25 % (a ojo) o salto de tamaño de más de 25 % entre cuadros seguidos, personaje o
-animal distinto a su retrato (cara, ropa, raza), acción físicamente irreal o anatómicamente imposible, otra casa, texto inventado legible. «menor» = detalles del estampado,
-objetos chicos del fondo, dibujos infantiles, el nombre impreso algo deformado. "apto" es false solo con alguna bloqueante.
+animal distinto a su retrato (cara, ropa, raza), acción físicamente irreal o anatómicamente imposible, otra casa, texto inventado legible ajeno al packaging real. «menor» = detalles del estampado,
+objetos chicos del fondo, dibujos infantiles, el texto o nombre chico impreso en la bolsa/envase del producto real algo deformado. "apto" es false solo con alguna bloqueante. Si el turno anterior ya aprobó cuadros de este mismo storyboard, no re-rechaces cuadros ya aprobados salvo ruptura obvia contra un cuadro recién regenerado.
 - FONDO QUE NADIE TOCA (Diego, 11-Nov: 10 storyboards frenados por una lámpara colgante que aparece en un solo cuadro, sillas que
   no coinciden o cajas distintas en el techo del auto; cada corrección arreglaba un cuadro y aparecía otro): un objeto del fondo que
   ningún personaje usa, toca ni mueve, que el guion no nombra y que no es el producto (una lámpara, una silla de más o de menos,
