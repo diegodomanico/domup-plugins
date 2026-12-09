@@ -1,7 +1,7 @@
 {
   "name": "fabrica-clips-domup",
-  "version": "1.261209.6",
-  "description": "La fábrica de clips y fotos de DomUP en tu propio Claude: guion desde virales, preguntas y reseñas; perfil completo del elenco; storyboard de 6 cuadros y animación en Google Flow; voces de ElevenLabs (propias o vía puente incluido de DomUP); montaje con Claude; revisores de la fábrica; y carruseles de 12 fotos y retoques en tu propia fábrica. (fábrica en 9627a33)",
+  "version": "1.261209.204",
+  "description": "La fábrica de clips y fotos de DomUP en tu propio Claude: guion desde virales, preguntas y reseñas; perfil completo del elenco; storyboard de 6 cuadros y animación en Google Flow; voces de ElevenLabs (propias o vía puente incluido de DomUP); montaje con Claude; revisores de la fábrica; y carruseles de 12 fotos y retoques en tu propia fábrica. (fábrica en 5dd7fe3)",
   "author": {
     "name": "Domup Digital S.A."
   },

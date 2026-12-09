@@ -219,8 +219,8 @@ export function guardiaAnimacion(dir) {
     const distintos = new Set(ef.map((f) => f.tipo)).size;
     const minTipos = nEsc >= 8 ? 8 : 6;
     if (nEsc >= 6 && distintos < minTipos) malos.push(`solo ${distintos} tipos de efecto distintos; al menos ${minTipos} (que no se repita la misma gráfica)`);
-    // 6 escenas (Diego, 24-Nov): el clip va de 12 a 18 s sin carátula ni cierre → hasta 190 letras de voz en total.
-    if (nEsc === 6) { const tot = (a.escenas || []).flatMap((e) => e.frases || []).reduce((s, f) => s + (f.texto || '').replace(/[^\p{L}\d]/gu, '').length, 0); if (tot > 190) malos.push(`${tot} letras de voz en total; con 6 escenas hasta 190 (el clip pasaría de 18 s)`); }
+    // 6 escenas (Diego, 24-Nov): el clip va de 12 a 18 s sin carátula ni cierre → hasta 170 letras de voz en total.
+    if (nEsc === 6) { const tot = (a.escenas || []).flatMap((e) => e.frases || []).reduce((s, f) => s + (f.texto || '').replace(/[^\p{L}\d]/gu, '').length, 0); if (tot > 170) malos.push(`${tot} letras de voz en total; con 6 escenas hasta 170 (el clip pasaría de 18 s)`); }
     const cuenta = {};
     ef.forEach((f) => {
       if (!TIPOS[f.tipo]) { malos.push(`efecto de la escena ${f.escena}: tipo «${f.tipo}» no existe (${Object.keys(TIPOS).join(', ')})`); return; }

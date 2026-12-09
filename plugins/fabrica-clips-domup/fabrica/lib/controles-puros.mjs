@@ -265,6 +265,34 @@ export function validarZonaSeguraMontaje(cfg) {
   return errores;
 }
 
+export function peorAdelantoSubtitulo(
+  W = [],
+  oidoPalabras = [],
+  reloj = (t) => t,
+  norma = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ]/g, ''),
+) {
+  let j = 0, peor = null;
+  for (let iw = 0; iw < W.length; iw++) {
+    const w = W[iw];
+    const k = oidoPalabras.findIndex((o, i) => i >= j && i < j + 4 && norma(o.t) === norma(w.t));
+    if (k < 0) continue;
+    j = k + 1;
+    const o = oidoPalabras[k];
+    const prevO = k > 0 ? oidoPalabras[k - 1] : null;
+    const prevAdel = prevO && W[iw - 1] ? prevO.s - reloj(W[iw - 1].s) : 0;
+    // Whisper a veces encoge una palabra corta al borde de una pausa larga (<= 0.05 s pegada a la palabra previa estirada).
+    if (prevO && (o.e - o.s <= 0.05) && Math.abs(o.s - prevO.e) <= 0.05 && (prevO.e - prevO.s >= 0.5) && prevAdel <= 0.35) continue;
+    const adelanto = o.s - reloj(w.s) - (iw < 2 ? 0.4 : 0);
+    if (adelanto > 0.5) {
+      const sig = W[iw + 1];
+      const conf = sig && oidoPalabras.slice(k + 1, k + 3).some((ow) => norma(ow.t) === norma(sig.t));
+      if (!conf) continue;
+    }
+    if (!peor || adelanto > peor.adelanto) peor = { palabra: w.t, adelanto, en: reloj(w.s) };
+  }
+  return peor;
+}
+
 export async function controlarClip(dir, pedido) {
   const errores = [];
   const vozMan = existsSync(join(dir, 'voz', 'manifest.json')) ? JSON.parse(readFileSync(join(dir, 'voz', 'manifest.json'), 'utf8')) : [];
@@ -320,20 +348,7 @@ export async function controlarClip(dir, pedido) {
     }
     if (!reloj) { const v = linea.reel / Math.max(0.1, d - 0.6 - (linea.outro ?? 4.1)); reloj = (t) => (v > 0.9 && v < 1.5 ? 0.6 + t / v : 0.6 + t); }
     const norma = (t) => palabrasEnLetras(String(t)).join('');
-    let j = 0, peor = null;
-    for (let iw = 0; iw < W.length; iw++) {
-      const w = W[iw];
-      const k = (oidoSub.palabras || []).findIndex((o, i) => i >= j && i < j + 4 && norma(o.t) === norma(w.t));
-      if (k < 0) continue;
-      j = k + 1;
-      const adelanto = oidoSub.palabras[k].s - reloj(w.s) - (iw < 2 ? 0.4 : 0);
-      if (adelanto > 0.5) {
-        const sig = W[iw + 1];
-        const conf = sig && (oidoSub.palabras || []).slice(k + 1, k + 3).some((o) => norma(o.t) === norma(sig.t));
-        if (!conf) continue;
-      }
-      if (!peor || adelanto > peor.adelanto) peor = { palabra: w.t, adelanto, en: reloj(w.s) };
-    }
+    const peor = peorAdelantoSubtitulo(W, oidoSub.palabras || [], reloj, norma);
     if (peor && peor.adelanto > 0.5) errores.push(`subtítulo adelantado: «${peor.palabra}» aparece en ${peor.en.toFixed(2)} s y se dice ${peor.adelanto.toFixed(2)} s después (D008)`);
   } catch { /* sin words.json no se mide */ }
   spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', out, '-vf', `fps=8/${d.toFixed(2)},scale=240:-1,tile=8x1`, '-frames:v', '1', join(dir, 'entrega', 'hoja-8-cuadros.jpg')]);

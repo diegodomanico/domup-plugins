@@ -286,19 +286,19 @@ const CI = !SIN_CIERRE && C.cierre && (C.cierre.palabras || []).length ? C.cierr
 // colores de la marca. T = momento en que entra el logo.
 const T0 = 'OS + 0.2';
 const DOTS = Array.from({ length: 16 }, (_, i) => i);
-const dotsRadial = (t, r) => DOTS.map((i) => { const a = (i / 16) * Math.PI * 2 + 0.2; return `tl.fromTo("#c2d${i}",{x:0,y:0,opacity:1,scale:1},{x:${(Math.cos(a) * r).toFixed(0)},y:${(Math.sin(a) * r * 0.65).toFixed(0)},opacity:0,scale:0.3,duration:0.65,ease:"power2.out"},${t});`; }).join('');
-const anillos = (t) => [0, 1, 2].map((i) => `tl.fromTo("#c2r${i}",{scale:0.2,opacity:0.95},{scale:4.2,opacity:0,duration:0.9,ease:"power2.out"},${t} + ${(0.05 + i * 0.16).toFixed(2)});`).join('');
+const dotsRadial = (t, r) => DOTS.map((i) => { const a = (i / 16) * Math.PI * 2 + 0.2; return `tl.fromTo("#c2d${i}",{x:0,y:0,opacity:1,scale:1},{x:${(Math.cos(a) * r).toFixed(0)},y:${(Math.sin(a) * r * 0.65).toFixed(0)},opacity:0,scale:0.3,duration:0.65,ease:"power2.out",immediateRender:false},${t});`; }).join('');
+const anillos = (t) => [0, 1, 2].map((i) => `tl.fromTo("#c2r${i}",{scale:0.2,opacity:0.95},{scale:4.2,opacity:0,duration:0.9,ease:"power2.out",immediateRender:false},${t} + ${(0.05 + i * 0.16).toFixed(2)});`).join('');
 const LOGO_V2 = {
   ondas: anillos(T0) + `tl.fromTo("#c2logo",{opacity:0,scale:0},{opacity:1,scale:1,duration:0.9,ease:"elastic.out(1, 0.45)"},${T0} + 0.1);`,
   foco: `tl.fromTo("#c2logo",{opacity:0,scale:2.6,filter:"blur(18px)"},{opacity:1,scale:1,filter:"blur(0px)",duration:0.55,ease:"expo.out"},${T0});`
-    + `tl.fromTo("#c2flash",{opacity:0},{opacity:0.85,duration:0.06},${T0} + 0.5);tl.to("#c2flash",{opacity:0,duration:0.35},${T0} + 0.56);`
-    + `tl.fromTo("#c2col",{x:0},{x:5,duration:0.04,yoyo:true,repeat:5,ease:"none"},${T0} + 0.52);tl.set("#c2col",{x:0},${T0} + 0.8);`
-    + `tl.fromTo("#c2r1",{scale:0.5,opacity:0.9},{scale:3.5,opacity:0,duration:0.7,ease:"power2.out"},${T0} + 0.5);`,
+    + `tl.fromTo("#c2flash",{opacity:0},{opacity:0.85,duration:0.06,immediateRender:false},${T0} + 0.5);tl.to("#c2flash",{opacity:0,duration:0.35},${T0} + 0.56);`
+    + `tl.fromTo("#c2col",{x:0},{x:5,duration:0.04,yoyo:true,repeat:5,ease:"none",immediateRender:false},${T0} + 0.52);tl.set("#c2col",{x:0},${T0} + 0.8);`
+    + `tl.fromTo("#c2r1",{scale:0.5,opacity:0.9},{scale:3.5,opacity:0,duration:0.7,ease:"power2.out",immediateRender:false},${T0} + 0.5);`,
   carta: `tl.fromTo("#c2logo",{opacity:0,rotationY:540,rotationX:25,y:-140,scale:0.5,transformPerspective:700},{opacity:1,rotationY:0,rotationX:0,y:0,scale:1,duration:1.0,ease:"power3.out"},${T0});`
     + `tl.to("#c2logo",{scaleY:0.9,scaleX:1.06,duration:0.08,yoyo:true,repeat:1,ease:"power1.inOut"},${T0} + 0.95);`,
   sello: `tl.fromTo("#c2logo",{opacity:0,scale:3.2,rotation:-14},{opacity:1,scale:1,rotation:-3,duration:0.32,ease:"power4.in"},${T0});`
     + `tl.to("#c2logo",{rotation:0,duration:0.5,ease:"elastic.out(1, 0.4)"},${T0} + 0.32);`
-    + `tl.fromTo("#c2col",{y:0},{y:7,duration:0.05,yoyo:true,repeat:5,ease:"none"},${T0} + 0.32);tl.set("#c2col",{y:0},${T0} + 0.65);` + dotsRadial(`${T0} + 0.33`, 330),
+    + `tl.fromTo("#c2col",{y:0},{y:7,duration:0.05,yoyo:true,repeat:5,ease:"none",immediateRender:false},${T0} + 0.32);tl.set("#c2col",{y:0},${T0} + 0.65);` + dotsRadial(`${T0} + 0.33`, 330),
   glitch: [[0, 'inset(0% 0% 70% 0% round 30px)', -14], [0.08, 'inset(40% 0% 30% 0% round 30px)', 12], [0.16, 'inset(10% 0% 50% 0% round 30px)', -8],
     [0.24, 'inset(60% 0% 5% 0% round 30px)', 10], [0.32, 'inset(20% 0% 20% 0% round 30px)', -5], [0.42, 'inset(0% 0% 0% 0% round 30px)', 0]]
     .map(([t, cp, x]) => `tl.set("#c2logo",{opacity:1,clipPath:"${cp}",x:${x}},${T0} + ${t});`).join('')
@@ -307,8 +307,8 @@ const LOGO_V2 = {
   // la salida (105 %) daba 0: las tres cortinas quedaban tapando el logo hasta el último cuadro en todo clip con «cortina». x va en 0.
   cortina: [0, 1, 2].map((i) => `tl.fromTo("#c2b${i}",{x:0,xPercent:-105},{x:0,xPercent:0,duration:0.32,ease:"power3.in",immediateRender:false},${T0} + ${(i * 0.1).toFixed(2)});tl.fromTo("#c2b${i}",{x:0,xPercent:0},{x:0,xPercent:105,duration:0.36,ease:"power3.out",immediateRender:false},${T0} + ${(0.45 + i * 0.1).toFixed(2)});`).join('')
     + `tl.set("#c2logo",{opacity:1,scale:0.85},${T0} + 0.5);tl.to("#c2logo",{scale:1,duration:0.5,ease:"back.out(2)"},${T0} + 0.5);` + dotsRadial(`${T0} + 0.9`, 360),
-  trazo: `tl.set("#c2trazo",{opacity:1},${T0});tl.fromTo("#c2trazo rect",{strokeDashoffset:1},{strokeDashoffset:0,duration:0.7,ease:"power2.inOut"},${T0});`
-    + `tl.fromTo("#c2logo",{opacity:1,clipPath:"circle(0% at 50% 50%)"},{clipPath:"circle(75% at 50% 50%)",duration:0.6,ease:"power3.out"},${T0} + 0.55);`
+  trazo: `tl.set("#c2trazo",{opacity:1},${T0});tl.fromTo("#c2trazo rect",{strokeDashoffset:1},{strokeDashoffset:0,duration:0.7,ease:"power2.inOut",immediateRender:false},${T0});`
+    + `tl.fromTo("#c2logo",{opacity:1,clipPath:"circle(0% at 50% 50%)"},{clipPath:"circle(75% at 50% 50%)",duration:0.6,ease:"power3.out",immediateRender:false},${T0} + 0.55);`
     + `tl.to("#c2trazo",{opacity:0,duration:0.3},${T0} + 1.15);` + dotsRadial(`${T0} + 0.8`, 300),
 };
 const LOGO_ANIM = {
@@ -479,8 +479,8 @@ const html = `<!doctype html>
       #c2frase { width: 532px; max-width: 100%; text-align: center; font-weight: 900; font-size: 46px; line-height: 1.1; color: #fff; text-shadow: 0 4px 16px rgba(0,0,0,.45); }
       #c2frase span { display: inline-block; opacity: 0; margin: 0 0.12em; }
       #c2fila { width: 520px; max-width: 100%; margin: 0 auto; display: flex; gap: 16px; align-items: center; justify-content: center; }
-      #c2prod { flex: 0 0 136px; height: 136px; border-radius: 18px; background: #fff; overflow: hidden; box-shadow: 0 10px 28px rgba(0,0,0,.4); opacity: 0; }
-      #c2prod img { width: 100%; height: 100%; object-fit: cover; }
+      #c2prod { flex: 0 0 136px; height: 136px; border-radius: 18px; background: #fff; overflow: hidden; box-shadow: 0 10px 28px rgba(0,0,0,.4); opacity: 0; padding: 6px; }
+      #c2prod img { width: 100%; height: 100%; object-fit: contain; }
       #c2btns { flex: 1; min-width: 0; max-width: 400px; display: flex; flex-direction: column; gap: 12px; }
       #c2cta { height: 64px; line-height: 64px; text-align: center; font-weight: 900; font-size: 25px; color: #E61B1F; background: #fff; border-radius: 16px; opacity: 0; box-shadow: 0 8px 24px rgba(0,0,0,.35); padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       #c2cta2 { height: 52px; line-height: 46px; text-align: center; font-weight: 800; font-size: 19px; color: #fff; border: 3px solid #fff; border-radius: 14px; opacity: 0; padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

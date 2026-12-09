@@ -8,7 +8,7 @@ import urllib.parse
 #   - placas con SOLO el nombre (22-Oct); la voz de Flow nunca entra: el video va sin audio (-an);
 #   - todo a 1,13x, carátula como primer cuadro y -14 LUFS (18-Oct).
 # Uso: python montar.py <dir>
-import json, os, shutil, subprocess, glob, re, sys
+import json, math, os, shutil, subprocess, glob, re, sys
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 if sys.platform == 'darwin':
@@ -247,9 +247,10 @@ def elegir_franja_subtitulo(caras_e, prod=None, con_logo=False, con_chip_big=Fal
     if limpias_caras:
         return min(limpias_caras, key=lambda x: (x[3], x[0]))[1]
 
-    # Tier 3 (primer plano): respetar (740, 200) dentro de [SAFE_T..SAFE_B], evitando fijos/logo y minimizando caras
-    cierre_pp = [(idx, t, *metrics(t)) for idx, t in enumerate((740, 200))]
-    return min(cierre_pp, key=lambda x: (x[2] > 0, x[4], x[3], x[0]))[1]
+    # Tier 3 (primer plano): respetar (740, 200) dentro de [SAFE_T..SAFE_B], evitando fijos/logo y minimizando caras;
+    # 835/185 entran solo si reducen fuerte el choque contra caras/producto respecto a 740/200 (casos 3c898afc/0cf6cc8c).
+    cierre_pp = [(idx, t, *metrics(t)) for idx, t in enumerate((740, 200, 835, 185))]
+    return min(cierre_pp, key=lambda x: (x[2] > 0, round(x[4] / 10000), round(x[3] / 1000), x[0]))[1]
 
 
 def ancho_placa_personaje(nombre):
@@ -357,6 +358,39 @@ def logo_sin_tarjeta(motion):
     open(html, 'w', encoding='utf8').write(h)
     print('logo sin tarjeta: recortado con contorno claro')
 
+def recortar_silencio_off(frases):
+    """Recorta silencios muertos al inicio/fin de frases TTS en off usando sus palabras medidas (caso 37a50bc9)."""
+    for f in frases:
+        if f.get('modo') != 'off' or f.get('via') != 'tts':
+            continue
+        pal = f.get('palabras') or []
+        n_txt = len(str(f.get('texto') or '').split())
+        if len(pal) < max(1, n_txt // 2):
+            continue
+        s0 = float(pal[0].get('s', 0))
+        e1 = float(pal[-1].get('e', f['dur']))
+        if s0 <= 0.25 and (f['dur'] - e1) <= 0.25:
+            continue
+        rec_ini = max(0.0, s0 - 0.08) if s0 > 0.25 else 0.0
+        rec_fin = min(float(f['dur']), e1 + 0.12) if (f['dur'] - e1) > 0.25 else float(f['dur'])
+        if rec_fin - rec_ini < 0.4:
+            continue
+        f['voz_ini'] = round(float(f.get('voz_ini', 0)) + rec_ini, 3)
+        f['dur'] = round(rec_fin - rec_ini, 3)
+        if rec_ini > 0:
+            f['palabras'] = [{**w, 's': round(max(0.0, float(w['s']) - rec_ini), 3), 'e': round(max(0.0, float(w['e']) - rec_ini), 3)} for w in pal]
+
+
+def velocidad_historia(v_base, reel, n_esc, sin_cierre):
+    """Si un clip de 6 escenas supera ~18,2 s al acelerar por v_base, ajusta V hasta 1,22x para entrar en 12..18 s."""
+    v = float(v_base or 1.13)
+    if n_esc == 6 and not sin_cierre and reel / v > 18.2:
+        v_req = reel / 17.9
+        if v < v_req <= 1.22:
+            return round(v_req, 3)
+    return v
+
+
 def main(d):
     plan = json.load(open(f'{d}/anim-plan.json', encoding='utf8'))
     # 11-Nov: el revisor final marcó un rótulo, una placa o una gráfica tapando algo en una escena (5 clips frenados con todas las
@@ -364,9 +398,10 @@ def main(d):
     if os.path.exists(f'{d}/montaje-omitir.json'):
         _om = set(json.load(open(f'{d}/montaje-omitir.json', encoding='utf8')).get('escenas', []))
         for _k in ('chips', 'placas', 'efectos'):
-            plan[_k] = [x for x in plan.get(_k, []) if x.get('escena') not in _om]
+            plan[_k] = [x for x in plan.get(_k, []) if x.get('escena') not in _om or (_k == 'chips' and x.get('big'))]
         print(f'gráficas omitidas en las escenas {sorted(_om)} (las marcó el revisor final)')
     frases = json.load(open(f'{d}/voz/manifest.json', encoding='utf8'))
+    recortar_silencio_off(frases)
     pedido = json.load(open(f'{d}/pedido.json', encoding='utf8'))
     # La identidad la elige el worker (lib/marca-auto.mjs): hecha a mano en marcas/ o armada sola con el logo y la esencia.
     marca = json.load(open(os.environ.get('MARCA_JSON') or f'{AQUI}/../marcas/{pedido["cust_id"]}.json', encoding='utf8'))
@@ -655,8 +690,10 @@ def main(d):
         pos = [(x, y) for y in ys for x in xs]
         pc = prod_caja.get(ef['escena'])
         lado = None; xy = None; k = 1
+        w_base, h_base = w, h
         if tipo == 'flecha':
             w = min(SAFE_ANCHO, max(280, len(ef.get('txt') or '') * 19 + 34 + 116))
+            w_base, h_base = w, h
             if pc:
                 cy = (pc[1] + pc[3]) / 2
                 for kk in (1, 0.75, 0.6):
@@ -666,7 +703,9 @@ def main(d):
                         if xk >= SAFE_L and xk + wk <= SAFE_R and not choca((xk, yk, xk + wk, yk + hk), prohibido):
                             xy, lado, k = (xk, yk), ld, kk; break
                     if xy: w, h = wk, hk; break
-            if xy is None: w = min(SAFE_ANCHO, max(180, w - 116))
+            if xy is None:
+                w = min(SAFE_ANCHO, max(180, w - 116))
+                w_base, h_base = w, h
             xs = list(dict.fromkeys([max(SAFE_L, min(SAFE_R - w, round(360 - w / 2))), SAFE_L, SAFE_R - w] + list(range(SAFE_L, SAFE_R - w + 1, 20)))) if w <= SAFE_ANCHO else []
             pos = [(x, y) for y in ys for x in xs]
         if xy is None and pc:
@@ -685,7 +724,10 @@ def main(d):
         if xy is None: print(f'efecto {tipo} de la escena {ef["escena"]}: no entra sin tapar nada ni achicada, se omite · {w}x{h} · ocupado: {[tuple(round(v) for v in b) for b in prohibido + ([pc] if pc else [])]}'); continue
         x, y = xy; ocupado.setdefault(ef['escena'], []).append(((x, y, x + w, y + h), t, t + dur_ef))
         base = {'tipo': tipo, 't': t, 'd': dur_ef, 'x': x, 'y': y}
-        if k != 1: base.update(zoom=k, x=round(x / k), y=round(y / k))   # con zoom, left/top se escalan: se dividen
+        if k != 1:
+            zx = max(math.ceil(SAFE_L / k - 1e-9), min(math.floor(SAFE_R / k - w_base + 1e-9), round(x / k)))
+            zy = max(math.ceil(SAFE_T / k - 1e-9), min(math.floor(SAFE_B / k - h_base + 1e-9), round(y / k)))
+            base.update(zoom=k, x=zx, y=zy)   # con zoom, left/top se escalan: se dividen (clamped para no morder borde ML por redondeo)
         # La plantilla ya escribe «PASO n»: si el plan lo repite en el texto («PASO 1 · A LA PARED»), salía el 1 dos veces (05-Nov).
         if tipo == 'paso': base.update(n=ef.get('n') or 1, txt=re.sub(r'^\s*PASO\s*\d+\s*[·:.\-–]?\s*', '', ef.get('txt') or '', flags=re.I))
         elif tipo == 'checks': base.update(items=(ef.get('items') or [])[:3])
@@ -813,7 +855,7 @@ def main(d):
         fc.append(f'[{3 + i}:a]aresample=48000,aformat=channel_layouts=stereo,volume={v},adelay={int(max(0, t) * 1000)}:all=1[s{i}]'); lab.append(f'[s{i}]')
     fc.append(''.join(lab) + f'amix=inputs={len(lab)}:normalize=0:duration=first,atrim=0:{total},loudnorm=I=-14:TP=-1.5:LRA=9[o]')
     run(['ffmpeg', '-y', '-loglevel', 'error', *ins, '-filter_complex', ';'.join(fc), '-map', '0:v', '-map', '[o]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', str(total), OUT])
-    V = marca.get('velocidad', 1.13)
+    V = velocidad_historia(marca.get('velocidad', 1.13), REEL, len(esc), sin_cierre)
     if sin_cierre:
         fc_v = f'[0:v]setpts=(PTS-STARTPTS)/{V}[v];[0:a]atempo={V}[a]'
     else:

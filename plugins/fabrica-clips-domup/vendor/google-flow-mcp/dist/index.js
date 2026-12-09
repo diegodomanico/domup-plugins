@@ -181517,12 +181517,12 @@ var request2 = import_index2.default.request;
 var _electron = import_index2.default._electron;
 var _android = import_index2.default._android;
 
-// ../AppData/Local/Temp/flow-bundle-stage-R66NUZ/browser.js
+// ../AppData/Local/Temp/flow-bundle-stage-vPt7uC/browser.js
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { mkdirSync as mkdirSync2 } from "node:fs";
 
-// ../AppData/Local/Temp/flow-bundle-stage-R66NUZ/bridge.js
+// ../AppData/Local/Temp/flow-bundle-stage-vPt7uC/bridge.js
 var BRIDGE_JS = String.raw`
 (() => {
   if (window.__flowMcp && window.__flowMcp.version === 3) return 'present';
@@ -181585,7 +181585,7 @@ var BRIDGE_JS = String.raw`
 })()
 `;
 
-// ../AppData/Local/Temp/flow-bundle-stage-R66NUZ/browser.js
+// ../AppData/Local/Temp/flow-bundle-stage-vPt7uC/browser.js
 var FLOW_ORIGIN = "https://flow.google.com";
 function optionsFromEnv() {
   const profileDir2 = process.env.FLOW_PROFILE_DIR || join(homedir(), ".google-flow-mcp", "profile");
@@ -181701,12 +181701,12 @@ var FlowBrowser = class {
   }
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-R66NUZ/flow.js
+// ../AppData/Local/Temp/flow-bundle-stage-vPt7uC/flow.js
 import { appendFileSync, copyFileSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
 import { basename, extname, join as join4, resolve as resolve2 } from "node:path";
 
-// ../AppData/Local/Temp/flow-bundle-stage-R66NUZ/export.js
+// ../AppData/Local/Temp/flow-bundle-stage-vPt7uC/export.js
 import { spawn } from "node:child_process";
 import { mkdirSync as mkdirSync3, createWriteStream, writeFileSync } from "node:fs";
 import { join as join2, resolve } from "node:path";
@@ -181784,7 +181784,7 @@ async function exportScene(urls, o) {
   return { path: outPath, clips: urls.length, width: W, height: H };
 }
 
-// ../AppData/Local/Temp/flow-bundle-stage-R66NUZ/protocol.js
+// ../AppData/Local/Temp/flow-bundle-stage-vPt7uC/protocol.js
 var RPC = {
   // projects
   listProjects: "UpteDb",
@@ -182197,7 +182197,7 @@ function extractA2uiText(raw) {
   return [...new Set(out)].join("\n");
 }
 
-// ../AppData/Local/Temp/flow-bundle-stage-R66NUZ/ui.js
+// ../AppData/Local/Temp/flow-bundle-stage-vPt7uC/ui.js
 import { mkdirSync as mkdirSync4, writeFileSync as writeFileSync2 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
 import { join as join3 } from "node:path";
@@ -182878,9 +182878,19 @@ var FlowUi = class {
         } else {
           await this.clickText("^(\u{1F34C} )?[A-Za-z].* arrow_drop_down$", "model menu", true, true);
         }
-        const okModel = await this.clickText(`^(volume_up )?(\u{1F34C} )?${esc2(s.model)}$`, `model "${s.model}"`, false, true);
+        let okModel = await this.clickText(`^(volume_up )?(\u{1F34C} )?${esc2(s.model)}$`, `model "${s.model}"`, false, true);
+        let avail = [];
         if (!okModel) {
-          const avail = (await this.page.locator("[role=option], [role=menuitem], mat-option").allInnerTexts().catch(() => [])).map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean);
+          avail = (await this.page.locator("[role=option], [role=menuitem], mat-option").allInnerTexts().catch(() => [])).map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean);
+          const omniVer = /^Omni\s+1\.\d+\s+Flash$/i.test(s.model);
+          const nanoVer = /^Nano Banana 2(?:\.\d+)?$/i.test(s.model);
+          const fallbackOpt = omniVer ? avail.find((x) => /^(?:volume_up )?(?:🍌 )?Omni\s+1\.\d+\s+Flash$/i.test(x)) : nanoVer ? avail.find((x) => /^(?:volume_up )?(?:🍌 )?Nano Banana 2(?:\.\d+)?$/i.test(x)) : void 0;
+          if (fallbackOpt) {
+            const cleaned = fallbackOpt.replace(/^(?:volume_up )?(?:🍌 )?/, "");
+            okModel = await this.clickText(`^(volume_up )?(\u{1F34C} )?${esc2(cleaned)}$`, `model "${cleaned}"`, false, true);
+          }
+        }
+        if (!okModel) {
           await this.page.keyboard.press("Escape").catch(() => {
           });
           throw new UiError(`Modelo "${s.model}" no disponible en esta cuenta de Flow (revis\xE1 tu plan de Google; disponibles: ${avail.join(", ") || "ninguno"}).`);
@@ -183146,7 +183156,7 @@ var FlowUi = class {
   }
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-R66NUZ/flow.js
+// ../AppData/Local/Temp/flow-bundle-stage-vPt7uC/flow.js
 var MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 var VALID_UPLOAD_EXT = /* @__PURE__ */ new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
 var FlowError = class extends Error {
@@ -183196,6 +183206,30 @@ function anotarImagenes(n, extra = {}) {
 }
 var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 var newUuid = () => crypto.randomUUID().toUpperCase();
+var ultimaImagenGeneradaAt = 0;
+function leerPausaEntreImagenesMs() {
+  const envMin = Number(process.env.FLOW_PAUSA_IMAGEN_MIN_MS || 0);
+  const envMax = Number(process.env.FLOW_PAUSA_IMAGEN_MAX_MS || envMin);
+  if (envMin > 0)
+    return [envMin, Math.max(envMin, envMax)];
+  try {
+    const j = JSON.parse(readFileSync(join4(DIR_CONTADOR, "flow-pausa-imagenes.json"), "utf8"));
+    if (j && (!j.hasta || Date.now() < Number(j.hasta)) && Number(j.min_ms) > 0) {
+      return [Number(j.min_ms), Math.max(Number(j.min_ms), Number(j.max_ms) || Number(j.min_ms))];
+    }
+  } catch {
+  }
+  return [0, 0];
+}
+async function esperarPausaEntreImagenes() {
+  const [minMs, maxMs] = leerPausaEntreImagenesMs();
+  if (minMs <= 0 || !ultimaImagenGeneradaAt)
+    return;
+  const objetivo = minMs + Math.floor(Math.random() * (maxMs - minMs + 1));
+  const falta = objetivo - (Date.now() - ultimaImagenGeneradaAt);
+  if (falta > 0)
+    await sleep(falta);
+}
 var CODIGOS_FLOW = {
   PUBLIC_ERROR_MINOR: "chicos en una situaci\xF3n que el filtro lee como riesgosa: un chico solo, en contacto f\xEDsico estrecho o en ropa m\xEDnima (si son chicos, us\xE1 retry_with_agent=true)",
   PUBLIC_ERROR_MINORS: "chicos en una situaci\xF3n que el filtro lee como riesgosa: un chico solo, en contacto f\xEDsico estrecho o en ropa m\xEDnima (si son chicos, us\xE1 retry_with_agent=true)",
@@ -183697,6 +183731,7 @@ var FlowClient = class {
   }
   // -------------------------------------------------------------- images
   async generateImagesSingleAttempt(o) {
+    await esperarPausaEntreImagenes();
     const usadas = imagenes24h();
     if (usadas + o.count > TOPE_IMAGENES) {
       throw new FlowError(`Tope propio de im\xE1genes de Flow: ${usadas} en las \xFAltimas 24 h (tope ${TOPE_IMAGENES}). CUPO_PROPIO_IMAGENES: no se genera para no agotar el cupo diario.`);
@@ -183722,6 +183757,7 @@ var FlowClient = class {
           throw new FlowError(d);
         }
         anotarImagenes(o.count);
+        ultimaImagenGeneradaAt = Date.now();
         return parseGeneratedImages(res.data);
       } catch (err) {
         if (!(err instanceof NoManualComposerError))
@@ -183766,6 +183802,7 @@ var FlowClient = class {
           throw err;
         const wfs = await this.workflowIdsFor(o.projectId, generatedIds).catch(() => []);
         anotarImagenes(generatedIds.length);
+        ultimaImagenGeneradaAt = Date.now();
         return generatedIds.map((mediaId, idx) => ({ mediaId, workflowId: wfs[idx] }));
       }
     });
@@ -184178,7 +184215,7 @@ var FlowClient = class {
   static _uuid = newUuid;
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-R66NUZ/index.js
+// ../AppData/Local/Temp/flow-bundle-stage-vPt7uC/index.js
 var browser = new FlowBrowser(optionsFromEnv());
 var flow = new FlowClient(browser);
 var DEFAULT_MAX_CREDITS = Number(process.env.FLOW_MAX_CREDITS_PER_CALL ?? 20);
