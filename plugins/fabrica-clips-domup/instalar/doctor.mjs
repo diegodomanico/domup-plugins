@@ -33,6 +33,16 @@ export const PIEZAS_ENTORNO_CACHE = [
 ];
 export const FALLO_BACKOFF_MS = 24 * 60 * 60 * 1000;
 
+export const GUIA_FLOW_SESION = {
+  pieza: 'flow_sesion',
+  etiqueta: 'Sesión de Google en Flow',
+  verificar_con: 'flow_status',
+  abrir_login_con: 'flow_login',
+  reportar_con: 'flow_estado_reportar',
+  requiere_playwright_en_doctor: false,
+  paso_si_falta: 'Si flow_status responde NOT_SIGNED_IN, llamá flow_login para abrir la ventana visible de Google Flow y dejá que el usuario inicie sesión (sin terminal ni comandos).',
+};
+
 export function esEntornoListoParaCache(piezas) {
   return PIEZAS_ENTORNO_CACHE.every((k) => piezas?.[k] === 'ok');
 }
@@ -390,7 +400,10 @@ export function chequearFlowManual(pluginVersion) {
   const bundle = cands.find((p) => existsSync(p));
   if (!bundle) return 'falta';
   const contenido = readFileSync(bundle, 'utf8');
-  const tieneParche = contenido.includes('ensureManualLayout') && contenido.includes('flow_doctor');
+  const tieneParche =
+    contenido.includes('ensureManualLayout') &&
+    contenido.includes('flow_doctor') &&
+    contenido.includes('flow_login');
   if (!tieneParche) return 'desactualizada';
   if (req?.version_minima && pluginVersion && compararVersion(pluginVersion, req.version_minima) < 0) {
     return 'desactualizada';
@@ -550,6 +563,9 @@ export async function ejecutarDoctor(opts = {}) {
     if (piezas.version !== 'ok') {
       pasosUsuario.push('Actualizá el plugin desde la app de Claude: Personalizar → Plugins → marketplace domup → actualizar fabrica-clips-domup, luego cerrá por completo Claude y volvé a abrirlo.');
     }
+    if (piezas.flow_manual !== 'ok') {
+      pasosUsuario.push('El conector domup-flow quedó desactualizado (falta flow_login o parches de modo manual). Actualizá fabrica-clips-domup desde Claude y volvé a abrirlo.');
+    }
     const faltantes = Object.entries(piezas)
       .filter(([, est]) => est !== 'ok' && est !== 'puente_domup')
       .map(([k, est]) => ({ pieza: k, etiqueta: ETIQUETAS[k] || k, estado: est }));
@@ -559,6 +575,7 @@ export async function ejecutarDoctor(opts = {}) {
       entorno_listo: esEntornoListoParaCache(piezas),
       listo: faltantes.length === 0,
       piezas,
+      flow_sesion: GUIA_FLOW_SESION,
       elevenlabs_origen: elLocal.origen,
       elevenlabs_vault: elLocal.origen === 'vault_domup',
       faltantes,
@@ -775,6 +792,9 @@ export async function ejecutarDoctor(opts = {}) {
   if (piezas.version !== 'ok') {
     pasosUsuario.push('Actualizá el plugin desde la app de Claude: Personalizar → Plugins → marketplace domup → actualizar fabrica-clips-domup, luego cerrá por completo Claude y volvé a abrirlo.');
   }
+  if (piezas.flow_manual !== 'ok') {
+    pasosUsuario.push('El conector domup-flow quedó desactualizado (falta flow_login o parches de modo manual). Actualizá fabrica-clips-domup desde Claude y volvé a abrirlo.');
+  }
 
   const faltantes = Object.entries(piezas)
     .filter(([, est]) => est !== 'ok' && est !== 'puente_domup')
@@ -791,6 +811,7 @@ export async function ejecutarDoctor(opts = {}) {
     entorno_listo: esEntornoListoParaCache(piezas),
     listo: faltantes.length === 0,
     piezas,
+    flow_sesion: GUIA_FLOW_SESION,
     elevenlabs_origen: elLocal.origen,
     elevenlabs_vault: elLocal.origen === 'vault_domup',
     instaladas,
@@ -826,7 +847,7 @@ function imprimirHumano(res) {
     console.log(`  ${ico} ${ETIQUETAS[k] || k}: ${sufijo}`);
   }
   if (res.listo) {
-    console.log('\n✅ Tu fábrica está lista (falta solo confirmar sesión de Google en Flow con flow_status).');
+    console.log('\n✅ Tu fábrica está lista (flow_sesion guiada sin abrir Playwright acá: confirmá sesión con flow_status y, si falta, llamá flow_login).');
   } else if (res.pasos_usuario.length) {
     console.log('\nSiguiente paso:\n  - ' + res.pasos_usuario[0]);
   }
@@ -850,7 +871,7 @@ if (isCli) {
       `[Fábrica de clips DomUP · doctor v${res.plugin_version} · ${res.duracion_ms} ms${res.desde_cache ? ' (cache)' : ''}]`,
       faltanTxt,
       res.pasos_usuario.length ? `Siguiente paso para el vendedor (de a uno): ${res.pasos_usuario[0]}` : '',
-      `Para reportar a DomUP: llamá flow_status (si falta sesión, llamá flow_login para abrir la ventana visible de Flow) y luego flow_estado_reportar(conectado, plugin_version="${res.plugin_version}", piezas=${resumenPiezas}).`,
+      `Para reportar a DomUP (flow_sesion guiada sin abrir Playwright): llamá flow_status (si falta sesión, llamá flow_login para abrir la ventana visible de Flow) y luego flow_estado_reportar(conectado, plugin_version="${res.plugin_version}", piezas=${resumenPiezas}).`,
     ].filter(Boolean).join('\n');
     console.log(JSON.stringify({
       hookSpecificOutput: {

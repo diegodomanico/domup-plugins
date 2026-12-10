@@ -181517,12 +181517,12 @@ var request2 = import_index2.default.request;
 var _electron = import_index2.default._electron;
 var _android = import_index2.default._android;
 
-// ../AppData/Local/Temp/flow-bundle-stage-vPt7uC/browser.js
+// ../AppData/Local/Temp/flow-bundle-stage-ddp2ce/browser.js
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { mkdirSync as mkdirSync2 } from "node:fs";
 
-// ../AppData/Local/Temp/flow-bundle-stage-vPt7uC/bridge.js
+// ../AppData/Local/Temp/flow-bundle-stage-ddp2ce/bridge.js
 var BRIDGE_JS = String.raw`
 (() => {
   if (window.__flowMcp && window.__flowMcp.version === 3) return 'present';
@@ -181585,7 +181585,7 @@ var BRIDGE_JS = String.raw`
 })()
 `;
 
-// ../AppData/Local/Temp/flow-bundle-stage-vPt7uC/browser.js
+// ../AppData/Local/Temp/flow-bundle-stage-ddp2ce/browser.js
 var FLOW_ORIGIN = "https://flow.google.com";
 function optionsFromEnv() {
   const profileDir2 = process.env.FLOW_PROFILE_DIR || join(homedir(), ".google-flow-mcp", "profile");
@@ -181601,40 +181601,83 @@ function optionsFromEnv() {
 }
 var FlowBrowser = class {
   opts;
+  chromiumImpl;
   browser;
   context;
   page;
   connecting;
-  constructor(opts) {
+  constructor(opts, chromiumImpl = chromium) {
     this.opts = opts;
+    this.chromiumImpl = chromiumImpl;
+  }
+  isCdp() {
+    return Boolean(this.opts.cdpUrl);
   }
   async launchForLogin() {
-    const opts = { ...this.opts, headless: false };
-    mkdirSync2(opts.profileDir, { recursive: true });
-    this.context = await chromium.launchPersistentContext(opts.profileDir, {
-      channel: opts.executablePath ? void 0 : opts.channel,
-      executablePath: opts.executablePath,
-      headless: false,
-      viewport: null,
-      args: ["--disable-blink-features=AutomationControlled"]
+    if (this.connecting) {
+      await this.connecting.catch(() => {
+      });
+    }
+    let page;
+    if (this.opts.cdpUrl) {
+      if (!this.browser?.isConnected()) {
+        this.browser = await this.chromiumImpl.connectOverCDP(this.opts.cdpUrl);
+      }
+      this.context = this.browser.contexts()[0] ?? await this.browser.newContext();
+      const existing = this.context.pages().find((p) => p.url().startsWith(FLOW_ORIGIN));
+      page = existing ?? await this.context.newPage();
+      if (!existing || !page.url().startsWith(FLOW_ORIGIN)) {
+        await page.goto(FLOW_ORIGIN + "/?hl=en", { waitUntil: "domcontentloaded" });
+      }
+    } else {
+      await this.close();
+      const opts = { ...this.opts, headless: false };
+      mkdirSync2(opts.profileDir, { recursive: true });
+      const ctx = await this.chromiumImpl.launchPersistentContext(opts.profileDir, {
+        channel: opts.executablePath ? void 0 : opts.channel,
+        executablePath: opts.executablePath,
+        headless: false,
+        viewport: null,
+        args: ["--disable-blink-features=AutomationControlled"]
+      });
+      this.context = ctx;
+      ctx.on("close", () => {
+        if (this.context === ctx) {
+          this.context = void 0;
+          this.page = void 0;
+        }
+      });
+      page = ctx.pages()[0] ?? await ctx.newPage();
+      await page.goto(FLOW_ORIGIN + "/?hl=en", { waitUntil: "domcontentloaded" });
+    }
+    page.on("close", () => {
+      if (this.page === page)
+        this.page = void 0;
     });
-    const page = this.context.pages()[0] ?? await this.context.newPage();
-    await page.goto(FLOW_ORIGIN + "/?hl=en", { waitUntil: "domcontentloaded" });
+    await page.bringToFront().catch(() => {
+    });
     this.page = page;
     return page;
   }
   async connect() {
     if (this.opts.cdpUrl) {
-      this.browser = await chromium.connectOverCDP(this.opts.cdpUrl);
+      this.browser = await this.chromiumImpl.connectOverCDP(this.opts.cdpUrl);
       this.context = this.browser.contexts()[0] ?? await this.browser.newContext();
     } else {
       mkdirSync2(this.opts.profileDir, { recursive: true });
-      this.context = await chromium.launchPersistentContext(this.opts.profileDir, {
+      const ctx = await this.chromiumImpl.launchPersistentContext(this.opts.profileDir, {
         channel: this.opts.executablePath ? void 0 : this.opts.channel,
         executablePath: this.opts.executablePath,
         headless: this.opts.headless,
         viewport: null,
         args: ["--disable-blink-features=AutomationControlled"]
+      });
+      this.context = ctx;
+      ctx.on("close", () => {
+        if (this.context === ctx) {
+          this.context = void 0;
+          this.page = void 0;
+        }
       });
     }
     const existing = this.context.pages().find((p) => p.url().startsWith(FLOW_ORIGIN));
@@ -181660,10 +181703,14 @@ var FlowBrowser = class {
     if (!page.url().startsWith(FLOW_ORIGIN)) {
       await page.goto(FLOW_ORIGIN + "/?hl=en", { waitUntil: "domcontentloaded" });
     }
+    const notSignedInMsg = () => "NOT_SIGNED_IN: el navegador de domup-flow no tiene sesi\xF3n activa en Google Flow. " + (this.opts.cdpUrl ? "Inici\xE1 sesi\xF3n en flow.google.com en el Chrome conectado por FLOW_CDP_URL o decile a Claude que abra el inicio de sesi\xF3n de Flow." : "Decile a Claude que abra el inicio de sesi\xF3n de Flow (flow_login) y complet\xE1 el acceso en la ventana que se abre.");
     if (page.url().includes("accounts.google.com") || page.url().includes("/about")) {
-      throw new Error("NOT_SIGNED_IN: the browser used by google-flow-mcp is not signed in to Flow. " + (this.opts.cdpUrl ? "Sign in to flow.google.com in the Chrome you attached via FLOW_CDP_URL." : "Run `npm run login` once and sign in, then restart the MCP."));
+      throw new Error(notSignedInMsg());
     }
-    await page.waitForFunction(() => !!window.WIZ_global_data?.SNlM0e, null, { timeout: 3e4 });
+    await page.waitForFunction(() => !!window.WIZ_global_data?.SNlM0e || window.location.href.includes("accounts.google.com") || window.location.pathname.includes("/about"), null, { timeout: 3e4 });
+    if (page.url().includes("accounts.google.com") || page.url().includes("/about")) {
+      throw new Error(notSignedInMsg());
+    }
     await page.evaluate(BRIDGE_JS);
     return page;
   }
@@ -181694,19 +181741,24 @@ var FlowBrowser = class {
     return new Uint8Array(await res.body());
   }
   async close() {
-    if (this.opts.cdpUrl)
+    if (this.opts.cdpUrl) {
+      this.page = void 0;
       return;
-    await this.context?.close().catch(() => {
+    }
+    const ctx = this.context;
+    this.context = void 0;
+    this.page = void 0;
+    await ctx?.close().catch(() => {
     });
   }
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-vPt7uC/flow.js
+// ../AppData/Local/Temp/flow-bundle-stage-ddp2ce/flow.js
 import { appendFileSync, copyFileSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
 import { basename, extname, join as join4, resolve as resolve2 } from "node:path";
 
-// ../AppData/Local/Temp/flow-bundle-stage-vPt7uC/export.js
+// ../AppData/Local/Temp/flow-bundle-stage-ddp2ce/export.js
 import { spawn } from "node:child_process";
 import { mkdirSync as mkdirSync3, createWriteStream, writeFileSync } from "node:fs";
 import { join as join2, resolve } from "node:path";
@@ -181784,7 +181836,7 @@ async function exportScene(urls, o) {
   return { path: outPath, clips: urls.length, width: W, height: H };
 }
 
-// ../AppData/Local/Temp/flow-bundle-stage-vPt7uC/protocol.js
+// ../AppData/Local/Temp/flow-bundle-stage-ddp2ce/protocol.js
 var RPC = {
   // projects
   listProjects: "UpteDb",
@@ -182197,7 +182249,7 @@ function extractA2uiText(raw) {
   return [...new Set(out)].join("\n");
 }
 
-// ../AppData/Local/Temp/flow-bundle-stage-vPt7uC/ui.js
+// ../AppData/Local/Temp/flow-bundle-stage-ddp2ce/ui.js
 import { mkdirSync as mkdirSync4, writeFileSync as writeFileSync2 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
 import { join as join3 } from "node:path";
@@ -182259,6 +182311,7 @@ function parseStream(text2) {
 var esc2 = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 var FlowUi = class {
   page;
+  lastAnnouncement = null;
   constructor(page) {
     this.page = page;
   }
@@ -182311,7 +182364,106 @@ var FlowUi = class {
       throw new UiError("resolv\xE9 la verificaci\xF3n en la ventana de Flow y reintent\xE1");
     }
   }
+  async detectAndMarkAnnouncement() {
+    return this.page.evaluate(() => {
+      document.querySelectorAll("[data-flowmcp-ann-close]").forEach((e) => e.removeAttribute("data-flowmcp-ann-close"));
+      const vis = (e) => {
+        if (!e)
+          return false;
+        const st = window.getComputedStyle(e);
+        if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity) === 0)
+          return false;
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      };
+      const norm = (s) => (s || "").replace(/\s+/g, " ").trim();
+      const forbiddenBtnRe = /\b(generate|generar|start generation|upgrade|mejorar|subscribe|suscrib|buy|comprar|plan|pricing|billing|factur|delete|eliminar|remove|confirm|confirmar|pay|pagar|submit|enviar|create|crear)\b/i;
+      const unsafeModalRe = /(\bwill use\b.*\bcredits?\b|\busar[aá]\b.*\bcr[eé]ditos?\b|\breCAPTCHA\b|\bupgrade\b|\bsubscribe\b|\bbilling\b|\bpayment\b|\bdelete project\b|\beliminar proyecto\b)/i;
+      const creditRe = /\b(credits?|cr[eé]ditos?)\b/i;
+      const annWordRe = /\b(introducing|what'?s new|new feature|novedades|side-by-side|nano banana|veo|imagen|announc)\b/i;
+      const dismissRe = /^(got it|close|dismiss|entendido|cerrar|no thanks|ahora no|skip|omitir|later|m[aá]s tarde)$/i;
+      const iconCloseRe = /^(close|×|✕)$/i;
+      const ctaRe = /^(get started|ok)$/i;
+      const containers = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], mat-dialog-container, .mat-mdc-dialog-container, .cdk-overlay-pane')].filter(vis);
+      for (const box of containers) {
+        if (box.querySelector('iframe[src*="recaptcha"], iframe[title*="reCAPTCHA" i], .g-recaptcha, [aria-label*="reCAPTCHA" i]'))
+          continue;
+        if (box.querySelector('[role="option"], [role="menuitem"], [role="listbox"], [role="menu"], mat-option, button[aria-label^="Aspect ratio:"], button.aspect-ratio-menu-trigger, button[aria-label="Select model family"], button[aria-label="Settings trigger"]'))
+          continue;
+        const fullTxt = norm(box.innerText || box.textContent || "");
+        if (!fullTxt || /\bGenerating will use\b/i.test(fullTxt))
+          continue;
+        if (unsafeModalRe.test(fullTxt))
+          continue;
+        if (creditRe.test(fullTxt) && !annWordRe.test(fullTxt))
+          continue;
+        const isExplicitDialog = box.matches('[role="dialog"], [role="alertdialog"], mat-dialog-container, .mat-mdc-dialog-container') || !!box.querySelector('[role="dialog"], [role="alertdialog"], mat-dialog-container, .mat-mdc-dialog-container');
+        const headingEl = box.querySelector('h1, h2, h3, [role="heading"], .mat-mdc-dialog-title, .mat-dialog-title, [class*="title"]');
+        const title = norm(headingEl ? headingEl.innerText || headingEl.textContent || "" : fullTxt).slice(0, 120) || "Flow announcement";
+        const btns = [...box.querySelectorAll('button, [role="button"]')].filter(vis);
+        let winner = null;
+        let winnerRank = 99;
+        for (const b of btns) {
+          const bTxt = norm(b.innerText || b.textContent || "");
+          const aria = norm(b.getAttribute("aria-label") || "");
+          const iconEl = b.querySelector('mat-icon, [class*="icon"]');
+          const iconTxt = norm(iconEl ? iconEl.innerText || iconEl.textContent || "" : "");
+          if (forbiddenBtnRe.test(bTxt) || forbiddenBtnRe.test(aria))
+            continue;
+          let rank = 99;
+          if (dismissRe.test(bTxt) || dismissRe.test(aria))
+            rank = 1;
+          else if (iconCloseRe.test(bTxt) || iconCloseRe.test(iconTxt) || /^(close|cerrar|dismiss)\b/i.test(aria))
+            rank = 2;
+          else if ((ctaRe.test(bTxt) || ctaRe.test(aria)) && (isExplicitDialog || annWordRe.test(fullTxt)))
+            rank = 3;
+          if (rank < winnerRank) {
+            winner = b;
+            winnerRank = rank;
+          }
+        }
+        if (winner) {
+          winner.setAttribute("data-flowmcp-ann-close", "1");
+          return { title, hasButton: true };
+        }
+        if (isExplicitDialog && !creditRe.test(fullTxt)) {
+          return { title, hasButton: false };
+        }
+      }
+      return null;
+    }).catch(() => null);
+  }
+  async detectAnnouncementTitle() {
+    const info = await this.detectAndMarkAnnouncement();
+    return info ? info.title : null;
+  }
+  async dismissFlowAnnouncements() {
+    let anyClosed = false;
+    let lastTitle = null;
+    for (let i = 0; i < 3; i++) {
+      const info = await this.detectAndMarkAnnouncement();
+      if (!info)
+        break;
+      lastTitle = info.title;
+      this.lastAnnouncement = { title: info.title, closed: false };
+      if (!info.hasButton)
+        break;
+      const clicked = await this.page.locator('[data-flowmcp-ann-close="1"]').first().click({ timeout: 3e3 }).then(() => true).catch(() => false);
+      if (!clicked)
+        break;
+      await this.page.waitForTimeout(300);
+      const stillThere = await this.detectAndMarkAnnouncement();
+      if (!stillThere || stillThere.title !== info.title) {
+        this.lastAnnouncement = { title: info.title, closed: true };
+        anyClosed = true;
+      } else {
+        break;
+      }
+    }
+    return { found: !!lastTitle, closed: anyClosed, title: lastTitle };
+  }
   async openProject(projectId2, sub = "", opts = {}) {
+    this.lastAnnouncement = null;
     const target = `/project/${projectId2}${sub}`;
     let curPath = "";
     try {
@@ -182324,10 +182476,12 @@ var FlowUi = class {
     await this.page.waitForFunction((id) => window.location.pathname === `/project/${id}` || window.location.pathname.startsWith(`/project/${id}/`), projectId2, { timeout: 15e3 }).catch(() => {
     });
     await this.throwIfRecaptcha();
+    await this.dismissFlowAnnouncements();
     this.assertProjectUrl(projectId2);
     if (!opts.skipManualCheck) {
       await this.ensureManualLayout({ allowReload: true, timeoutMs: 3e4 });
       await this.throwIfRecaptcha();
+      await this.dismissFlowAnnouncements();
       this.assertProjectUrl(projectId2);
     }
     await this.page.waitForTimeout(800);
@@ -182823,15 +182977,139 @@ var FlowUi = class {
     const botones = await this.listComposerButtonTexts();
     throw new UiError(`Could not switch Flow's composer to ${want} mode${build ? ` (build: ${build})` : ""}. Botones visibles cerca del compositor: ${botones.length ? botones.map((b) => JSON.stringify(b)).join(", ") : "(ninguno)"}`);
   }
+  async listVisibleAspectOptions() {
+    return this.page.evaluate(() => {
+      const vis = (e) => {
+        if (!e)
+          return false;
+        const st = window.getComputedStyle(e);
+        if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity) === 0)
+          return false;
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      };
+      const norm = (s) => (s || "").replace(/\s+/g, " ").trim();
+      const panes = [...document.querySelectorAll(".cdk-overlay-pane")].filter(vis);
+      const menuPanes = panes.filter((p) => p.querySelector("[role=option], [role=menuitem], mat-option"));
+      const roots = menuPanes.length ? menuPanes : panes.length ? [panes[panes.length - 1]] : [document];
+      const aspectRe = /(?:^|\D)(16:9|9:16|1:1|4:3|3:4)(?:\D|$)/;
+      const seen = /* @__PURE__ */ new Set();
+      const out = [];
+      const pushOpt = (v) => {
+        const clean = norm(v);
+        if (!clean || seen.has(clean))
+          return;
+        seen.add(clean);
+        out.push(clean);
+      };
+      const optEls = roots.flatMap((r) => [...r.querySelectorAll("[role=option], [role=menuitem], mat-option")]).filter(vis);
+      if (optEls.length > 0) {
+        for (const el of optEls) {
+          const txt = norm(el.innerText || el.textContent || "");
+          const aria = norm(el.getAttribute("aria-label") || "");
+          pushOpt(txt || aria);
+        }
+        return out;
+      }
+      const btnEls = roots.flatMap((r) => [...r.querySelectorAll("button, [role=radio], [role=tab]")]).filter(vis);
+      for (const el of btnEls) {
+        if (el.matches('button[aria-label^="Aspect ratio:"], button.aspect-ratio-menu-trigger'))
+          continue;
+        const txt = norm(el.innerText || el.textContent || "");
+        const aria = norm(el.getAttribute("aria-label") || "");
+        if (aspectRe.test(txt) || aspectRe.test(aria) || /^crop_/i.test(txt)) {
+          pushOpt(txt || aria);
+        }
+      }
+      return out;
+    }).catch(() => []);
+  }
+  async clickAspectOption(aspect, force = false) {
+    const icons = { "16:9": "crop_16_9", "9:16": "crop_9_16", "1:1": "crop_square", "4:3": "crop_landscape", "3:4": "crop_portrait" };
+    const icon = icons[aspect] || "";
+    const found = await this.page.evaluate(([targetAspect, targetIcon]) => {
+      const escRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const a = escRe(targetAspect);
+      const exactIconRe = targetIcon ? new RegExp("^" + escRe(targetIcon) + "\\s+" + a + "$", "i") : null;
+      const prefixRe = new RegExp("^(?:crop_[a-z0-9_]+\\s+)?" + a + "(?:\\b|\\s|$)", "i");
+      const looseRe = new RegExp("(?:^|\\D)" + a + "(?:\\D|$)");
+      const norm = (s) => (s || "").replace(/\s+/g, " ").trim();
+      const vis = (e) => {
+        if (!e)
+          return false;
+        const st = window.getComputedStyle(e);
+        if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity) === 0)
+          return false;
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      };
+      const panes = [...document.querySelectorAll(".cdk-overlay-pane")].filter(vis);
+      const menuPanes = panes.filter((p) => p.querySelector("[role=option], [role=menuitem], mat-option"));
+      const roots = menuPanes.length ? menuPanes : panes.length ? panes : [document];
+      document.querySelectorAll("[data-flowmcp-click]").forEach((e) => e.removeAttribute("data-flowmcp-click"));
+      const candidates = roots.flatMap((r) => [...r.querySelectorAll("button, [role=radio], [role=tab], [role=option], [role=menuitem], mat-option")]).filter((e) => {
+        if (!vis(e))
+          return false;
+        if (e.matches('button[aria-label^="Aspect ratio:"], button.aspect-ratio-menu-trigger'))
+          return false;
+        const txt = norm(e.innerText || e.textContent || "");
+        const aria = norm(e.getAttribute("aria-label") || "");
+        if (txt.length > 80 || /Generating will use/i.test(txt))
+          return false;
+        return Boolean(exactIconRe && exactIconRe.test(txt) || prefixRe.test(txt) || looseRe.test(txt) || looseRe.test(aria));
+      }).sort((x, y) => norm(x.innerText || x.textContent || "").length - norm(y.innerText || y.textContent || "").length);
+      const el = candidates[0];
+      if (el)
+        el.setAttribute("data-flowmcp-click", "1");
+      return !!el;
+    }, [aspect, icon]);
+    if (!found)
+      return false;
+    await this.page.locator("[data-flowmcp-click]").first().click(force ? { force: true } : void 0);
+    await this.page.waitForTimeout(400);
+    return true;
+  }
+  async selectAspectOnce(aspect) {
+    if (await this.clickAspectOption(aspect, false)) {
+      return { ok: true };
+    }
+    const arTrig = this.page.locator('.cdk-overlay-pane button[aria-label^="Aspect ratio:"], .cdk-overlay-pane button.aspect-ratio-menu-trigger').first();
+    const hasTrigger = await arTrig.isVisible().catch(() => false);
+    const inlineOpts = await this.listVisibleAspectOptions();
+    if (!hasTrigger) {
+      if (inlineOpts.length > 0)
+        return { ok: false, reason: "no_option", options: inlineOpts };
+      return { ok: false, reason: "no_trigger", options: [] };
+    }
+    const curLabel = `${await arTrig.getAttribute("aria-label").catch(() => "") || ""} ${await arTrig.innerText().catch(() => "") || ""}`;
+    if (new RegExp(`(^|\\D)${esc2(aspect)}(\\D|$)`).test(curLabel)) {
+      return { ok: true };
+    }
+    await arTrig.click();
+    await this.page.waitForTimeout(400);
+    const seenOpts = await this.listVisibleAspectOptions();
+    const clicked = await this.clickAspectOption(aspect, true);
+    if (!clicked) {
+      await this.page.keyboard.press("Escape").catch(() => {
+      });
+      return { ok: false, reason: "no_option", options: seenOpts };
+    }
+    if (!await this.menuOpen().isVisible().catch(() => false)) {
+      await this.openSettings();
+    }
+    return { ok: true };
+  }
   /** Apply settings and return Flow's own credit quote (retries once if overlay/UI intercepts). */
   async configure(s) {
+    await this.dismissFlowAnnouncements();
     try {
       return await this.configureOnce(s);
     } catch (err) {
-      if (err instanceof UiError && /no disponible en esta cuenta/i.test(err.message))
+      if (err instanceof UiError && /no disponible en esta cuenta|no muestra el selector de proporci[oó]n|no ofrece .+ en el selector/i.test(err.message))
         throw err;
       await this.page.keyboard.press("Escape").catch(() => {
       });
+      await this.dismissFlowAnnouncements();
       await this.dismissOverlayBackdrop();
       await this.closeSettings().catch(() => {
       });
@@ -182845,23 +183123,24 @@ var FlowUi = class {
     if (s.kind === "video")
       await this.clickText(s.input === "frames" ? "^crop_free Frames$" : "^chrome_extension Ingredients$", s.input ?? "ingredients");
     if (s.aspect) {
-      const icon = { "16:9": "crop_16_9", "9:16": "crop_9_16", "1:1": "crop_square", "4:3": "crop_landscape", "3:4": "crop_portrait" };
-      const inlineOk = await this.clickText(`^${icon[s.aspect]} ${esc2(s.aspect)}$`, `aspect ${s.aspect}`, false);
-      if (!inlineOk) {
-        const arTrig = this.page.locator('.cdk-overlay-pane button[aria-label^="Aspect ratio:"], .cdk-overlay-pane button.aspect-ratio-menu-trigger').first();
-        if (!await arTrig.isVisible().catch(() => false)) {
-          throw new UiError(`Flow setting not available: aspect ${s.aspect}`);
+      let aspectRes = await this.selectAspectOnce(s.aspect);
+      if (!aspectRes.ok) {
+        await this.dismissFlowAnnouncements();
+        await this.dismissOverlayBackdrop();
+        if (!await this.menuOpen().isVisible().catch(() => false)) {
+          await this.openSettings();
         }
-        const curLabel = `${await arTrig.getAttribute("aria-label").catch(() => "") || ""} ${await arTrig.innerText().catch(() => "") || ""}`;
-        if (!new RegExp(`(^|\\D)${esc2(s.aspect)}(\\D|$)`).test(curLabel)) {
-          await arTrig.click();
-          await this.page.waitForTimeout(400);
-          await this.clickText(`^${esc2(s.aspect)}(\\b|\\s|$)`, `aspect ${s.aspect}`, true, true);
-          await this.page.waitForTimeout(400);
-          if (!await this.menuOpen().isVisible().catch(() => false)) {
-            await this.openSettings();
-          }
+        aspectRes = await this.selectAspectOnce(s.aspect);
+      }
+      if (!aspectRes.ok) {
+        const build = await this.getFlowBuild() ?? "desconocido";
+        if (aspectRes.reason === "no_trigger") {
+          const annOpen = !!await this.detectAnnouncementTitle();
+          const recap = await this.detectVisibleRecaptcha();
+          throw new UiError(`Flow no muestra el selector de proporci\xF3n (build ${build}; aviso abierto ${annOpen ? "s\xED" : "no"}; verificaci\xF3n pendiente ${recap ? "s\xED" : "no"})`);
         }
+        const vistas = aspectRes.options && aspectRes.options.length ? aspectRes.options.join(", ") : "ninguna";
+        throw new UiError(`Flow no ofrece ${s.aspect} en el selector (build ${build}; opciones vistas: [${vistas}])`);
       }
     }
     if (s.model) {
@@ -183066,6 +183345,9 @@ var FlowUi = class {
   }
   /** Verificación en frío (0 créditos): abre Settings trigger y valida modo manual y controles sin generar nada. */
   async doctorCheck() {
+    await this.dismissFlowAnnouncements();
+    const ann = this.lastAnnouncement;
+    this.lastAnnouncement = null;
     const flow_build = await this.getFlowBuild();
     const layout = await this.waitLayout(5e3);
     const c = await this.tagComposer(false);
@@ -183077,7 +183359,8 @@ var FlowUi = class {
     const video_tab = await this.page.locator(".cdk-overlay-pane button").filter({ hasText: /^\s*videocam\s*Video\s*$/i }).count().catch(() => 0) > 0;
     const arTrig = this.page.locator('.cdk-overlay-pane button[aria-label^="Aspect ratio:"], .cdk-overlay-pane button.aspect-ratio-menu-trigger').first();
     let aspect_ratio = null;
-    if (await arTrig.isVisible().catch(() => false)) {
+    const hasArTrig = await arTrig.isVisible().catch(() => false);
+    if (hasArTrig) {
       aspect_ratio = (await arTrig.getAttribute("aria-label").catch(() => "") || await arTrig.innerText().catch(() => "")).trim();
     } else {
       const inline916 = await this.page.locator(".cdk-overlay-pane button").filter({ hasText: /^crop_9_16 9:16$/ }).count().catch(() => 0);
@@ -183087,11 +183370,26 @@ var FlowUi = class {
     const modelTrig = this.page.locator('.cdk-overlay-pane button[aria-label="Select model family"]').first();
     const model_family = await modelTrig.isVisible().catch(() => false) ? (await modelTrig.innerText().catch(() => "") || "").replace(/\s+/g, " ").trim() : null;
     const credit_quote_sample = await this.readQuote();
+    let opciones_proporcion = [];
+    if (hasArTrig) {
+      await arTrig.click().catch(() => {
+      });
+      await this.page.waitForTimeout(250);
+      opciones_proporcion = await this.listVisibleAspectOptions();
+      await this.page.keyboard.press("Escape").catch(() => {
+      });
+      await this.page.waitForTimeout(150);
+    } else {
+      opciones_proporcion = await this.listVisibleAspectOptions();
+    }
     await this.closeSettings();
     return {
       flow_build,
       url: this.page.url(),
       mode: layout,
+      anuncio_abierto: ann ? ann.title : null,
+      anuncio_cerrado: ann ? !!ann.closed : false,
+      opciones_proporcion,
       controls: {
         settings_trigger,
         flow_agent_switch,
@@ -183122,6 +183420,7 @@ var FlowUi = class {
     await this.page.waitForFunction(() => !!(document.querySelector("input[type=file]") || document.querySelector('button[aria-label="Add media menu"]') || document.querySelector('button[aria-label="Agregar men\xFA de contenido multimedia"]')), null, { timeout: 2e4 }).catch(() => {
     });
     await this.page.waitForTimeout(1500);
+    await this.dismissFlowAnnouncements();
     const inp = this.page.locator("input[type=file]");
     if (await inp.count()) {
       const acceptsMultiple = await inp.first().evaluate((el) => el.multiple).catch(() => false);
@@ -183156,7 +183455,7 @@ var FlowUi = class {
   }
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-vPt7uC/flow.js
+// ../AppData/Local/Temp/flow-bundle-stage-ddp2ce/flow.js
 var MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 var VALID_UPLOAD_EXT = /* @__PURE__ */ new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
 var FlowError = class extends Error {
@@ -183543,7 +183842,48 @@ var FlowClient = class {
     return next;
   }
   async status() {
-    return this.browser.evaluate("status");
+    try {
+      const st = await this.browser.evaluate("status");
+      if (!st?.ok) {
+        return {
+          ok: false,
+          signed_in: false,
+          codigo: "NOT_SIGNED_IN",
+          build: st?.build,
+          error: "Sin sesi\xF3n activa en Google Flow. Decile a Claude que abra el inicio de sesi\xF3n de Flow.",
+          siguiente_paso: "Decile a Claude que abra el inicio de sesi\xF3n de Flow (flow_login)."
+        };
+      }
+      return { ok: true, signed_in: true, build: st.build };
+    } catch (e) {
+      const msg = String(e?.message || e);
+      if (/NOT_SIGNED_IN/i.test(msg)) {
+        return {
+          ok: false,
+          signed_in: false,
+          codigo: "NOT_SIGNED_IN",
+          error: "Sin sesi\xF3n activa en Google Flow. Decile a Claude que abra el inicio de sesi\xF3n de Flow.",
+          siguiente_paso: "Decile a Claude que abra el inicio de sesi\xF3n de Flow (flow_login)."
+        };
+      }
+      throw e;
+    }
+  }
+  /** Abre la ventana visible de Flow para que el usuario inicie sesión sin terminal y retorna de inmediato. */
+  async login() {
+    const run2 = async () => {
+      const page = await this.browser.launchForLogin();
+      return {
+        ok: true,
+        abierto: true,
+        modo: this.browser.isCdp() ? "cdp" : "perfil",
+        url: page.url(),
+        mensaje: "Se abri\xF3 la ventana visible de Google Flow. Inici\xE1 sesi\xF3n con tu cuenta de Google en esa ventana y, cuando termines, volv\xE9 a verificar con flow_status."
+      };
+    };
+    const next = uiQueue.then(run2, run2);
+    uiQueue = next.catch(() => void 0);
+    return next;
   }
   async screenshot(projectId2) {
     return this.withUi(async (ui) => {
@@ -183559,9 +183899,10 @@ var FlowClient = class {
       return {
         ok: false,
         signed_in: false,
+        codigo: st?.codigo ?? "NOT_SIGNED_IN",
         flow_build: st?.build ?? null,
         credits: null,
-        error: st?.error || "Sin sesi\xF3n activa en Flow (abr\xED flow_login)."
+        error: st?.error || "Sin sesi\xF3n activa en Google Flow. Decile a Claude que abra el inicio de sesi\xF3n de Flow."
       };
     }
     const credits = await this.credits().catch(() => void 0);
@@ -184215,7 +184556,7 @@ var FlowClient = class {
   static _uuid = newUuid;
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-vPt7uC/index.js
+// ../AppData/Local/Temp/flow-bundle-stage-ddp2ce/index.js
 var browser = new FlowBrowser(optionsFromEnv());
 var flow = new FlowClient(browser);
 var DEFAULT_MAX_CREDITS = Number(process.env.FLOW_MAX_CREDITS_PER_CALL ?? 20);
@@ -184240,7 +184581,18 @@ server2.registerTool("flow_status", {
   description: "Check that the MCP browser is signed in to Flow and return the remaining credit balance.",
   inputSchema: {},
   annotations: { readOnlyHint: true }
-}, wrap(async () => ({ ...await flow.status(), credits: await flow.credits() })));
+}, wrap(async () => {
+  const st = await flow.status();
+  if (!st?.ok)
+    return st;
+  return { ...st, credits: await flow.credits() };
+}));
+server2.registerTool("flow_login", {
+  title: "Open Flow sign-in window",
+  description: "Open a visible Google Flow browser window with the connector profile so the user can sign in with Google without terminal commands. Returns immediately while the window stays open.",
+  inputSchema: {},
+  annotations: { readOnlyHint: false }
+}, wrap(() => flow.login()));
 server2.registerTool("flow_doctor", {
   title: "Flow manual composer health check",
   description: "Verify Flow build, manual composer readiness, Settings trigger, Image/Video tabs and Aspect Ratio/Model controls without generating media or spending credits.",

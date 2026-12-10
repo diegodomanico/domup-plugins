@@ -160110,12 +160110,12 @@ var request2 = import_index.default.request;
 var _electron = import_index.default._electron;
 var _android = import_index.default._android;
 
-// ../AppData/Local/Temp/flow-bundle-stage-vPt7uC/browser.js
+// ../AppData/Local/Temp/flow-bundle-stage-ddp2ce/browser.js
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
 
-// ../AppData/Local/Temp/flow-bundle-stage-vPt7uC/bridge.js
+// ../AppData/Local/Temp/flow-bundle-stage-ddp2ce/bridge.js
 var BRIDGE_JS = String.raw`
 (() => {
   if (window.__flowMcp && window.__flowMcp.version === 3) return 'present';
@@ -160178,7 +160178,7 @@ var BRIDGE_JS = String.raw`
 })()
 `;
 
-// ../AppData/Local/Temp/flow-bundle-stage-vPt7uC/browser.js
+// ../AppData/Local/Temp/flow-bundle-stage-ddp2ce/browser.js
 var FLOW_ORIGIN = "https://flow.google.com";
 function optionsFromEnv() {
   const profileDir2 = process.env.FLOW_PROFILE_DIR || join(homedir(), ".google-flow-mcp", "profile");
@@ -160194,40 +160194,83 @@ function optionsFromEnv() {
 }
 var FlowBrowser = class {
   opts;
+  chromiumImpl;
   browser;
   context;
   page;
   connecting;
-  constructor(opts2) {
+  constructor(opts2, chromiumImpl = chromium) {
     this.opts = opts2;
+    this.chromiumImpl = chromiumImpl;
+  }
+  isCdp() {
+    return Boolean(this.opts.cdpUrl);
   }
   async launchForLogin() {
-    const opts2 = { ...this.opts, headless: false };
-    mkdirSync(opts2.profileDir, { recursive: true });
-    this.context = await chromium.launchPersistentContext(opts2.profileDir, {
-      channel: opts2.executablePath ? void 0 : opts2.channel,
-      executablePath: opts2.executablePath,
-      headless: false,
-      viewport: null,
-      args: ["--disable-blink-features=AutomationControlled"]
+    if (this.connecting) {
+      await this.connecting.catch(() => {
+      });
+    }
+    let page2;
+    if (this.opts.cdpUrl) {
+      if (!this.browser?.isConnected()) {
+        this.browser = await this.chromiumImpl.connectOverCDP(this.opts.cdpUrl);
+      }
+      this.context = this.browser.contexts()[0] ?? await this.browser.newContext();
+      const existing = this.context.pages().find((p) => p.url().startsWith(FLOW_ORIGIN));
+      page2 = existing ?? await this.context.newPage();
+      if (!existing || !page2.url().startsWith(FLOW_ORIGIN)) {
+        await page2.goto(FLOW_ORIGIN + "/?hl=en", { waitUntil: "domcontentloaded" });
+      }
+    } else {
+      await this.close();
+      const opts2 = { ...this.opts, headless: false };
+      mkdirSync(opts2.profileDir, { recursive: true });
+      const ctx = await this.chromiumImpl.launchPersistentContext(opts2.profileDir, {
+        channel: opts2.executablePath ? void 0 : opts2.channel,
+        executablePath: opts2.executablePath,
+        headless: false,
+        viewport: null,
+        args: ["--disable-blink-features=AutomationControlled"]
+      });
+      this.context = ctx;
+      ctx.on("close", () => {
+        if (this.context === ctx) {
+          this.context = void 0;
+          this.page = void 0;
+        }
+      });
+      page2 = ctx.pages()[0] ?? await ctx.newPage();
+      await page2.goto(FLOW_ORIGIN + "/?hl=en", { waitUntil: "domcontentloaded" });
+    }
+    page2.on("close", () => {
+      if (this.page === page2)
+        this.page = void 0;
     });
-    const page2 = this.context.pages()[0] ?? await this.context.newPage();
-    await page2.goto(FLOW_ORIGIN + "/?hl=en", { waitUntil: "domcontentloaded" });
+    await page2.bringToFront().catch(() => {
+    });
     this.page = page2;
     return page2;
   }
   async connect() {
     if (this.opts.cdpUrl) {
-      this.browser = await chromium.connectOverCDP(this.opts.cdpUrl);
+      this.browser = await this.chromiumImpl.connectOverCDP(this.opts.cdpUrl);
       this.context = this.browser.contexts()[0] ?? await this.browser.newContext();
     } else {
       mkdirSync(this.opts.profileDir, { recursive: true });
-      this.context = await chromium.launchPersistentContext(this.opts.profileDir, {
+      const ctx = await this.chromiumImpl.launchPersistentContext(this.opts.profileDir, {
         channel: this.opts.executablePath ? void 0 : this.opts.channel,
         executablePath: this.opts.executablePath,
         headless: this.opts.headless,
         viewport: null,
         args: ["--disable-blink-features=AutomationControlled"]
+      });
+      this.context = ctx;
+      ctx.on("close", () => {
+        if (this.context === ctx) {
+          this.context = void 0;
+          this.page = void 0;
+        }
       });
     }
     const existing = this.context.pages().find((p) => p.url().startsWith(FLOW_ORIGIN));
@@ -160253,10 +160296,14 @@ var FlowBrowser = class {
     if (!page2.url().startsWith(FLOW_ORIGIN)) {
       await page2.goto(FLOW_ORIGIN + "/?hl=en", { waitUntil: "domcontentloaded" });
     }
+    const notSignedInMsg = () => "NOT_SIGNED_IN: el navegador de domup-flow no tiene sesi\xF3n activa en Google Flow. " + (this.opts.cdpUrl ? "Inici\xE1 sesi\xF3n en flow.google.com en el Chrome conectado por FLOW_CDP_URL o decile a Claude que abra el inicio de sesi\xF3n de Flow." : "Decile a Claude que abra el inicio de sesi\xF3n de Flow (flow_login) y complet\xE1 el acceso en la ventana que se abre.");
     if (page2.url().includes("accounts.google.com") || page2.url().includes("/about")) {
-      throw new Error("NOT_SIGNED_IN: the browser used by google-flow-mcp is not signed in to Flow. " + (this.opts.cdpUrl ? "Sign in to flow.google.com in the Chrome you attached via FLOW_CDP_URL." : "Run `npm run login` once and sign in, then restart the MCP."));
+      throw new Error(notSignedInMsg());
     }
-    await page2.waitForFunction(() => !!window.WIZ_global_data?.SNlM0e, null, { timeout: 3e4 });
+    await page2.waitForFunction(() => !!window.WIZ_global_data?.SNlM0e || window.location.href.includes("accounts.google.com") || window.location.pathname.includes("/about"), null, { timeout: 3e4 });
+    if (page2.url().includes("accounts.google.com") || page2.url().includes("/about")) {
+      throw new Error(notSignedInMsg());
+    }
     await page2.evaluate(BRIDGE_JS);
     return page2;
   }
@@ -160287,14 +160334,19 @@ var FlowBrowser = class {
     return new Uint8Array(await res.body());
   }
   async close() {
-    if (this.opts.cdpUrl)
+    if (this.opts.cdpUrl) {
+      this.page = void 0;
       return;
-    await this.context?.close().catch(() => {
+    }
+    const ctx = this.context;
+    this.context = void 0;
+    this.page = void 0;
+    await ctx?.close().catch(() => {
     });
   }
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-vPt7uC/login.js
+// ../AppData/Local/Temp/flow-bundle-stage-ddp2ce/login.js
 var opts = optionsFromEnv();
 if (opts.cdpUrl) {
   console.log("FLOW_CDP_URL is set: the MCP uses your own Chrome, so no separate login is needed.");
