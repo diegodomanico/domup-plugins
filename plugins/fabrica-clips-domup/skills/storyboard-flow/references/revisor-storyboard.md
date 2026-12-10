@@ -80,5 +80,16 @@ accesorio, mirá la parte de arriba de su cabeza con atención; si la colita, el
 NO es falla. Si de verdad no se distingue, es «menor», nunca «bloqueante». (24-Oct, máscara de zombie: se rechazó dos veces
 «Vero con el pelo suelto» cuando llevaba la colita alta al fondo del cuadro 3, y costó USD 13 de rehechuras.)
 
+CATEGORÍA DE CADA FALLA (obligatorio en cada elemento de "fallas"):
+- `producto`: producto distinto, piezas faltantes o diseño/color cambiado respecto de las fotos reales.
+- `texto_producto`: texto chico impreso en la bolsa/caja/etiqueta real algo deformado (si forma y diseño general coinciden, es «menor»).
+- `cara_elenco`: cara, pelo, edad o vestuario distinto al retrato oficial del elenco.
+- `personaje_fuera_de_elenco`: aparece un personaje ajeno al elenco listado en {{RETRATOS}}, o falta un personaje del elenco pedido.
+- `escala`: tamaño del producto fuera de ±25 % contra referencias conocidas o salto entre cuadros.
+- `accion_guion`: acción físicamente imposible o que contradice lo que pide el guion en ese cuadro.
+- `encuadre`: plano, recorte o composición que tapa o corta mal el producto o la acción.
+- `continuidad_fondo`: cambio de disposición de paredes/muebles/locación en el fondo (si no rompe la acción ni es otra casa, queda en «menor»).
+- `objeto_fondo`: cojines, taza, manta, lámpara, planta o muebles secundarios del fondo que nadie toca (SIEMPRE «menor», nunca bloqueante).
+
 Respondé SOLO con este JSON, sin nada antes ni después:
-{"apto": true|false, "fallas": [{"severidad": "bloqueante|menor", "cuadro": <n>, "falla": "<qué está mal, concreto>"}], "notas": "<lo que conviene mejorar aunque no sea falla>"}
+{"apto": true|false, "fallas": [{"severidad": "bloqueante|menor", "categoria": "producto|texto_producto|cara_elenco|personaje_fuera_de_elenco|escala|accion_guion|encuadre|continuidad_fondo|objeto_fondo", "cuadro": <n>, "falla": "<qué está mal, concreto>"}], "notas": "<lo que conviene mejorar aunque no sea falla>"}
