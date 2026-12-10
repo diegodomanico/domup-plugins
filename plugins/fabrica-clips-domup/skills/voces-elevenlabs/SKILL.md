@@ -11,11 +11,11 @@ description: Genera las voces de un clip de MercadoLibre usando la voz asignada 
 
 1. Llamá a `clip_receta` (o `elenco_estado`) y `clip_kit_montaje(cust_id?, clip_ref?, item_id?)` → confirmá los personajes adultos del elenco y verificá si `kit.cierre.cierre_audio_url_firmada` viene informada.
    - Si viene `cierre_audio_url_firmada`, **descargala antes** a `cierre-marca.wav` (o `.mp3`) dentro de la carpeta del clip y guardá en `pedido.json`: `"cierre_audio": { "archivo": "<carpeta>/cierre-marca.wav", "texto": "<texto del cierre>" }`.
-2. **En sesión local CON clave propia (`piezas.elevenlabs === "ok"` en `.doctor-estado.json`):**
+2. **En sesión local CON clave propia en `.env.local` (`piezas.elevenlabs === "ok"` y `elevenlabs_origen !== "vault_domup"`):**
    - Corré idéntico a siempre:
      `node "${CLAUDE_PLUGIN_ROOT}/fabrica/lib/voces.mjs" "<carpeta del clip>"`
    - Usa TTS + STS directo con la cuenta del vendedor, caché `_voz-cache/`, control de acento y transcripción automática.
-3. **En sesión local SIN clave propia (`piezas.elevenlabs === "puente_domup"`):**
+3. **En sesión local con clave en Vault de `domup.app` (`elevenlabs_origen === "vault_domup"`) o con voz prestada (`piezas.elevenlabs === "puente_domup"`):**
    - **Paso A (preparar solicitud local):** corré
      `node "${CLAUDE_PLUGIN_ROOT}/fabrica/lib/voces.mjs" "<carpeta del clip>" --preparar-puente`
      Esto extrae con `ffmpeg` los audios `voz/cam-<slot>-flow.wav` si hay frases a cámara y deja lista `voz/puente-solicitud.json`.

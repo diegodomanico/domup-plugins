@@ -37,6 +37,25 @@ export function esEntornoListoParaCache(piezas) {
   return PIEZAS_ENTORNO_CACHE.every((k) => piezas?.[k] === 'ok');
 }
 
+export function resolverEstadoElevenLabsLocal({ tieneKeyEnvLocal, domupEstado, cached } = {}) {
+  if (tieneKeyEnvLocal) {
+    return { estado: 'ok', origen: 'env_local' };
+  }
+  const modoDomup = String(
+    domupEstado?.elevenlabs_modo || domupEstado?.modo || cached?.domup_elevenlabs_modo || '',
+  ).trim().toLowerCase();
+  const tieneVault =
+    modoDomup === 'propia_vault' ||
+    modoDomup === 'propia' ||
+    domupEstado?.tiene_clave_propia === true ||
+    cached?.elevenlabs_vault === true ||
+    process.env.CLIPS_ELEVENLABS_VAULT === '1';
+  if (tieneVault) {
+    return { estado: 'ok', origen: 'vault_domup' };
+  }
+  return { estado: 'puente_domup', origen: 'puente_domup' };
+}
+
 export function enBackoffFallo(fallos, clave, ahoraMs = Date.now(), ttlMs = FALLO_BACKOFF_MS) {
   const iso = fallos?.[clave]?.at;
   if (!iso) return false;
@@ -492,9 +511,11 @@ export async function ejecutarDoctor(opts = {}) {
   const venvPy = IS_WIN ? join(venvDir, 'Scripts', 'python.exe') : join(venvDir, 'bin', 'python');
   const envFile = join(workDir, '.env.local');
   const cacheFile = join(workDir, '.doctor-estado.json');
+  const domupEstadoFile = join(workDir, '.domup-estado.json');
   const lockFondo = join(workDir, '.doctor-fondo.lock');
 
   const cached = leerJsonSeguro(cacheFile);
+  const domupEstado = opts.domupEstado ?? leerJsonSeguro(domupEstadoFile);
   let fallosInstalacion =
     cached?.fallos_instalacion && typeof cached.fallos_instalacion === 'object' ? { ...cached.fallos_instalacion } : {};
 
@@ -509,13 +530,15 @@ export async function ejecutarDoctor(opts = {}) {
   ) {
     let carpeta = existsSync(clipsDir) ? 'ok' : 'falta';
     let envLocal = existsSync(envFile) ? 'ok' : 'falta';
-    let elevenlabs = leerEnvLocal(envFile).ELEVENLABS_API_KEY ? 'ok' : 'puente_domup';
+    let tieneKeyEnv = Boolean(leerEnvLocal(envFile).ELEVENLABS_API_KEY);
     let autoupdate = asegurarAutoupdate({ aplicar: false });
     if (!soloChequeo && (carpeta !== 'ok' || envLocal !== 'ok')) {
-      elevenlabs = asegurarEnvLocal(workDir, clipsDir, envFile) ? 'ok' : 'puente_domup';
+      tieneKeyEnv = asegurarEnvLocal(workDir, clipsDir, envFile);
       carpeta = existsSync(clipsDir) ? 'ok' : 'falta';
       envLocal = existsSync(envFile) ? 'ok' : 'falta';
     }
+    const elLocal = resolverEstadoElevenLabsLocal({ tieneKeyEnvLocal: tieneKeyEnv, domupEstado, cached });
+    const elevenlabs = elLocal.estado;
     if (!soloChequeo && autoupdate !== 'ok') {
       autoupdate = asegurarAutoupdate({ aplicar: true });
     }
@@ -536,6 +559,8 @@ export async function ejecutarDoctor(opts = {}) {
       entorno_listo: esEntornoListoParaCache(piezas),
       listo: faltantes.length === 0,
       piezas,
+      elevenlabs_origen: elLocal.origen,
+      elevenlabs_vault: elLocal.origen === 'vault_domup',
       faltantes,
       pasos_usuario: pasosUsuario.map(sanitizarTexto),
       desde_cache: true,
@@ -557,7 +582,9 @@ export async function ejecutarDoctor(opts = {}) {
   let chrome = chromeBin ? 'ok' : 'falta';
   let carpeta = existsSync(clipsDir) ? 'ok' : 'falta';
   let envLocal = existsSync(envFile) ? 'ok' : 'falta';
-  let elevenlabs = leerEnvLocal(envFile).ELEVENLABS_API_KEY ? 'ok' : 'puente_domup';
+  let tieneKeyEnv = Boolean(leerEnvLocal(envFile).ELEVENLABS_API_KEY);
+  let elLocal = resolverEstadoElevenLabsLocal({ tieneKeyEnvLocal: tieneKeyEnv, domupEstado, cached });
+  let elevenlabs = elLocal.estado;
   let autoupdate = asegurarAutoupdate({ aplicar: false });
   const flowManual = chequearFlowManual(pluginVersion);
 
@@ -591,7 +618,8 @@ export async function ejecutarDoctor(opts = {}) {
       const tieneKey = asegurarEnvLocal(workDir, clipsDir, envFile);
       carpeta = existsSync(clipsDir) ? 'ok' : 'falta';
       envLocal = existsSync(envFile) ? 'ok' : 'falta';
-      elevenlabs = tieneKey ? 'ok' : 'puente_domup';
+      elLocal = resolverEstadoElevenLabsLocal({ tieneKeyEnvLocal: tieneKey, domupEstado, cached });
+      elevenlabs = elLocal.estado;
       piezas.carpeta = carpeta;
       piezas.env_local = envLocal;
       piezas.elevenlabs = elevenlabs;
@@ -605,7 +633,7 @@ export async function ejecutarDoctor(opts = {}) {
       if (autoupdate === 'ok') instaladas.push('autoupdate');
     }
   }
-  if (!soloChequeo && !hookMode && piezas.elevenlabs === 'ok') {
+  if (!soloChequeo && !hookMode && elLocal.origen === 'env_local' && piezas.elevenlabs === 'ok') {
     const elKey = String(leerEnvLocal(envFile).ELEVENLABS_API_KEY || '').trim();
     if (elKey) {
       try {
@@ -763,6 +791,8 @@ export async function ejecutarDoctor(opts = {}) {
     entorno_listo: esEntornoListoParaCache(piezas),
     listo: faltantes.length === 0,
     piezas,
+    elevenlabs_origen: elLocal.origen,
+    elevenlabs_vault: elLocal.origen === 'vault_domup',
     instaladas,
     faltantes,
     pasos_usuario: [...new Set(pasosUsuario)].map(sanitizarTexto),
@@ -787,7 +817,12 @@ function imprimirHumano(res) {
   for (const k of PIEZAS_VALIDAS) {
     const est = res.piezas[k];
     const ico = (est === 'ok' || est === 'puente_domup') ? '✅' : est === 'desactualizada' ? '🟡' : '❌';
-    const sufijo = k === 'elevenlabs' && est === 'puente_domup' ? 'puente_domup (sin clave propia; usa voz prestada vía conector DomUP si tu cuenta está habilitada)' : est;
+    const sufijo =
+      k === 'elevenlabs' && est === 'puente_domup'
+        ? 'puente_domup (sin clave en .env.local; usa tu clave en domup.app si la conectaste, o voz prestada si está habilitada)'
+        : k === 'elevenlabs' && res.elevenlabs_origen === 'vault_domup'
+        ? 'ok (clave propia conectada en domup.app)'
+        : est;
     console.log(`  ${ico} ${ETIQUETAS[k] || k}: ${sufijo}`);
   }
   if (res.listo) {
