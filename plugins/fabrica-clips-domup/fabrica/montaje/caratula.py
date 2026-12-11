@@ -6,6 +6,32 @@
 import os, sys
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
+AQUI = os.path.dirname(os.path.abspath(__file__))
+if sys.platform == 'darwin':
+    _p = os.environ.get('PATH', '')
+    for _d in ('/opt/homebrew/bin', '/opt/homebrew/opt/node@20/bin', '/usr/local/bin'):
+        if _d not in _p.split(':'):
+            _p = _d + ':' + _p
+    os.environ['PATH'] = _p
+_MODELO_CARAS_REL = os.path.join('assets', 'modelos-caras', 'face_detection_yunet_2023mar.onnx')
+MODELO_CARAS_SKILL = os.environ.get('SHORTS_MTL', os.path.join(AQUI, '..', '..', 'vendor', 'shorts-mtl')) + '/assets/modelos-caras/face_detection_yunet_2023mar.onnx'
+
+
+def resolver_modelo_caras():
+    candidatos = []
+    env_dir = os.environ.get('SHORTS_MTL')
+    if env_dir:
+        candidatos.append(os.path.join(env_dir, _MODELO_CARAS_REL))
+    candidatos.extend([
+        os.path.join(AQUI, '..', '..', 'vendor', 'shorts-mtl', _MODELO_CARAS_REL),
+        os.path.join(AQUI, '..', '..', '..', 'plugins', 'vendor', 'shorts-mtl', _MODELO_CARAS_REL),
+        MODELO_CARAS_SKILL,
+    ])
+    for p in candidatos:
+        if p and os.path.exists(p):
+            return os.path.abspath(p)
+    return None
+
 W, H = 720, 1280
 # Zonas seguras del visor fullscreen de ML (9:20 / 1080x2400): 12% lateral, 14% arriba (X + contador), 25% abajo (tarjeta ML).
 SAFE_L, SAFE_R = 86, W - 86
@@ -50,6 +76,7 @@ def tarjeta(img, radio):
     out = Image.new('RGBA', img.size); out.paste(img, (0, 0), m); return out
 
 def main(panel, foto, titulo, nombre, salida, recorte=None):
+    M = resolver_modelo_caras()
     base = Image.open(panel).convert('RGB').resize((W, H), Image.LANCZOS)
     c = Image.new('RGBA', (W, H)); c.paste(base, (0, 0))
     d = ImageDraw.Draw(c)
@@ -61,16 +88,29 @@ def main(panel, foto, titulo, nombre, salida, recorte=None):
     # 05-Nov (rack de VentiMaku): la franja iba siempre arriba (y=66) y en el cuadro elegido tapaba la frente y los ojos de Matías.
     # Se miden las caras del cuadro (con pelo y mentón) y la franja va a la primera altura libre dentro de la zona segura.
     caras = []
-    try:
-        import cv2, numpy as np
-        M = os.environ.get('SHORTS_MTL', os.path.join(AQUI, '..', '..', 'vendor', 'shorts-mtl')) + '/assets/modelos-caras/face_detection_yunet_2023mar.onnx'
-        im = cv2.cvtColor(np.array(base), cv2.COLOR_RGB2BGR)
-        det = cv2.FaceDetectorYN.create(M, '', (W, H), 0.6); _, cs = det.detect(im)
-        for f in (cs if cs is not None else []):
-            x, yy, w, h = [float(v) for v in f[:4]]
-            if w >= 30: caras.append((x - 0.25 * w, yy - 0.45 * h, x + 1.25 * w, yy + 1.7 * h))
-    except Exception as e:
-        print('caras: no se pudieron medir', e)
+    if not M:
+        print(
+            f'AVISO caratula.py: falta el modelo de detección de caras {os.path.basename(_MODELO_CARAS_REL)} '
+            f'(buscado en SHORTS_MTL, {AQUI} y {MODELO_CARAS_SKILL}); se continúa sin medir caras',
+            file=sys.stderr,
+        )
+    else:
+        try:
+            import cv2, numpy as np
+        except ImportError as e:
+            if os.environ.get('CARATULA_PERMITIR_SIN_CV2') == '1':
+                print(f'AVISO caratula.py: sin cv2/numpy ({e}); medición de caras omitida por CARATULA_PERMITIR_SIN_CV2=1', file=sys.stderr)
+            else:
+                msg = f'caratula.py: falta cv2/numpy para medir caras ({e})'
+                print(msg, file=sys.stderr)
+                raise SystemExit(msg)
+        else:
+            im = cv2.cvtColor(np.array(base), cv2.COLOR_RGB2BGR)
+            det = cv2.FaceDetectorYN.create(M, '', (W, H), 0.6); _, cs = det.detect(im)
+            for f in (cs if cs is not None else []):
+                x, yy, w, h = [float(v) for v in f[:4]]
+                if w >= 30: caras.append((x - 0.25 * w, yy - 0.45 * h, x + 1.25 * w, yy + 1.7 * h))
+            print(f'caras medidas: {len(caras)} {[(round(a), round(b), round(c2), round(d2)) for a, b, c2, d2 in caras]}')
     tope_abajo = SAFE_B - 250   # arriba de la tarjeta del producto y el logo dentro de [SAFE_T..SAFE_B]
     def tapa(y0):
         return sum(max(0, min(SAFE_R, b) - max(SAFE_L, a)) * max(0, min(y0 + alto, d2) - max(y0, c0)) for a, c0, b, d2 in caras)
@@ -81,6 +121,7 @@ def main(panel, foto, titulo, nombre, salida, recorte=None):
     alturas = [SAFE_T + 4] + list(range(SAFE_T + 20, max(SAFE_T + 21, tope_abajo - alto), 20))
     if y_band is None: y_band = next((y0 for y0 in alturas if tapa(y0) == 0), None)
     if y_band is None: y_band = min(alturas, key=tapa); print(f'carátula: no hay franja libre de caras; va donde menos tapa (y={y_band})')
+    print(f'carátula franja y={y_band}..{y_band + alto} (SAFE_T={SAFE_T}, SAFE_B={SAFE_B})')
     sombra = Image.new('RGBA', (W, H)); ImageDraw.Draw(sombra).rounded_rectangle((SAFE_L + 4, y_band + 8, SAFE_R + 4, y_band + 8 + alto), 24, fill=(0, 0, 0, 110))
     c = Image.alpha_composite(c, sombra.filter(ImageFilter.GaussianBlur(10))); d = ImageDraw.Draw(c)
     d.rounded_rectangle((SAFE_L, y_band, SAFE_R, y_band + alto), 24, fill=ROJO)

@@ -142,14 +142,31 @@ def ajustar_duracion_subtitulos(out, min_dur=0.22):
 
 # --- Choques visuales (Chilibeans 20-Oct, ep08, ep09, ep10): las caras se miden cuadro por cuadro y cada rótulo va a una
 #     franja libre de caras, del logo y de los subtítulos. Si no hay franja libre, el montaje frena (no se adivina).
-CARAS = os.environ.get('SHORTS_MTL', os.path.join(AQUI, '..', '..', 'vendor', 'shorts-mtl')) + '/assets/modelos-caras/face_detection_yunet_2023mar.onnx'
+_CARAS_REL = os.path.join('assets', 'modelos-caras', 'face_detection_yunet_2023mar.onnx')
+_REC_REL = os.path.join('assets', 'modelos-caras', 'face_recognition_sface_2021dec.onnx')
+_CARAS_SKILL = os.environ.get('SHORTS_MTL', os.path.join(AQUI, '..', '..', 'vendor', 'shorts-mtl')) + '/assets/modelos-caras/face_detection_yunet_2023mar.onnx'
+_REC_SKILL = os.environ.get('SHORTS_MTL', os.path.join(AQUI, '..', '..', 'vendor', 'shorts-mtl')) + '/assets/modelos-caras/face_recognition_sface_2021dec.onnx'
+
+def _resolver_modelo(rel, skill_fallback):
+    cands = []
+    env_dir = os.environ.get('SHORTS_MTL')
+    if env_dir:
+        cands.append(os.path.join(env_dir, rel))
+    cands.extend([
+        os.path.join(AQUI, '..', '..', 'vendor', 'shorts-mtl', rel),
+        os.path.join(AQUI, '..', '..', '..', 'plugins', 'vendor', 'shorts-mtl', rel),
+        skill_fallback,
+    ])
+    return next((os.path.abspath(p) for p in cands if p and os.path.exists(p)), skill_fallback)
+
+CARAS = _resolver_modelo(_CARAS_REL, _CARAS_SKILL)
 # Zonas seguras para el visor fullscreen de ML (9:20 / 1080x2400): 12% lateral, 14% arriba (X y contador), 25% abajo (tarjeta ML).
 SAFE_L, SAFE_R = 86, 634
 SAFE_T, SAFE_B = 180, 960
 SAFE_ANCHO = SAFE_R - SAFE_L
 LOGO_CAJA = (494, 184, 630, 328)
 
-REC = os.environ.get('SHORTS_MTL', os.path.join(AQUI, '..', '..', 'vendor', 'shorts-mtl')) + '/assets/modelos-caras/face_recognition_sface_2021dec.onnx'
+REC = _resolver_modelo(_REC_REL, _REC_SKILL)
 
 def firmas(retratos):
     """Firma facial de cada retrato oficial, para distinguir a los personajes de la cara de un producto (máscara, muñeco)."""
@@ -391,7 +408,24 @@ def velocidad_historia(v_base, reel, n_esc, sin_cierre):
     return v
 
 
+def _resolver_rutas_pedido(d, pedido):
+    cust_id = pedido.get('cust_id') or (pedido.get('marca') or {}).get('cust_id') or os.environ.get('CUST_ID')
+    marca_cands = [
+        os.environ.get('MARCA_JSON'),
+        f'{AQUI}/../marcas/{cust_id}.json' if cust_id else None,
+        *sorted(glob.glob(f'{d}/_marcas/*/marca.json')),
+        f'{d}/marca.json',
+    ]
+    marca_path = next((p for p in marca_cands if p and os.path.exists(p)), None)
+    if not marca_path:
+        raise SystemExit('montar.py: falta MARCA_JSON o marcas/<cust_id>.json (o _marcas/*/marca.json en la carpeta del clip)')
+    item_id = (pedido.get('item') or {}).get('id') or pedido.get('item_id') or 'clip'
+    pedido_id = pedido.get('id') or pedido.get('pedido_id') or pedido.get('clip_ref') or os.path.basename(os.path.normpath(d)) or 'final'
+    return marca_path, f'{d}/entrega/{item_id}-{pedido_id}.mp4'
+
+
 def main(d):
+    d = os.path.abspath(d)
     plan = json.load(open(f'{d}/anim-plan.json', encoding='utf8'))
     # 11-Nov: el revisor final marcó un rótulo, una placa o una gráfica tapando algo en una escena (5 clips frenados con todas las
     # escenas ya animadas). El worker anota esas escenas en montaje-omitir.json y vuelve a montar: ahí no va ninguna gráfica.
@@ -404,7 +438,8 @@ def main(d):
     recortar_silencio_off(frases)
     pedido = json.load(open(f'{d}/pedido.json', encoding='utf8'))
     # La identidad la elige el worker (lib/marca-auto.mjs): hecha a mano en marcas/ o armada sola con el logo y la esencia.
-    marca = json.load(open(os.environ.get('MARCA_JSON') or f'{AQUI}/../marcas/{pedido["cust_id"]}.json', encoding='utf8'))
+    marca_path, OUT = _resolver_rutas_pedido(d, pedido)
+    marca = json.load(open(marca_path, encoding='utf8'))
     # Opciones de montaje de ESTE pedido (12-Nov): las escribe el carril cuando el vendedor pide un ajuste que no toca las escenas
     # (lib/cola.mjs, esAjusteDeMontaje): otra música o el logo sin su tarjeta blanca.
     _op = json.load(open(f'{d}/montaje-opciones.json', encoding='utf8')) if os.path.exists(f'{d}/montaje-opciones.json') else {}
@@ -414,9 +449,8 @@ def main(d):
     sin_cierre = bool(pedido.get('sin_cierre') or (pedido.get('esencia') or {}).get('sin_cierre') or marca.get('sin_cierre') or _op.get('sin_cierre'))
     if sin_cierre:
         frases = [f for f in frases if f.get('escena') != 'cierre']
-    elenco = {e['slot']: e for e in pedido['elenco']}
+    elenco = {e['slot']: e for e in (pedido.get('elenco') or []) if isinstance(e, dict) and e.get('slot')}
     D = f'{d}/montaje'; E = f'{D}/edicion'
-    OUT = f'{d}/entrega/{pedido["item"]["id"]}-{pedido["id"]}.mp4'
     os.makedirs(E, exist_ok=True); os.makedirs(os.path.dirname(OUT), exist_ok=True)
     dv = {e['n']: dur(f'{d}/anim/e{e["n"]}.mp4') for e in plan['escenas']}
     p2 = f'{d}/revision/puerta2.json'
@@ -530,7 +564,7 @@ def main(d):
     ini = {e['n']: e for e in esc}
     plan_sb = json.load(open(f'{d}/plan.json', encoding='utf8')) if os.path.exists(f'{d}/plan.json') else {}
     con_cara = re.search(r'\b(mask|careta|doll|figure|mannequin|puppet)\b', plan_sb.get('producto_lock', ''), re.I) or any(c.get('cara_tapada') for c in plan_sb.get('cuadros', []))
-    solo = firmas([x['retrato'] for x in pedido['elenco'] if x.get('retrato') and x['slot'] not in ('perro', 'gato')]) if con_cara else None
+    solo = firmas([x['retrato'] for x in (pedido.get('elenco') or []) if isinstance(x, dict) and x.get('retrato') and os.path.exists(str(x['retrato'])) and x.get('slot') not in ('perro', 'gato')]) if con_cara else None
     caras = {e['n']: caras_en(f'{d}/anim/e{e["n"]}.mp4', e['s0'], e['s0'] + (e['fin'] - e['ini']) * e['vel'], solo) for e in esc}
     # Dónde está el producto al empezar cada escena (09-Nov, cámara domo de VentiMaku 7714cd89): se mide antes de elegir
     # subtítulos y logo para que ninguna franja caiga sobre el producto ni el logo.
@@ -774,7 +808,7 @@ def main(d):
         cfg['cierre'] = {'palabras': pal,
                          'logo_anim': marca.get('logo_anim') or ['ondas', 'foco', 'carta', 'sello', 'glitch', 'cortina', 'trazo'][sum(map(ord, os.path.basename(os.path.normpath(d)))) % 7]}
     json.dump(cfg, open(f'{D}/config.json', 'w', encoding='utf8'), ensure_ascii=False, indent=1)
-    shutil.copy(f'{AQUI}/../{marca["plantilla"]}', f'{D}/build.mjs')
+    shutil.copy(f'{AQUI}/../{marca.get("plantilla") or "montaje/build-vq.mjs"}', f'{D}/build.mjs')
     # Identidad de la esencia (Diego, 30-Oct): el color principal y el de acento que cargó la marca mandan sobre el color
     # medido del logo; el principal solo si el blanco encima se lee (contraste >= 3, texto grande).
     es = pedido.get('esencia') or {}
