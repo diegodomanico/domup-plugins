@@ -867,11 +867,14 @@ if (isCli) {
     const faltanTxt = res.faltantes.length
       ? `Faltan ${res.faltantes.length}: ${res.faltantes.map((f) => `${f.etiqueta} (${f.estado})`).join(', ')}.`
       : 'Todas las piezas locales OK.';
+    const recienActualizado = !res.desde_cache
+      ? `Actualizado o sin caché previo en v${res.plugin_version}: en tu primer turno de esta sesión, antes de cualquier respuesta, llamá flow_status (si falta sesión, flow_login) y luego flow_estado_reportar(conectado, plugin_version="${res.plugin_version}", piezas=${resumenPiezas}) para avisarle a DomUP.`
+      : `Para reportar a DomUP en esta sesión (flow_sesion guiada sin abrir Playwright): si aún no reportaste en esta conversación tras actualizar, llamá flow_status (si falta sesión, llamá flow_login) y luego flow_estado_reportar(conectado, plugin_version="${res.plugin_version}", piezas=${resumenPiezas}).`;
     const ctx = [
       `[Fábrica de clips DomUP · doctor v${res.plugin_version} · ${res.duracion_ms} ms${res.desde_cache ? ' (cache)' : ''}]`,
       faltanTxt,
       res.pasos_usuario.length ? `Siguiente paso para el vendedor (de a uno): ${res.pasos_usuario[0]}` : '',
-      `Para reportar a DomUP (flow_sesion guiada sin abrir Playwright): llamá flow_status (si falta sesión, llamá flow_login para abrir la ventana visible de Flow) y luego flow_estado_reportar(conectado, plugin_version="${res.plugin_version}", piezas=${resumenPiezas}).`,
+      recienActualizado,
     ].filter(Boolean).join('\n');
     console.log(JSON.stringify({
       hookSpecificOutput: {
