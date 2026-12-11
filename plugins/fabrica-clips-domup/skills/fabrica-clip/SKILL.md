@@ -54,11 +54,21 @@ En el mismo `clip-<item>/config.json`, apenas arranca el clip (si todavía no ex
 
 ## Paso 1 · Elegir publicación (si el vendedor no pasó una) y pedir la receta
 
-Si el vendedor pide elegir la publicación «más relevante sin clip», llamá a `clips_estado(cust_id?)` y elegí de **`candidatas_sin_clip.items`**: ya viene filtrada **excluyendo publicaciones con 0 ventas** y ordenada por **ventas de los últimos 30 días y visitas de los últimos 30 días** (nunca propongas una publicación con 0 ventas salvo que toda la cuenta tenga 0 ventas).
+Si el vendedor pide continuar un clip pendiente o pasado a su fábrica propia, llamá a `clips_estado(cust_id?)` y revisá **`clips_para_continuar`** (muestra los clips con `en_fabrica_propia` y el paso desde donde siguen; si algún clip tiene una entrega en `pendientes_aprobar`, primero tiene que decidir el vendedor en `domup.app/clips` / `clip_decidir`). Si el vendedor pide elegir la publicación «más relevante sin clip», llamá a `clips_estado(cust_id?)` y elegí de **`candidatas_sin_clip.items`**: ya viene filtrada **excluyendo publicaciones con 0 ventas** y ordenada por **ventas de los últimos 30 días y visitas de los últimos 30 días** (nunca propongas una publicación con 0 ventas salvo que toda la cuenta tenga 0 ventas).
 
-Llamá `clip_receta(item_id, cust_id, clip_ref)`. Es la fuente de verdad: trae los 6 bloques de la receta vigente (guion, candado de producto, storyboard, prompts de Flow, montaje y controles), el producto con sus fotos reales y atributos verificados, la marca de terceros que no se puede usar, el elenco con retratos, semillas y `voz_id`, las 2 locaciones con sus 3 placas y su `lock_en`, el vestuario y el logo. Si la receta avisa que el setup no está completo, frená y guiá a completarlo antes de seguir.
+Llamá `clip_receta(item_id, cust_id, clip_ref)`. Es la fuente de verdad: trae los 6 bloques de la receta vigente (guion, candado de producto, storyboard, prompts de Flow, montaje y controles), el producto con sus fotos reales y atributos verificados, la marca de terceros que no se puede usar, el elenco con retratos, semillas y `voz_id`, las 2 locaciones con sus 3 placas y su `lock_en`, el vestuario y el logo. Si la receta avisa que el setup no está completo (`aviso_setup.listo === false`), frená y guiá a completarlo antes de seguir (salvo cuando ya hay `pedido_existente` en paso intermedio y solo faltan campos informativos de esencia que no bloquean continuar).
 
 Guardá todo en una carpeta de trabajo de la sesión (`clip-<item>/`) con un `pedido.json` armado desde la receta: es el PEDIDO que esperan las consignas de las otras habilidades.
+
+### Si `clip_receta` devuelve `pedido_existente` (continuar desde donde quedó)
+
+1. Revisá `pedido_existente.esperando_aprobacion_vendedor` y `pedido_existente.entrega_pendiente`: si hay una entrega en `para_aprobar`, frená en ese pedido y avisale al vendedor que primero decida en `domup.app/clips` (o aprobala con `clip_decidir`).
+2. Si `pedido_existente.guion_aprobado` viene cargado (trae `titulo`, `hook`, `gancho`, `escenas` y `personajes` del guion elegido, sin usar texto genérico): guardalo directo en `clip-<item>/guion.json` / `clip-<item>/guiones.json` y **no** regeneres ni vuelvas a pedir aprobación del guion.
+3. Si `pedido_existente.storyboard_aprobado` viene cargado: bajá **todos** los archivos de `storyboard_aprobado.archivos` usando sus `url_firmada` (`storyboard.jpg` y todos los `cuadro-1.png`..`cuadro-N.png` que vengan, pueden ser 6 u 8 cuadros) a `clip-<item>/paneles/`, verificá que ninguno quedó vacío y **no** regeneres el storyboard.
+4. Arrancá directo desde `pedido_existente.paso_desde`:
+   - `buscando` (`paso_desde = "guion"`) → paso 1 (`guion-viral`).
+   - `storyboard` (con `guion_aprobado`, sin `storyboard_aprobado`) → subí la hoja de 8 vistas del elenco (`perfil-completo-avatar`, usando `hoja_url_firmada` de `clip_receta`) y pasá directo al paso 3 (`storyboard-flow`) usando `guion_aprobado`.
+   - `animacion` (con `guion_aprobado` y `storyboard_aprobado`) → subí los cuadros bajados a Flow y pasá directo al paso 4 (`animacion-flow`), seguido de `voces-elevenlabs`, `montaje-clip`, `galeria-desde-clip` y `subir-fotos-publicacion`.
 
 ## Paso 2 · Los 8 pasos, en orden, con su puerta
 

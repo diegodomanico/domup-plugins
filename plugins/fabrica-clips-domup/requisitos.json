@@ -1,4 +1,4 @@
 {
-  "version_minima": "1.261208.1180",
-  "motivo": "Zonas seguras del visor fullscreen de Mercado Libre (9:20: 12% lateral, 14% arriba, 25% abajo) en carátula, montaje, placa final y controles (CLIPS-C114)"
+  "version_minima": "1.261211.210",
+  "motivo": "Continuar pedidos pasados a fábrica propia desde el paso donde quedaron usando pedido_existente en clip_receta y clips_para_continuar en clips_estado (CLIPS-C127)"
 }
