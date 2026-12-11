@@ -160109,12 +160109,12 @@ var request2 = import_index.default.request;
 var _electron = import_index.default._electron;
 var _android = import_index.default._android;
 
-// ../AppData/Local/Temp/flow-bundle-stage-ddp2ce/browser.js
+// ../AppData/Local/Temp/flow-bundle-stage-KLKEqQ/browser.js
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { mkdirSync as mkdirSync2 } from "node:fs";
+import { mkdirSync } from "node:fs";
 
-// ../AppData/Local/Temp/flow-bundle-stage-ddp2ce/bridge.js
+// ../AppData/Local/Temp/flow-bundle-stage-KLKEqQ/bridge.js
 var BRIDGE_JS = String.raw`
 (() => {
   if (window.__flowMcp && window.__flowMcp.version === 3) return 'present';
@@ -160177,7 +160177,7 @@ var BRIDGE_JS = String.raw`
 })()
 `;
 
-// ../AppData/Local/Temp/flow-bundle-stage-ddp2ce/browser.js
+// ../AppData/Local/Temp/flow-bundle-stage-KLKEqQ/browser.js
 var FLOW_ORIGIN = "https://flow.google.com";
 function optionsFromEnv() {
   const profileDir2 = process.env.FLOW_PROFILE_DIR || join(homedir(), ".google-flow-mcp", "profile");
@@ -160224,7 +160224,7 @@ var FlowBrowser = class {
     } else {
       await this.close();
       const opts = { ...this.opts, headless: false };
-      mkdirSync2(opts.profileDir, { recursive: true });
+      mkdirSync(opts.profileDir, { recursive: true });
       const ctx = await this.chromiumImpl.launchPersistentContext(opts.profileDir, {
         channel: opts.executablePath ? void 0 : opts.channel,
         executablePath: opts.executablePath,
@@ -160256,7 +160256,7 @@ var FlowBrowser = class {
       this.browser = await this.chromiumImpl.connectOverCDP(this.opts.cdpUrl);
       this.context = this.browser.contexts()[0] ?? await this.browser.newContext();
     } else {
-      mkdirSync2(this.opts.profileDir, { recursive: true });
+      mkdirSync(this.opts.profileDir, { recursive: true });
       const ctx = await this.chromiumImpl.launchPersistentContext(this.opts.profileDir, {
         channel: this.opts.executablePath ? void 0 : this.opts.channel,
         executablePath: this.opts.executablePath,
@@ -160345,8 +160345,8 @@ var FlowBrowser = class {
   }
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-ddp2ce/ui.js
-import { mkdirSync as mkdirSync3, writeFileSync } from "node:fs";
+// ../AppData/Local/Temp/flow-bundle-stage-KLKEqQ/ui.js
+import { mkdirSync as mkdirSync2, writeFileSync } from "node:fs";
 import { homedir as homedir2 } from "node:os";
 import { join as join2 } from "node:path";
 var GEN_RPCS = /rpcids=(MZZa6b|YhhmEf|eb1hJf|nprQif|jIps6|fZytfe|ogiZ0b)\b/;
@@ -160405,6 +160405,9 @@ function parseStream(text2) {
   return out;
 }
 var esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function normalizeImageModelName(raw) {
+  return String(raw ?? "").replace(/^(?:volume_up\s*)?(?:🍌\s*)?/i, "").replace(/\s+Leaving\s+.+$/i, "").replace(/\s+arrow_drop_down$/i, "").replace(/\s+/g, " ").trim();
+}
 var FlowUi = class {
   page;
   lastAnnouncement = null;
@@ -160841,7 +160844,7 @@ var FlowUi = class {
   async saveFailureScreenshot(prefijo) {
     try {
       const dir = join2(homedir2(), ".google-flow-mcp", "capturas");
-      mkdirSync3(dir, { recursive: true });
+      mkdirSync2(dir, { recursive: true });
       const nombre = `${prefijo}-${(/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-")}.png`;
       writeFileSync(join2(dir, nombre), await this.page.screenshot({ type: "png" }));
       return nombre;
@@ -160949,9 +160952,18 @@ var FlowUi = class {
   menuOpen() {
     return this.page.getByText(/Generating will use \d+ credits?/).first();
   }
+  async dismissChangelogModal() {
+    const dlgBtn = this.page.locator(".cdk-overlay-container .change-log-modal-actions button, .cdk-overlay-container mat-dialog-actions button").first();
+    if (await dlgBtn.isVisible().catch(() => false)) {
+      await dlgBtn.click({ force: true }).catch(() => {
+      });
+      await this.page.waitForTimeout(300);
+    }
+  }
   async openSettings() {
     if (await this.menuOpen().isVisible().catch(() => false))
       return;
+    await this.dismissChangelogModal();
     const c = await this.tagComposer();
     await c.locator('button[aria-label="Settings trigger"]').click();
     await this.menuOpen().waitFor({ state: "visible", timeout: 5e3 }).catch(() => {
@@ -160966,6 +160978,7 @@ var FlowUi = class {
     });
   }
   async dismissOverlayBackdrop() {
+    await this.dismissChangelogModal();
     const bd = this.page.locator(".cdk-overlay-backdrop-showing");
     if (await bd.count().catch(() => 0) > 0) {
       await this.page.keyboard.press("Escape").catch(() => {
@@ -161197,6 +161210,10 @@ var FlowUi = class {
   }
   /** Apply settings and return Flow's own credit quote (retries once if overlay/UI intercepts). */
   async configure(s) {
+    const res = await this.configureWithMeta(s);
+    return res.quote;
+  }
+  async configureWithMeta(s) {
     await this.dismissFlowAnnouncements();
     try {
       return await this.configureOnce(s);
@@ -161212,6 +161229,82 @@ var FlowUi = class {
       await this.page.waitForTimeout(400);
       return await this.configureOnce(s);
     }
+  }
+  async readModelDropdownTrigger() {
+    const modelTrigByAria = this.page.locator('.cdk-overlay-pane button[aria-label="Select model family"]').first();
+    return await modelTrigByAria.isVisible().catch(() => false) ? modelTrigByAria : this.page.locator('.cdk-overlay-pane button:not(.aspect-ratio-menu-trigger):not([aria-label^="Aspect ratio:"])').filter({ hasText: /arrow_drop_down/ }).first();
+  }
+  async readCurrentImagePaneCapabilities() {
+    return this.page.evaluate(() => {
+      const radios = [...document.querySelectorAll('.cdk-overlay-pane button[role="radio"]')];
+      const texts = radios.map((b) => (b.textContent || "").replace(/\s+/g, " ").trim());
+      const resolutions = texts.filter((t) => /^(?:1k|2k|4k)$/i.test(t)).map((t) => t.toLowerCase());
+      const thinking_levels = texts.filter((t) => /^(?:Low|Medium|High)$/i.test(t));
+      const checkedRes = radios.find((b) => /^(?:1k|2k|4k)$/i.test((b.textContent || "").trim()) && b.getAttribute("aria-checked") === "true");
+      const checkedThink = radios.find((b) => /^(?:Low|Medium|High)$/i.test((b.textContent || "").trim()) && b.getAttribute("aria-checked") === "true");
+      return {
+        resolutions,
+        thinking_levels,
+        checkedResolution: checkedRes ? (checkedRes.textContent || "").trim().toLowerCase() : null,
+        checkedThinking: checkedThink ? (checkedThink.textContent || "").trim() : null
+      };
+    });
+  }
+  /** Inspect all image models visible in Flow's Image settings dropdown along with credit cost. */
+  async listImageModels() {
+    await this.openSettings();
+    await this.clickText("^image Image$", "image");
+    await this.page.waitForTimeout(350);
+    const trig = await this.readModelDropdownTrigger();
+    const currentRaw = await trig.innerText().catch(() => "") || "";
+    const currentDefault = currentRaw ? normalizeImageModelName(currentRaw) : null;
+    if (!await trig.isVisible().catch(() => false)) {
+      await this.closeSettings().catch(() => {
+      });
+      return { models: [], currentDefault };
+    }
+    if (await this.page.locator(".cdk-overlay-pane").count().catch(() => 0) > 1) {
+      await this.dismissOverlayBackdrop();
+    }
+    await trig.click({ force: true });
+    await this.page.waitForTimeout(450);
+    const optTexts = await this.page.evaluate(() => [...document.querySelectorAll('.cdk-overlay-pane [role="option"], .cdk-overlay-pane [role="menuitem"], .cdk-overlay-pane mat-option')].map((el) => (el.textContent || "").replace(/\s+/g, " ").trim()).filter(Boolean));
+    await this.page.keyboard.press("Escape").catch(() => {
+    });
+    await this.page.waitForTimeout(250);
+    const models = [];
+    for (const raw of optTexts) {
+      const cleanName = normalizeImageModelName(raw);
+      if (!cleanName)
+        continue;
+      const t = await this.readModelDropdownTrigger();
+      await t.click({ force: true });
+      await this.page.waitForTimeout(350);
+      await this.clickText(`^(?:volume_up )?(?:\u{1F34C} )?${esc(cleanName)}(?:\\s+Leaving\\b.*)?$`, `model "${cleanName}"`, false, true);
+      await this.page.waitForTimeout(450);
+      const quote5 = await this.readQuote();
+      const caps = await this.readCurrentImagePaneCapabilities().catch(() => ({ resolutions: [], thinking_levels: [], checkedResolution: null, checkedThinking: null }));
+      models.push({
+        name: cleanName,
+        raw,
+        credits: typeof quote5 === "number" ? quote5 : null,
+        resolutions: caps.resolutions,
+        thinking_levels: caps.thinking_levels
+      });
+    }
+    if (currentDefault) {
+      const t = await this.readModelDropdownTrigger();
+      const afterRaw = normalizeImageModelName(await t.innerText().catch(() => "") || "");
+      if (afterRaw !== currentDefault) {
+        await t.click({ force: true });
+        await this.page.waitForTimeout(350);
+        await this.clickText(`^(?:volume_up )?(?:\u{1F34C} )?${esc(currentDefault)}(?:\\s+Leaving\\b.*)?$`, `restore "${currentDefault}"`, false, true);
+        await this.page.waitForTimeout(350);
+      }
+    }
+    await this.closeSettings().catch(() => {
+    });
+    return { models, currentDefault };
   }
   async configureOnce(s) {
     await this.openSettings();
@@ -161239,11 +161332,14 @@ var FlowUi = class {
         throw new UiError(`Flow no ofrece ${s.aspect} en el selector (build ${build}; opciones vistas: [${vistas}])`);
       }
     }
+    let effectiveModel = null;
+    let fallbackReason = null;
     if (s.model) {
-      const modelTrigByAria = this.page.locator('.cdk-overlay-pane button[aria-label="Select model family"]').first();
-      const modelTrig = await modelTrigByAria.isVisible().catch(() => false) ? modelTrigByAria : this.page.locator('.cdk-overlay-pane button:not(.aspect-ratio-menu-trigger):not([aria-label^="Aspect ratio:"])').filter({ hasText: /arrow_drop_down/ }).first();
+      const targetClean = normalizeImageModelName(s.model);
+      const modelTrig = await this.readModelDropdownTrigger();
       const current = await modelTrig.innerText().catch(() => "");
-      if (!current?.includes(s.model)) {
+      const currentClean = normalizeImageModelName(current);
+      if (!current?.includes(targetClean) && currentClean.toLowerCase() !== targetClean.toLowerCase()) {
         if (await this.page.locator(".cdk-overlay-pane").count().catch(() => 0) > 1) {
           await this.dismissOverlayBackdrop();
         }
@@ -161253,16 +161349,20 @@ var FlowUi = class {
         } else {
           await this.clickText("^(\u{1F34C} )?[A-Za-z].* arrow_drop_down$", "model menu", true, true);
         }
-        let okModel = await this.clickText(`^(volume_up )?(\u{1F34C} )?${esc(s.model)}$`, `model "${s.model}"`, false, true);
+        let okModel = await this.clickText(`^(?:volume_up )?(?:\u{1F34C} )?${esc(targetClean)}(?:\\s+Leaving\\b.*)?$`, `model "${targetClean}"`, false, true);
         let avail = [];
         if (!okModel) {
           avail = (await this.page.locator("[role=option], [role=menuitem], mat-option").allInnerTexts().catch(() => [])).map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean);
-          const omniVer = /^Omni\s+1\.\d+\s+Flash$/i.test(s.model);
-          const nanoVer = /^Nano Banana 2(?:\.\d+)?$/i.test(s.model);
-          const fallbackOpt = omniVer ? avail.find((x) => /^(?:volume_up )?(?:🍌 )?Omni\s+1\.\d+\s+Flash$/i.test(x)) : nanoVer ? avail.find((x) => /^(?:volume_up )?(?:🍌 )?Nano Banana 2(?:\.\d+)?$/i.test(x)) : void 0;
+          const omniVer = /^Omni\s+1\.\d+\s+Flash$/i.test(targetClean);
+          const nano3Ver = /^Nano Banana 3(?:\.\d+)?$/i.test(targetClean);
+          const nano2Ver = /^Nano Banana 2(?:\.\d+)?(?:\s*Lite)?$/i.test(targetClean);
+          const fallbackOpt = omniVer ? avail.find((x) => /^(?:volume_up )?(?:🍌 )?Omni\s+1\.\d+\s+Flash$/i.test(normalizeImageModelName(x))) : nano3Ver ? avail.find((x) => /^Nano Banana 3/i.test(normalizeImageModelName(x))) || avail.find((x) => /^Nano Banana 2(?:\.\d+)?$/i.test(normalizeImageModelName(x))) || avail.find((x) => /^Nano Banana 2\s*Lite$/i.test(normalizeImageModelName(x))) : nano2Ver ? avail.find((x) => /^Nano Banana 2(?:\.\d+)?$/i.test(normalizeImageModelName(x))) : void 0;
           if (fallbackOpt) {
-            const cleaned = fallbackOpt.replace(/^(?:volume_up )?(?:🍌 )?/, "");
-            okModel = await this.clickText(`^(volume_up )?(\u{1F34C} )?${esc(cleaned)}$`, `model "${cleaned}"`, false, true);
+            const cleaned = normalizeImageModelName(fallbackOpt);
+            okModel = await this.clickText(`^(?:volume_up )?(?:\u{1F34C} )?${esc(cleaned)}(?:\\s+Leaving\\b.*)?$`, `model "${cleaned}"`, false, true);
+            if (okModel && cleaned.toLowerCase() !== targetClean.toLowerCase()) {
+              fallbackReason = `"${targetClean}" no disponible; baj\xF3 a "${cleaned}"`;
+            }
           }
         }
         if (!okModel) {
@@ -161272,9 +161372,45 @@ var FlowUi = class {
         }
         await this.page.waitForTimeout(600);
       }
+      const afterTrigger = await this.readModelDropdownTrigger();
+      effectiveModel = normalizeImageModelName(await afterTrigger.innerText().catch(() => "") || targetClean);
+    } else if (s.kind === "image") {
+      const trig = await this.readModelDropdownTrigger();
+      const txt = await trig.innerText().catch(() => "");
+      effectiveModel = txt ? normalizeImageModelName(txt) : null;
     }
-    if (s.resolution)
-      await this.clickText(`^${esc(s.resolution)}$`, `resolution ${s.resolution} for ${s.model ?? "this model"}`);
+    let resolutionEffective = null;
+    if (s.resolution) {
+      if (s.kind === "image") {
+        const caps = await this.readCurrentImagePaneCapabilities().catch(() => ({ resolutions: [], checkedResolution: null }));
+        if (caps.resolutions.length > 0) {
+          const wantRes = s.resolution.toLowerCase();
+          const hasWanted = caps.resolutions.includes(wantRes);
+          if (hasWanted) {
+            await this.clickText(`^${esc(wantRes)}$`, `resolution ${wantRes} for ${effectiveModel ?? s.model ?? "this model"}`, false);
+            await this.page.waitForTimeout(250);
+          }
+          const afterCaps = await this.readCurrentImagePaneCapabilities().catch(() => ({ checkedResolution: null }));
+          resolutionEffective = afterCaps.checkedResolution ?? (hasWanted ? wantRes : caps.checkedResolution);
+        }
+      } else {
+        await this.clickText(`^${esc(s.resolution)}$`, `resolution ${s.resolution} for ${s.model ?? "this model"}`);
+        resolutionEffective = s.resolution;
+      }
+    } else if (s.kind === "image") {
+      const caps = await this.readCurrentImagePaneCapabilities().catch(() => ({ checkedResolution: null }));
+      resolutionEffective = caps.checkedResolution;
+    }
+    let thinkingEffective = null;
+    if (s.kind === "image") {
+      if (s.thinkingLevel) {
+        const clickedThink = await this.clickText(`^${esc(s.thinkingLevel)}$`, `thinking ${s.thinkingLevel}`, false);
+        if (clickedThink)
+          await this.page.waitForTimeout(200);
+      }
+      const caps = await this.readCurrentImagePaneCapabilities().catch(() => ({ checkedThinking: null }));
+      thinkingEffective = caps.checkedThinking;
+    }
     if (s.durationSec) {
       const pillOk = await this.clickText(`^${s.durationSec}s$`, `${s.durationSec}s duration for ${s.model ?? "this model"}`, false);
       if (!pillOk) {
@@ -161305,7 +161441,7 @@ var FlowUi = class {
     await this.page.waitForTimeout(500);
     const quote5 = await this.readQuote();
     await this.closeSettings();
-    return quote5;
+    return { quote: quote5, effectiveModel, resolutionEffective, thinkingEffective, fallbackReason };
   }
   // ------------------------------------------------------------------ ingredients
   /**
@@ -161551,13 +161687,13 @@ var FlowUi = class {
   }
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-ddp2ce/flow.js
-import { appendFileSync, copyFileSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
-import { tmpdir as tmpdir2 } from "node:os";
+// ../AppData/Local/Temp/flow-bundle-stage-KLKEqQ/flow.js
+import { appendFileSync, copyFileSync, mkdirSync as mkdirSync4, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync as writeFileSync3 } from "node:fs";
+import { homedir as homedir4, tmpdir as tmpdir2 } from "node:os";
 import { basename, extname, join as join4, resolve as resolve2 } from "node:path";
 
-// ../AppData/Local/Temp/flow-bundle-stage-ddp2ce/export.js
-import { mkdirSync as mkdirSync4, createWriteStream, writeFileSync as writeFileSync2 } from "node:fs";
+// ../AppData/Local/Temp/flow-bundle-stage-KLKEqQ/export.js
+import { mkdirSync as mkdirSync3, createWriteStream, writeFileSync as writeFileSync2 } from "node:fs";
 import { join as join3, resolve } from "node:path";
 import { homedir as homedir3, tmpdir } from "node:os";
 import { Readable } from "node:stream";
@@ -161565,7 +161701,7 @@ import { pipeline as pipeline2 } from "node:stream/promises";
 var defaultOutDir = () => process.env.FLOW_OUTPUT_DIR || join3(homedir3(), "FlowExports");
 async function downloadTo(url, fileName, outDir, opts) {
   const dir = resolve(outDir ?? defaultOutDir());
-  mkdirSync4(dir, { recursive: true });
+  mkdirSync3(dir, { recursive: true });
   const path = join3(dir, fileName);
   const fetchFn = opts?.fetchImpl ?? fetch;
   const timeoutMs = opts?.timeoutMs ?? 3e4;
@@ -161592,7 +161728,7 @@ async function downloadTo(url, fileName, outDir, opts) {
   throw lastErr instanceof Error ? lastErr : new Error(String(lastErr || "Download failed"));
 }
 
-// ../AppData/Local/Temp/flow-bundle-stage-ddp2ce/protocol.js
+// ../AppData/Local/Temp/flow-bundle-stage-KLKEqQ/protocol.js
 var RPC = {
   // projects
   listProjects: "UpteDb",
@@ -162005,7 +162141,7 @@ function extractA2uiText(raw) {
   return [...new Set(out)].join("\n");
 }
 
-// ../AppData/Local/Temp/flow-bundle-stage-ddp2ce/flow.js
+// ../AppData/Local/Temp/flow-bundle-stage-KLKEqQ/flow.js
 var MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 var VALID_UPLOAD_EXT = /* @__PURE__ */ new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
 var FlowError = class extends Error {
@@ -162049,7 +162185,7 @@ function imagenes24h() {
 }
 function anotarImagenes(n, extra = {}) {
   try {
-    mkdirSync(DIR_CONTADOR, { recursive: true }), appendFileSync(rutaContador(), JSON.stringify({ t: Date.now(), n, ...extra }) + "\n");
+    mkdirSync4(DIR_CONTADOR, { recursive: true }), appendFileSync(rutaContador(), JSON.stringify({ t: Date.now(), n, ...extra }) + "\n");
   } catch {
   }
 }
@@ -162359,9 +162495,83 @@ function describeError(e) {
   return `Flow error ${s}`;
 }
 var uiQueue = Promise.resolve();
+var IMAGE_MODEL_PRIORITY = [
+  /^Nano Banana 3(?:\b|$)/i,
+  /^Nano Banana 2\.1$/i,
+  /^Nano Banana 2(?:\.\d+)?$/i,
+  /^Nano Banana 2\s*Lite$/i,
+  /^Nano Banana Pro$/i
+];
+function imageModelPriorityRank(name) {
+  const clean = normalizeImageModelName(name);
+  const idx = IMAGE_MODEL_PRIORITY.findIndex((re2) => re2.test(clean));
+  return idx === -1 ? 99 : idx;
+}
+function pickBestFreeImageModel(models, preferredModel, allowPaid = false) {
+  const list = Array.isArray(models) ? models : [];
+  const pref = typeof preferredModel === "string" ? preferredModel.trim() : "";
+  const wantAuto = !pref || pref.toLowerCase() === "auto";
+  const freeSorted = [...list].filter((m) => m.credits === 0 || m.credits === null).sort((a, b) => imageModelPriorityRank(a.name) - imageModelPriorityRank(b.name));
+  const bestFree = freeSorted[0] ?? null;
+  if (!list.length) {
+    return {
+      model: wantAuto ? null : normalizeImageModelName(pref),
+      credits: null,
+      fallback: false,
+      fallbackReason: null
+    };
+  }
+  if (!wantAuto) {
+    const cleanPref = normalizeImageModelName(pref);
+    const prefLower = cleanPref.toLowerCase();
+    const isVerWildcard2 = /^Nano Banana 2\.x$/i.test(cleanPref);
+    const match = list.find((m) => normalizeImageModelName(m.name).toLowerCase() === prefLower) ?? (isVerWildcard2 ? freeSorted.find((m) => /^Nano Banana 2(?:\.\d+)?$/i.test(normalizeImageModelName(m.name))) ?? list.find((m) => /^Nano Banana 2(?:\.\d+)?$/i.test(normalizeImageModelName(m.name))) : void 0);
+    if (match) {
+      const cost = match.credits ?? 0;
+      if (cost === 0 || allowPaid) {
+        return { model: match.name, credits: match.credits, fallback: false, fallbackReason: null };
+      }
+      if (bestFree) {
+        return {
+          model: bestFree.name,
+          credits: bestFree.credits,
+          fallback: true,
+          fallbackReason: `"${match.name}" cuesta ${cost} cr\xE9ditos (> 0) sin autorizaci\xF3n; baj\xF3 a "${bestFree.name}".`
+        };
+      }
+      return {
+        model: null,
+        credits: match.credits,
+        fallback: false,
+        fallbackReason: `"${match.name}" cuesta ${cost} cr\xE9ditos (> 0) y no hay modelo de 0 cr\xE9ditos disponible.`
+      };
+    }
+    if (bestFree) {
+      return {
+        model: bestFree.name,
+        credits: bestFree.credits,
+        fallback: true,
+        fallbackReason: `"${cleanPref}" no disponible en esta cuenta; baj\xF3 a "${bestFree.name}".`
+      };
+    }
+    return {
+      model: null,
+      credits: null,
+      fallback: false,
+      fallbackReason: `"${cleanPref}" no disponible y no hay modelos de imagen gratis detectados.`
+    };
+  }
+  return {
+    model: bestFree?.name ?? null,
+    credits: bestFree?.credits ?? null,
+    fallback: false,
+    fallbackReason: null
+  };
+}
 var FlowClient = class {
   browser;
   modelCache;
+  imageModelCache;
   constructor(browser) {
     this.browser = browser;
   }
@@ -162498,6 +162708,51 @@ var FlowClient = class {
     const d = await this.rpc(RPC.getCredits, []);
     return typeof d?.[0] === "number" ? d[0] : void 0;
   }
+  async listImageModels(projectId, refresh = false) {
+    if (!refresh && this.imageModelCache && Date.now() - this.imageModelCache.at < 10 * 6e4) {
+      return {
+        models: this.imageModelCache.models,
+        current_default: this.imageModelCache.currentDefault,
+        recommended_free: this.imageModelCache.recommendedFree
+      };
+    }
+    let pid = projectId;
+    if (!pid) {
+      const projs = await this.listProjects();
+      pid = projs[0]?.id;
+    }
+    if (!pid) {
+      return { models: [], current_default: null, recommended_free: null };
+    }
+    const { models, currentDefault } = await this.withUi(async (ui) => {
+      await ui.openProject(pid);
+      await ui.setMode("manual");
+      return ui.listImageModels();
+    });
+    const best = pickBestFreeImageModel(models, "auto", false);
+    this.imageModelCache = {
+      at: Date.now(),
+      models,
+      currentDefault,
+      recommendedFree: best.model
+    };
+    try {
+      const estadoDir = join4(homedir4(), ".google-flow-mcp");
+      mkdirSync4(estadoDir, { recursive: true });
+      writeFileSync3(join4(estadoDir, "modelo-imagen-estado.json"), JSON.stringify({
+        current_default: currentDefault,
+        recommended_free: best.model,
+        models,
+        updated_at: (/* @__PURE__ */ new Date()).toISOString()
+      }, null, 2) + "\n", "utf8");
+    } catch {
+    }
+    return {
+      models,
+      current_default: currentDefault,
+      recommended_free: best.model
+    };
+  }
   async models(refresh = false) {
     if (!refresh && this.modelCache && Date.now() - this.modelCache.at < 10 * 6e4)
       return this.modelCache.models;
@@ -162598,6 +162853,8 @@ var FlowClient = class {
   }
   // -------------------------------------------------------------- names for UI selection
   async ingredientNames(projectId, ids) {
+    if (!ids.characterIds?.length && !ids.imageIds?.length && !ids.videoIds?.length)
+      return [];
     const c = await this.contents(projectId);
     const out = [];
     for (const id of ids.characterIds ?? []) {
@@ -162628,13 +162885,30 @@ var FlowClient = class {
     if (usadas + o.count > TOPE_IMAGENES) {
       throw new FlowError(`Tope propio de im\xE1genes de Flow: ${usadas} en las \xFAltimas 24 h (tope ${TOPE_IMAGENES}). CUPO_PROPIO_IMAGENES: no se genera para no agotar el cupo diario.`);
     }
+    const listed = await this.listImageModels(o.projectId, false).catch(() => ({ models: [], current_default: null, recommended_free: null }));
+    const selection = pickBestFreeImageModel(listed.models, o.model, Boolean(o.allowPaidModel));
+    if (selection.model === null && selection.fallbackReason) {
+      throw new FlowError(selection.fallbackReason);
+    }
+    const targetModel = selection.model ?? (o.model && o.model.toLowerCase() !== "auto" ? normalizeImageModelName(o.model) : void 0);
     const ingredients = await this.ingredientNames(o.projectId, { characterIds: o.characterIds, imageIds: o.referenceMediaIds });
     return this.withUi(async (ui) => {
       try {
         await ui.openProject(o.projectId);
         await ui.setMode("manual");
         await ui.clearPrompt();
-        await ui.configure({ kind: "image", aspect: o.aspect, count: o.count, model: o.model });
+        const meta = await ui.configureWithMeta({
+          kind: "image",
+          aspect: o.aspect,
+          count: o.count,
+          model: targetModel,
+          resolution: o.resolution ?? "2k",
+          thinkingLevel: o.thinkingLevel,
+          allowPaidModel: o.allowPaidModel
+        });
+        if (typeof meta.quote === "number" && meta.quote > 0 && !o.allowPaidModel) {
+          throw new FlowError(`Generaci\xF3n frenada: "${meta.effectiveModel ?? targetModel ?? "modelo actual"}" cotiz\xF3 ${meta.quote} cr\xE9ditos (> 0) sin autorizaci\xF3n expl\xEDcita.`);
+        }
         for (const i of ingredients)
           await ui.addIngredient(i.name, i.kind);
         await ui.typePrompt(o.prompt);
@@ -162643,26 +162917,35 @@ var FlowClient = class {
           const d = describeError(res.error);
           if (/QUOTA/.test(d)) {
             const u = imagenes24h();
-            anotarImagenes(0, { cupo_flow: true, usadas_24h: u });
+            anotarImagenes(0, { cupo_flow: true, usadas_24h: u, model: meta.effectiveModel ?? targetModel ?? null });
             throw new FlowError(`${d} (llev\xE1bamos ${u} im\xE1genes en 24 h)`);
           }
           throw new FlowError(d);
         }
-        anotarImagenes(o.count);
+        const modelUsed = meta.effectiveModel ?? targetModel ?? null;
+        const resolutionUsed = meta.resolutionEffective ?? null;
+        const fallbackReason = selection.fallbackReason ?? meta.fallbackReason ?? null;
+        anotarImagenes(o.count, { model: modelUsed, resolution: resolutionUsed });
         ultimaImagenGeneradaAt = Date.now();
-        return parseGeneratedImages(res.data);
+        return parseGeneratedImages(res.data).map((m) => ({
+          ...m,
+          model_used: modelUsed,
+          resolution: resolutionUsed,
+          ...fallbackReason ? { fallback_reason: fallbackReason } : {}
+        }));
       } catch (err) {
         if (!(err instanceof NoManualComposerError))
           throw err;
-        const cap = 5;
+        const cap = o.allowPaidModel ? 5 : 0;
         const conocidos = new Set((await this.contents(o.projectId).catch(() => ({ media: [] }))).media.map((x) => x.mediaId));
         await ui.startNewAgentSession();
         await ui.setMode("agent");
         await ui.clearPrompt(true);
         for (const i of ingredients)
           await ui.addIngredient(i.name, i.kind, true);
-        const modelLabel = o.model ?? "Nano Banana 2.1";
-        const msg = `Generate ${o.count} image(s) (NOT video) in aspect ratio ${o.aspect} using ${modelLabel} from the attached references. Prompt: ${o.prompt}`;
+        const modelLabel = targetModel ?? listed.recommended_free ?? "Nano Banana 3";
+        const resSuffix = o.resolution ?? "2k" ? ` at ${o.resolution ?? "2k"} resolution` : "";
+        const msg = `Generate ${o.count} image(s) (NOT video) in aspect ratio ${o.aspect}${resSuffix} using ${modelLabel} from the attached references. Prompt: ${o.prompt}`;
         await ui.typePrompt(msg, true);
         const generatedIds = [];
         const firstTurn = parseAgentChunks(await ui.submitAgentTurn());
@@ -162693,9 +162976,15 @@ var FlowClient = class {
         if (!generatedIds.length)
           throw err;
         const wfs = await this.workflowIdsFor(o.projectId, generatedIds).catch(() => []);
-        anotarImagenes(generatedIds.length);
+        anotarImagenes(generatedIds.length, { model: modelLabel, resolution: o.resolution ?? "2k", agent: true });
         ultimaImagenGeneradaAt = Date.now();
-        return generatedIds.map((mediaId, idx) => ({ mediaId, workflowId: wfs[idx] }));
+        return generatedIds.map((mediaId, idx) => ({
+          mediaId,
+          workflowId: wfs[idx],
+          model_used: modelLabel,
+          resolution: o.resolution ?? "2k",
+          ...selection.fallbackReason ? { fallback_reason: selection.fallbackReason } : {}
+        }));
       }
     });
   }
@@ -162716,6 +163005,9 @@ var FlowClient = class {
         aspect: o.aspect,
         count: o.count,
         model: o.model,
+        resolution: o.resolution,
+        thinkingLevel: o.thinkingLevel,
+        allowPaidModel: o.allowPaidModel,
         referenceMediaIds,
         characterIds
       })
@@ -163112,6 +163404,7 @@ export {
   FlowClient,
   FlowError,
   FlowUi,
+  IMAGE_MODEL_PRIORITY,
   TOPE_REINTENTOS_UNSAFE,
   VARIANTES_DESCARTE_UNSAFE,
   _android,
@@ -163123,9 +163416,12 @@ export {
   errors,
   extraerCodigoFlow,
   firefox,
+  imageModelPriorityRank,
   imagenes24h,
   motivoLegibleFlow,
+  normalizeImageModelName,
   optionsFromEnv,
+  pickBestFreeImageModel,
   request2 as request,
   sanitizarPromptInglesD1,
   selectors,

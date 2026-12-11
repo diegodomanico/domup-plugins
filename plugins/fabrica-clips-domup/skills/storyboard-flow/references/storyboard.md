@@ -47,6 +47,7 @@ medidas pésimas, tres productos distintos, sin la fila de 3 ángulos y sin revi
      lienzo: cada cuadro se genera directo en alta (768x1376) con su placa (la que declara "placa"), las 3 fotos del producto,
      las vistas de la hoja de personaje y el bloque PRODUCTO + SCALE LOCK en el prompt. La placa ya fija el lugar y la hoja la
      gente; el lienzo inventaba la distribución del cuarto y el cuadro quedaba entre las dos. Lo que sigue vale solo sin sets.
+   - **Modelo y resolución por cuenta (CLIPS-C118)**: al llamar a `mcp__domup-flow__flow_generate_image` pasá SIEMPRE `model: "{{MODELO_IMAGEN}}"` (con `"auto"`, Flow elige el mejor modelo sin costo del plan: `Nano Banana 3 → 2.1`, o el preferido de la cuenta con fallback seguro sin frenar) y `resolution: "2k"`. Anotá `model_used` y `resolution` devueltos para cada cuadro en `paneles/manifest.json`.
    - Generá UN lienzo con todos los cuadros del plan (3 columnas x 2 filas si son 6; 4x2 si un pedido de antes del 24-Nov trae 8; cada cuadro 9:16) en una sola imagen, con un bloque
      PRODUCTO (copia ultra estricta de las 3 fotos, partes y colores) y un bloque SCALE LOCK (las frases de medidas.md,
      idénticas en cada cuadro), como en scripts/2-lienzo.mjs. Después recreá cada cuadro en alta (768x1376) usando el
@@ -113,7 +114,7 @@ medidas pésimas, tres productos distintos, sin la fila de 3 ángulos y sin revi
      color, diseño o tamaño, regenerá ese cuadro.
 
 4. SALIDA
-   - paneles/manifest.json: [{"cuadro":1,"archivo":"paneles/c1-<algo>.png","mediaId":"<id de Flow>","prompt":"<prompt>",
+   - paneles/manifest.json: [{"cuadro":1,"archivo":"paneles/c1-<algo>.png","mediaId":"<id de Flow>","modelo":"<model_used de Flow>","resolucion":"<resolution de Flow>","prompt":"<prompt>",
      "personajes":[{"slot":"<slot>","retrato":"<ruta del retrato>"}],"texto":"<qué pasa y qué se dice>",
      "medida":{"caja":[x_izq,y_arriba,x_der,y_abajo],"dims_cm":[<las medidas reales del producto, las mismas en todos los
      cuadros>],"persona":"adulto|nene7","x_cara":<x de la cara de quien lo sostiene>} o null}]

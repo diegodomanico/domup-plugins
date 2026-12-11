@@ -27,7 +27,7 @@ muestra. El elenco y los lugares salen de plan.json ("personajes", "sets_usados"
 
 MÉTODO: el mismo del storyboard (skill shorts-mtl y ~/domup-app/docs/videos/ESTANDAR_VIDEOS_PRODUCTO.md, leelos antes):
 SUBIR LAS REFERENCIAS: usá `flow_upload_image({ project_id, paths, names })` del conector `domup-flow` (sube en el mismo navegador del conector, hasta 20 imágenes por llamada, sin cerrar Chrome ni correr comandos de terminal).
-Flow en modo MANUAL, nunca el agente; imágenes subidas con nombre ÚNICO (prefijo fotos-<id del pedido>).
+Flow en modo MANUAL, nunca el agente; imágenes subidas con nombre ÚNICO (prefijo fotos-<id del pedido>). En `mcp__domup-flow__flow_generate_image` pasá SIEMPRE `model: "{{MODELO_IMAGEN}}"` y `resolution: "2k"`, y guardá `model_used` + `resolution` reales en cada entrada de `carrusel.json`.
    REGLA DE IDENTIDAD Y REFERENCIAS DEL ELENCO (CLIPS-C97, obligatoria en TODA pieza con persona o mascota):
    - NUNCA uses en fotos un avatar que no tenga `vistas.lamina` (hoja de 8 vistas aprobada). Si `plan.json` o `pedido.elenco` omitió a un avatar por falta de hoja, usá solo los disponibles con hoja aprobada.
    - En CADA pieza donde aparezca un personaje del elenco, subí a Flow con `flow_upload_image` del conector `domup-flow` y pasá en `reference_media_ids` SIEMPRE las referencias visuales completas de ESE personaje (además de las 3 fotos del producto y la placa del set si aplica):
@@ -125,8 +125,8 @@ Flow en modo MANUAL, nunca el agente; imágenes subidas con nombre ÚNICO (prefi
    tiene que ser responsive, pensado para celular»). Escribí carrusel.json y corré:
      python <componer de marca-fotos.json> . <logo de marca-fotos.json> <color de marca-fotos.json> "<nombre de marca-fotos.json>" <kit de marca-fotos.json> <iconos de marca-fotos.json>
    (si marca-fotos.json no trae kit, los dos últimos se omiten).
-   carrusel.json = [{"n":"01","tipo":"portada","base":"crudo/x.png"},
-                    {"n":"01b","tipo":"portada","base":"crudo/x2.png","personajes":["<slot>"]},
+   carrusel.json = [{"n":"01","tipo":"portada","base":"crudo/x.png","modelo":"<model_used>","resolucion":"<resolution>"},
+                    {"n":"01b","tipo":"portada","base":"crudo/x2.png","modelo":"<model_used>","resolucion":"<resolution>","personajes":["<slot>"]},
                     {"n":"02","tipo":"foto","base":"crudo/y.png","titular":"…","personajes":["<slot>"],"iconos":[{"icono":"calor","txt":"6 niveles"}]},
                     {"n":"05","tipo":"medidas","base":"…","titular":"…","datos":{"Alto":"80 cm","Ancho":"28 cm"}},
                     {"n":"09","tipo":"pasos","bases":["a.png","b.png","c.png"],"pasos":["…","…","…"],"titular":"…"},

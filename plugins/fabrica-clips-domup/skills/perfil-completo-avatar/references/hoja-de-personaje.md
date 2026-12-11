@@ -15,7 +15,7 @@ Fuente única de DomUP para generar la lámina maestra de 8 vistas de cada perso
 
 ## Prompt para PERSONAS (`mujer*`, `hombre*`, `nina*`, `nino*`)
 
-Generá con `mcp__domup-flow__flow_generate_image` en ese proyecto: `aspect 16:9`, `count 2`, `reference_media_ids [{{REFS}}]`, UNA LÁMINA MAESTRA con este prompt en inglés y el vestuario TEXTUAL:
+Generá con `mcp__domup-flow__flow_generate_image` en ese proyecto: `aspect 16:9`, `count 2`, `model "auto"`, `resolution "2k"`, `reference_media_ids [{{REFS}}]`, UNA LÁMINA MAESTRA con este prompt en inglés y el vestuario TEXTUAL:
 
 ```text
 Professional character reference sheet, landscape, a clean grid of 8 equal panels in 4 columns and 2 rows separated by thin white gutters, plain medium-gray studio background in every panel, soft even studio light, {{ESTILO_FRASE_PERSONA}}, sharp focus. The SAME person as the reference image(s) in all 8 panels (same face, hair, skin, age and build), wearing <vestuario TEXTUAL>.
@@ -27,7 +27,7 @@ No text, no labels, no numbers, no extra logos (only the logo described in the o
 
 ## Prompt para MASCOTAS (`perro*`, `gato*`, u otros animales del elenco)
 
-Generá con `mcp__domup-flow__flow_generate_image` en ese proyecto: `aspect 16:9`, `count 2`, `reference_media_ids [{{REFS}}]`, UNA LÁMINA MAESTRA con este prompt en inglés y el accesorio/collar TEXTUAL (solo collar/pañuelo si corresponde, nunca ropa ni poses humanas):
+Generá con `mcp__domup-flow__flow_generate_image` en ese proyecto: `aspect 16:9`, `count 2`, `model "auto"`, `resolution "2k"`, `reference_media_ids [{{REFS}}]`, UNA LÁMINA MAESTRA con este prompt en inglés y el accesorio/collar TEXTUAL (solo collar/pañuelo si corresponde, nunca ropa ni poses humanas):
 
 ```text
 Professional animal character reference sheet, landscape, a clean grid of 8 equal panels in 4 columns and 2 rows separated by thin white gutters, plain medium-gray studio background in every panel, soft even studio light, {{ESTILO_FRASE_MASCOTA}}, sharp focus. ANIMAL ONLY, NO HUMAN, NO PERSON, NO CLOTHES, NO HUMAN POSES: the EXACT SAME animal as the attached reference photo(s) in all 8 panels (same species/breed, coat/fur/quills, colors, markings, ears, eye color, muzzle and build), with <collar o accesorio TEXTUAL del kit, sin ropa>.

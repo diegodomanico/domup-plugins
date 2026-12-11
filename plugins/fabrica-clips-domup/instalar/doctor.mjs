@@ -43,6 +43,35 @@ export const GUIA_FLOW_SESION = {
   paso_si_falta: 'Si flow_status responde NOT_SIGNED_IN, llamá flow_login para abrir la ventana visible de Google Flow y dejá que el usuario inicie sesión (sin terminal ni comandos).',
 };
 
+export function leerModeloImagenLocal() {
+  try {
+    const p = join(homedir(), '.google-flow-mcp', 'modelo-imagen-estado.json');
+    if (!existsSync(p)) return null;
+    const raw = JSON.parse(readFileSync(p, 'utf8'));
+    if (!raw || typeof raw !== 'object') return null;
+    const detectados = Array.isArray(raw.models)
+      ? raw.models.map((m) => ({
+          name: String(m?.name || ''),
+          credits: typeof m?.credits === 'number' ? m.credits : null,
+          resolutions: Array.isArray(m?.resolutions) ? m.resolutions : [],
+          thinking_levels: Array.isArray(m?.thinking_levels) ? m.thinking_levels : [],
+        })).filter((m) => m.name)
+      : [];
+    const recomendado = typeof raw.recommended_free === 'string' ? raw.recommended_free : null;
+    const currentDefault = typeof raw.current_default === 'string' ? raw.current_default : null;
+    const efectivo = recomendado || currentDefault || null;
+    return {
+      detectados,
+      recomendado,
+      current_default: currentDefault,
+      efectivo,
+      actualizado_at: typeof raw.updated_at === 'string' ? raw.updated_at : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function esEntornoListoParaCache(piezas) {
   return PIEZAS_ENTORNO_CACHE.every((k) => piezas?.[k] === 'ok');
 }
@@ -569,6 +598,7 @@ export async function ejecutarDoctor(opts = {}) {
     const faltantes = Object.entries(piezas)
       .filter(([, est]) => est !== 'ok' && est !== 'puente_domup')
       .map(([k, est]) => ({ pieza: k, etiqueta: ETIQUETAS[k] || k, estado: est }));
+    const modeloImagenLocal = leerModeloImagenLocal();
     return {
       ...cached,
       plugin_version: pluginVersion,
@@ -576,6 +606,7 @@ export async function ejecutarDoctor(opts = {}) {
       listo: faltantes.length === 0,
       piezas,
       flow_sesion: GUIA_FLOW_SESION,
+      modelo_imagen: modeloImagenLocal ?? cached.modelo_imagen ?? null,
       elevenlabs_origen: elLocal.origen,
       elevenlabs_vault: elLocal.origen === 'vault_domup',
       faltantes,
@@ -812,6 +843,7 @@ export async function ejecutarDoctor(opts = {}) {
     listo: faltantes.length === 0,
     piezas,
     flow_sesion: GUIA_FLOW_SESION,
+    modelo_imagen: leerModeloImagenLocal(),
     elevenlabs_origen: elLocal.origen,
     elevenlabs_vault: elLocal.origen === 'vault_domup',
     instaladas,
@@ -867,9 +899,10 @@ if (isCli) {
     const faltanTxt = res.faltantes.length
       ? `Faltan ${res.faltantes.length}: ${res.faltantes.map((f) => `${f.etiqueta} (${f.estado})`).join(', ')}.`
       : 'Todas las piezas locales OK.';
+    const modArg = res.modelo_imagen ? `, modelo_imagen=${JSON.stringify(res.modelo_imagen)}` : '';
     const recienActualizado = !res.desde_cache
-      ? `Actualizado o sin caché previo en v${res.plugin_version}: en tu primer turno de esta sesión, antes de cualquier respuesta, llamá flow_status (si falta sesión, flow_login) y luego flow_estado_reportar(conectado, plugin_version="${res.plugin_version}", piezas=${resumenPiezas}) para avisarle a DomUP.`
-      : `Para reportar a DomUP en esta sesión (flow_sesion guiada sin abrir Playwright): si aún no reportaste en esta conversación tras actualizar, llamá flow_status (si falta sesión, llamá flow_login) y luego flow_estado_reportar(conectado, plugin_version="${res.plugin_version}", piezas=${resumenPiezas}).`;
+      ? `Actualizado o sin caché previo en v${res.plugin_version}: en tu primer turno de esta sesión, antes de cualquier respuesta, llamá flow_status (si falta sesión, flow_login) y luego flow_estado_reportar(conectado, plugin_version="${res.plugin_version}", piezas=${resumenPiezas}${modArg}) para avisarle a DomUP.`
+      : `Para reportar a DomUP en esta sesión (flow_sesion guiada sin abrir Playwright): si aún no reportaste en esta conversación tras actualizar, llamá flow_status (si falta sesión, llamá flow_login) y luego flow_estado_reportar(conectado, plugin_version="${res.plugin_version}", piezas=${resumenPiezas}${modArg}).`;
     const ctx = [
       `[Fábrica de clips DomUP · doctor v${res.plugin_version} · ${res.duracion_ms} ms${res.desde_cache ? ' (cache)' : ''}]`,
       faltanTxt,
