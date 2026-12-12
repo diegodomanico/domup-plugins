@@ -154,6 +154,147 @@ export function compararVersion(a, b) {
   return 0;
 }
 
+export const INSTALACION_TIPO_VALIDOS = ['personal', 'team', 'desconocida'];
+
+const MS_DIA_DOCTOR = 86_400_000;
+
+export function resolverGraciaVersion(req = null, ahoraMs = Date.now()) {
+  const diasRaw = req?.dias_gracia != null && Number.isFinite(Number(req.dias_gracia))
+    ? Math.max(0, Math.round(Number(req.dias_gracia)))
+    : null;
+  const bloqueoRawMs = req?.fecha_bloqueo ? Date.parse(req.fecha_bloqueo) : NaN;
+  const desdeRawMs = req?.version_minima_desde ? Date.parse(req.version_minima_desde) : NaN;
+
+  let fechaBloqueoMs = null;
+  if (Number.isFinite(bloqueoRawMs)) {
+    fechaBloqueoMs = bloqueoRawMs;
+  } else if (Number.isFinite(desdeRawMs) && diasRaw !== null && diasRaw > 0) {
+    fechaBloqueoMs = desdeRawMs + diasRaw * MS_DIA_DOCTOR;
+  }
+
+  if (fechaBloqueoMs === null || diasRaw === 0) {
+    return {
+      dias_gracia: diasRaw,
+      fecha_bloqueo: Number.isFinite(bloqueoRawMs) ? new Date(bloqueoRawMs).toISOString() : null,
+      en_gracia: false,
+      dias_restantes: null,
+    };
+  }
+  const enGracia = ahoraMs < fechaBloqueoMs;
+  const diasRestantes = enGracia ? Math.max(1, Math.ceil((fechaBloqueoMs - ahoraMs) / MS_DIA_DOCTOR)) : 0;
+  return {
+    dias_gracia: diasRaw,
+    fecha_bloqueo: new Date(fechaBloqueoMs).toISOString(),
+    en_gracia: enGracia,
+    dias_restantes: diasRestantes,
+  };
+}
+
+export function detectarInstalacionPlugin(opts = {}) {
+  const pluginRoot = String(opts.pluginRoot ?? PLUGIN_ROOT ?? '');
+  const homeDir = String(opts.homeDir ?? homedir());
+  const appDataDir = String(opts.appDataDir ?? process.env.APPDATA ?? '');
+  const normRoot = pluginRoot.toLowerCase().replace(/\\/g, '/');
+
+  if (/(?:^|\/)(?:synced|managed|org|organization|enterprise|remote-plugins|org-plugins)(?:\/|$)/.test(normRoot)) {
+    return 'team';
+  }
+
+  const tieneDesktopAppDir = normRoot.includes('/appdata/roaming/claude/') || normRoot.includes('/library/application support/claude/');
+  const esCachePersonalClaude = normRoot.includes('/.claude/plugins/marketplaces/') || normRoot.includes('/.claude/plugins/cache/');
+  if (tieneDesktopAppDir && !esCachePersonalClaude) {
+    return 'team';
+  }
+
+  try {
+    const installed = leerJsonSeguro(join(homeDir, '.claude', 'plugins', 'installed_plugins.json'));
+    const rawPlugins = installed?.plugins && typeof installed.plugins === 'object' ? installed.plugins : installed;
+    if (rawPlugins && typeof rawPlugins === 'object') {
+      const entries = Array.isArray(rawPlugins)
+        ? rawPlugins
+        : Object.entries(rawPlugins).flatMap(([k, v]) => {
+            const lista = Array.isArray(v) ? v : [v];
+            return lista.map((item) => ({ key: k, ...(item && typeof item === 'object' ? item : {}) }));
+          });
+      for (const e of entries) {
+        const keyTxt = String(e?.key || e?.name || e?.plugin || '').toLowerCase();
+        const pathTxt = String(e?.installPath || e?.path || '').toLowerCase().replace(/\\/g, '/');
+        if (!keyTxt.includes('fabrica-clips-domup') && !pathTxt.includes('fabrica-clips-domup')) continue;
+        const scope = String(e?.scope || '').toLowerCase();
+        if (
+          e?.synced === true ||
+          e?.isSynced === true ||
+          e?.readOnly === true ||
+          e?.read_only === true ||
+          ['org', 'team', 'enterprise', 'managed'].includes(scope) ||
+          /(?:^|\/)(?:synced|managed|org|organization|enterprise|remote-plugins)(?:\/|$)/.test(pathTxt)
+        ) {
+          return 'team';
+        }
+        if (scope === 'user' || scope === 'local' || keyTxt.endsWith('@domup')) {
+          return 'personal';
+        }
+      }
+    }
+  } catch { /* ignorar archivo malformado */ }
+
+  try {
+    const mk = leerJsonSeguro(join(homeDir, '.claude', 'plugins', 'known_marketplaces.json'));
+    if (mk && typeof mk === 'object') {
+      for (const [k, v] of Object.entries(mk)) {
+        const repoTxt = String(v?.source?.repo || '').toLowerCase();
+        if (!k.toLowerCase().includes('domup') && !repoTxt.includes('domup-plugins')) continue;
+        const scope = String(v?.scope || '').toLowerCase();
+        if (v?.synced === true || v?.managed === true || v?.readOnly === true || ['org', 'team', 'enterprise', 'managed'].includes(scope)) {
+          return 'team';
+        }
+      }
+    }
+  } catch { /* ignorar */ }
+
+  const marcadoresTeam = [
+    join(homeDir, '.claude', 'plugins', 'synced'),
+    join(homeDir, '.claude', 'plugins', 'synced_plugins.json'),
+    ...(appDataDir
+      ? [
+          join(appDataDir, 'Claude', 'synced_plugins.json'),
+          join(appDataDir, 'Claude', 'plugins', 'synced'),
+        ]
+      : []),
+    ...(IS_MAC
+      ? [
+          join(homeDir, 'Library', 'Application Support', 'Claude', 'synced_plugins.json'),
+          join(homeDir, 'Library', 'Application Support', 'Claude', 'plugins', 'synced'),
+        ]
+      : []),
+  ];
+  if (marcadoresTeam.some((p) => existsSync(p))) {
+    return 'team';
+  }
+
+  try {
+    const settings = leerJsonSeguro(join(homeDir, '.claude', 'settings.json'));
+    if (settings?.extraKnownMarketplaces?.domup) return 'personal';
+  } catch { /* ignorar */ }
+
+  if (esCachePersonalClaude) return 'personal';
+  return 'desconocida';
+}
+
+export function construirMensajeActualizarPlugin(instalacionTipo, verInfo = null) {
+  const avisoGracia =
+    verInfo?.en_gracia && verInfo?.fecha_bloqueo
+      ? ` (período de gracia amarillo: quedan ${verInfo.dias_restantes} día(s) hasta el ${String(verInfo.fecha_bloqueo).slice(0, 10)} antes de frenar)`
+      : '';
+  if (instalacionTipo === 'team') {
+    return `El plugin es de Claude Team («Sincronizado desde un repositorio · solo lectura», sin botón Actualizar)${avisoGracia}. Pedile al administrador de tu org que vaya a Organization settings → Plugins & skills → Marketplaces → Update en domup (y active Sync automatically); después cerrá por completo Claude y volvé a abrirlo.`;
+  }
+  if (instalacionTipo === 'personal') {
+    return `Actualizá el plugin desde la app de Claude: Personalizar → Plugins → marketplace domup → actualizar fabrica-clips-domup${avisoGracia}, luego cerrá por completo Claude y volvé a abrirlo.`;
+  }
+  return `Actualizá fabrica-clips-domup${avisoGracia}: si usás Claude personal, entrá en Personalizar → Plugins → domup → actualizar; si dice «Sincronizado desde un repositorio · solo lectura» (Claude Team), pedile al admin de tu org que entre a Organization settings → Plugins & skills → Marketplaces → Update. Luego cerrá por completo Claude y volvé a abrirlo.`;
+}
+
 function asegurarPathMac() {
   if (!IS_MAC) return;
   const extras = ['/opt/homebrew/bin', '/opt/homebrew/opt/node@20/bin', '/usr/local/bin'];
@@ -287,7 +428,10 @@ function asegurarEnvLocal(workDir, clipsDir, envFile) {
   return Boolean(prev.ELEVENLABS_API_KEY);
 }
 
-function asegurarAutoupdate({ aplicar }) {
+function asegurarAutoupdate({ aplicar, instalacionTipo = 'desconocida' }) {
+  if (instalacionTipo === 'team') {
+    return 'ok';
+  }
   const dir = join(homedir(), '.claude');
   const archivo = join(dir, 'settings.json');
   if (!existsSync(archivo)) {
@@ -440,7 +584,7 @@ export function chequearFlowManual(pluginVersion) {
   return 'ok';
 }
 
-async function chequearVersionRemota(localVersion) {
+async function chequearVersionRemota(localVersion, ahoraMs = Date.now()) {
   const fetchJson = async (url) => {
     try {
       const r = await fetch(url, { signal: AbortSignal.timeout(3500), cache: 'no-store' });
@@ -452,13 +596,17 @@ async function chequearVersionRemota(localVersion) {
   const [mk, reqRemote] = await Promise.all([fetchJson(MARKETPLACE_URL), fetchJson(REQUISITOS_URL)]);
   const pub = (Array.isArray(mk?.plugins) ? mk.plugins : []).find((p) => p?.name === 'fabrica-clips-domup')?.version ?? null;
   const reqLocal = leerJsonSeguro(join(PLUGIN_ROOT, 'requisitos.json'));
-  const minima = (typeof reqRemote?.version_minima === 'string' && reqRemote.version_minima.trim())
+  const reqEfe = reqRemote && typeof reqRemote === 'object' ? reqRemote : reqLocal;
+  const minima = (typeof reqEfe?.version_minima === 'string' && reqEfe.version_minima.trim())
     || (typeof reqLocal?.version_minima === 'string' && reqLocal.version_minima.trim())
     || null;
   const publicada = typeof pub === 'string' && pub.trim() ? pub.trim() : null;
+  const gracia = resolverGraciaVersion(reqEfe || reqLocal, ahoraMs);
   let estado = 'ok';
+  let requiereFreno = false;
   if (localVersion && minima && compararVersion(localVersion, minima) < 0) {
     estado = 'desactualizada';
+    requiereFreno = !gracia.en_gracia;
   } else if (localVersion && publicada && compararVersion(localVersion, publicada) < 0) {
     estado = 'desactualizada';
   }
@@ -466,6 +614,12 @@ async function chequearVersionRemota(localVersion) {
     estado,
     publicada,
     minima,
+    motivo: typeof reqEfe?.motivo === 'string' ? reqEfe.motivo : null,
+    dias_gracia: gracia.dias_gracia,
+    fecha_bloqueo: gracia.fecha_bloqueo,
+    en_gracia: Boolean(localVersion && minima && compararVersion(localVersion, minima) < 0 && gracia.en_gracia),
+    dias_restantes: gracia.dias_restantes,
+    requiere_freno: requiereFreno,
     red_ok: Boolean(publicada),
   };
 }
@@ -558,6 +712,7 @@ export async function ejecutarDoctor(opts = {}) {
 
   const cached = leerJsonSeguro(cacheFile);
   const domupEstado = opts.domupEstado ?? leerJsonSeguro(domupEstadoFile);
+  const instalacionTipo = opts.instalacionTipo ?? detectarInstalacionPlugin();
   let fallosInstalacion =
     cached?.fallos_instalacion && typeof cached.fallos_instalacion === 'object' ? { ...cached.fallos_instalacion } : {};
 
@@ -573,7 +728,7 @@ export async function ejecutarDoctor(opts = {}) {
     let carpeta = existsSync(clipsDir) ? 'ok' : 'falta';
     let envLocal = existsSync(envFile) ? 'ok' : 'falta';
     let tieneKeyEnv = Boolean(leerEnvLocal(envFile).ELEVENLABS_API_KEY);
-    let autoupdate = asegurarAutoupdate({ aplicar: false });
+    let autoupdate = asegurarAutoupdate({ aplicar: false, instalacionTipo });
     if (!soloChequeo && (carpeta !== 'ok' || envLocal !== 'ok')) {
       tieneKeyEnv = asegurarEnvLocal(workDir, clipsDir, envFile);
       carpeta = existsSync(clipsDir) ? 'ok' : 'falta';
@@ -582,7 +737,7 @@ export async function ejecutarDoctor(opts = {}) {
     const elLocal = resolverEstadoElevenLabsLocal({ tieneKeyEnvLocal: tieneKeyEnv, domupEstado, cached });
     const elevenlabs = elLocal.estado;
     if (!soloChequeo && autoupdate !== 'ok') {
-      autoupdate = asegurarAutoupdate({ aplicar: true });
+      autoupdate = asegurarAutoupdate({ aplicar: true, instalacionTipo });
     }
     const piezas = { ...(cached.piezas || {}), carpeta, env_local: envLocal, elevenlabs, autoupdate };
     const pasosUsuario = [];
@@ -590,10 +745,10 @@ export async function ejecutarDoctor(opts = {}) {
       pasosUsuario.push('Tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local fue rechazada por ElevenLabs (corregila o dejala vacía solo si DomUP te habilitó la voz prestada; si no, cargá tu clave de ElevenLabs).');
     }
     if (piezas.version !== 'ok') {
-      pasosUsuario.push('Actualizá el plugin desde la app de Claude: Personalizar → Plugins → marketplace domup → actualizar fabrica-clips-domup, luego cerrá por completo Claude y volvé a abrirlo.');
+      pasosUsuario.push(construirMensajeActualizarPlugin(instalacionTipo, cached));
     }
     if (piezas.flow_manual !== 'ok') {
-      pasosUsuario.push('El conector domup-flow quedó desactualizado (falta flow_login o parches de modo manual). Actualizá fabrica-clips-domup desde Claude y volvé a abrirlo.');
+      pasosUsuario.push(`El conector domup-flow quedó desactualizado (falta flow_login o parches de modo manual). ${construirMensajeActualizarPlugin(instalacionTipo, cached)}`);
     }
     const faltantes = Object.entries(piezas)
       .filter(([, est]) => est !== 'ok' && est !== 'puente_domup')
@@ -602,6 +757,7 @@ export async function ejecutarDoctor(opts = {}) {
     return {
       ...cached,
       plugin_version: pluginVersion,
+      instalacion_tipo: instalacionTipo,
       entorno_listo: esEntornoListoParaCache(piezas),
       listo: faltantes.length === 0,
       piezas,
@@ -623,7 +779,7 @@ export async function ejecutarDoctor(opts = {}) {
     chequearHyperframes(),
     chequearCurl(),
     chequearPythonYVenv(venvPy),
-    chequearVersionRemota(pluginVersion),
+    chequearVersionRemota(pluginVersion, ahoraMs),
   ]);
 
   const chromeBin = encontrarChrome();
@@ -633,7 +789,7 @@ export async function ejecutarDoctor(opts = {}) {
   let tieneKeyEnv = Boolean(leerEnvLocal(envFile).ELEVENLABS_API_KEY);
   let elLocal = resolverEstadoElevenLabsLocal({ tieneKeyEnvLocal: tieneKeyEnv, domupEstado, cached });
   let elevenlabs = elLocal.estado;
-  let autoupdate = asegurarAutoupdate({ aplicar: false });
+  let autoupdate = asegurarAutoupdate({ aplicar: false, instalacionTipo });
   const flowManual = chequearFlowManual(pluginVersion);
 
   const piezas = {
@@ -676,7 +832,7 @@ export async function ejecutarDoctor(opts = {}) {
     }
 
     if (autoupdate !== 'ok') {
-      autoupdate = asegurarAutoupdate({ aplicar: true });
+      autoupdate = asegurarAutoupdate({ aplicar: true, instalacionTipo });
       piezas.autoupdate = autoupdate;
       if (autoupdate === 'ok') instaladas.push('autoupdate');
     }
@@ -821,10 +977,10 @@ export async function ejecutarDoctor(opts = {}) {
     pasosUsuario.push('Tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local fue rechazada por ElevenLabs (corregila o dejala vacía solo si DomUP te habilitó la voz prestada; si no, cargá tu clave de ElevenLabs, nunca en el chat).');
   }
   if (piezas.version !== 'ok') {
-    pasosUsuario.push('Actualizá el plugin desde la app de Claude: Personalizar → Plugins → marketplace domup → actualizar fabrica-clips-domup, luego cerrá por completo Claude y volvé a abrirlo.');
+    pasosUsuario.push(construirMensajeActualizarPlugin(instalacionTipo, verInfo));
   }
   if (piezas.flow_manual !== 'ok') {
-    pasosUsuario.push('El conector domup-flow quedó desactualizado (falta flow_login o parches de modo manual). Actualizá fabrica-clips-domup desde Claude y volvé a abrirlo.');
+    pasosUsuario.push(`El conector domup-flow quedó desactualizado (falta flow_login o parches de modo manual). ${construirMensajeActualizarPlugin(instalacionTipo, verInfo)}`);
   }
 
   const faltantes = Object.entries(piezas)
@@ -833,8 +989,14 @@ export async function ejecutarDoctor(opts = {}) {
 
   const resultado = {
     plugin_version: pluginVersion,
+    instalacion_tipo: instalacionTipo,
     publicada: verInfo.publicada,
     minima: verInfo.minima,
+    dias_gracia: verInfo.dias_gracia,
+    fecha_bloqueo: verInfo.fecha_bloqueo,
+    en_gracia: verInfo.en_gracia,
+    dias_restantes: verInfo.dias_restantes,
+    requiere_freno: verInfo.requiere_freno,
     red_ok: verInfo.red_ok,
     checked_at: new Date(ahoraMs).toISOString(),
     duracion_ms: Date.now() - t0,
@@ -900,11 +1062,12 @@ if (isCli) {
       ? `Faltan ${res.faltantes.length}: ${res.faltantes.map((f) => `${f.etiqueta} (${f.estado})`).join(', ')}.`
       : 'Todas las piezas locales OK.';
     const modArg = res.modelo_imagen ? `, modelo_imagen=${JSON.stringify(res.modelo_imagen)}` : '';
+    const tipoArg = res.instalacion_tipo ? `, instalacion_tipo="${res.instalacion_tipo}"` : '';
     const recienActualizado = !res.desde_cache
-      ? `Actualizado o sin caché previo en v${res.plugin_version}: en tu primer turno de esta sesión, antes de cualquier respuesta, llamá flow_status (si falta sesión, flow_login) y luego flow_estado_reportar(conectado, plugin_version="${res.plugin_version}", piezas=${resumenPiezas}${modArg}) para avisarle a DomUP.`
-      : `Para reportar a DomUP en esta sesión (flow_sesion guiada sin abrir Playwright): si aún no reportaste en esta conversación tras actualizar, llamá flow_status (si falta sesión, llamá flow_login) y luego flow_estado_reportar(conectado, plugin_version="${res.plugin_version}", piezas=${resumenPiezas}${modArg}).`;
+      ? `Actualizado o sin caché previo en v${res.plugin_version}: en tu primer turno de esta sesión, antes de cualquier respuesta, llamá flow_status (si falta sesión, flow_login) y luego flow_estado_reportar(conectado, plugin_version="${res.plugin_version}", piezas=${resumenPiezas}${tipoArg}${modArg}) para avisarle a DomUP.`
+      : `Para reportar a DomUP en esta sesión (flow_sesion guiada sin abrir Playwright): si aún no reportaste en esta conversación tras actualizar, llamá flow_status (si falta sesión, llamá flow_login) y luego flow_estado_reportar(conectado, plugin_version="${res.plugin_version}", piezas=${resumenPiezas}${tipoArg}${modArg}).`;
     const ctx = [
-      `[Fábrica de clips DomUP · doctor v${res.plugin_version} · ${res.duracion_ms} ms${res.desde_cache ? ' (cache)' : ''}]`,
+      `[Fábrica de clips DomUP · doctor v${res.plugin_version} (${res.instalacion_tipo || 'desconocida'}) · ${res.duracion_ms} ms${res.desde_cache ? ' (cache)' : ''}]`,
       faltanTxt,
       res.pasos_usuario.length ? `Siguiente paso para el vendedor (de a uno): ${res.pasos_usuario[0]}` : '',
       recienActualizado,

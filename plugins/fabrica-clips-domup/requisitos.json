@@ -1,4 +1,7 @@
 {
   "version_minima": "1.261208.1180",
-  "motivo": "Zonas seguras del visor fullscreen de Mercado Libre (9:20: 12% lateral, 14% arriba, 25% abajo) en carátula, montaje, placa final y controles (CLIPS-C114). Bajada de 1.261211.210 (CLIPS-C127) el 11-Dic: los plugins sincronizados desde un repositorio no se pueden actualizar a mano y 20 fábricas activas quedaban bloqueadas; la continuación de pedidos pasados a fábrica propia no necesita bloquear a las demás."
+  "version_minima_desde": "2026-12-08T19:40:00Z",
+  "dias_gracia": 7,
+  "motivo": "Zonas seguras del visor fullscreen de Mercado Libre (9:20: 12% lateral, 14% arriba, 25% abajo) en carátula, montaje, placa final y controles (CLIPS-C114). Bajada de 1.261211.210 (CLIPS-C127) el 11-Dic: los plugins sincronizados desde un repositorio no se pueden actualizar a mano y 20 fábricas activas quedaban bloqueadas; la continuación de pedidos pasados a fábrica propia no necesita bloquear a las demás.",
+  "regla": "version_minima SOLO sube ante incompatibilidad técnica real (cambio de contrato MCP, Flow o Edge Function que hace fallar a versiones anteriores), nunca por mejoras opcionales o prompts. Toda suba define version_minima_desde (ISO UTC) y dias_gracia = 7 (aviso amarillo antes de frenar)."
 }
