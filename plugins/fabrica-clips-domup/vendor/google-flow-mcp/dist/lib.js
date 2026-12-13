@@ -160476,7 +160476,7 @@ var FlowUi = class {
         return r.width > 0 && r.height > 0;
       };
       const norm = (s) => (s || "").replace(/\s+/g, " ").trim();
-      const forbiddenBtnRe = /\b(generate|generar|start generation|upgrade|mejorar|subscribe|suscrib|buy|comprar|plan|pricing|billing|factur|delete|eliminar|remove|confirm|confirmar|pay|pagar|submit|enviar|create|crear)\b/i;
+      const forbiddenBtnRe = /\b(generate|generar|start generation|upgrade|mejorar|subscribe|suscrib|buy|comprar|plan|pricing|billing|factur|delete|eliminar|remove|confirm|confirmar|pay|pagar|submit|enviar|create|crear|claim|reclamar|canjear|bonus|accept|aceptar|terms|t[eé]rminos)\b/i;
       const unsafeModalRe = /(\bwill use\b.*\bcredits?\b|\busar[aá]\b.*\bcr[eé]ditos?\b|\breCAPTCHA\b|\bupgrade\b|\bsubscribe\b|\bbilling\b|\bpayment\b|\bdelete project\b|\beliminar proyecto\b)/i;
       const creditRe = /\b(credits?|cr[eé]ditos?)\b/i;
       const annWordRe = /\b(introducing|what'?s new|new feature|novedades|side-by-side|nano banana|veo|imagen|announc)\b/i;
@@ -160494,7 +160494,10 @@ var FlowUi = class {
           continue;
         if (unsafeModalRe.test(fullTxt))
           continue;
-        if (creditRe.test(fullTxt) && !annWordRe.test(fullTxt))
+        // CLIPS-C137: promo de creditos de Flow (g1-promo-dialog, "Claim 20 Flow credits", racha) bloquea clics.
+        // Se cierra SOLO con "No thanks" o la X; nunca se reclaman creditos ni se aceptan terminos.
+        const isPromoCredits = box.matches('[class*="g1-promo"], [id*="g1-promo"]') || !!box.querySelector('[class*="g1-promo"], [id*="g1-promo"]') || /\bclaim\b[^.]{0,40}\bcredits?\b|\bbonus credits?\b|\bday streak\b|\bracha\b/i.test(fullTxt);
+        if (creditRe.test(fullTxt) && !annWordRe.test(fullTxt) && !isPromoCredits)
           continue;
         const isExplicitDialog = box.matches('[role="dialog"], [role="alertdialog"], mat-dialog-container, .mat-mdc-dialog-container') || !!box.querySelector('[role="dialog"], [role="alertdialog"], mat-dialog-container, .mat-mdc-dialog-container');
         const headingEl = box.querySelector('h1, h2, h3, [role="heading"], .mat-mdc-dialog-title, .mat-dialog-title, [class*="title"]');
@@ -160514,7 +160517,7 @@ var FlowUi = class {
             rank = 1;
           else if (iconCloseRe.test(bTxt) || iconCloseRe.test(iconTxt) || /^(close|cerrar|dismiss)\b/i.test(aria))
             rank = 2;
-          else if ((ctaRe.test(bTxt) || ctaRe.test(aria)) && (isExplicitDialog || annWordRe.test(fullTxt)))
+          else if (!isPromoCredits && (ctaRe.test(bTxt) || ctaRe.test(aria)) && (isExplicitDialog || annWordRe.test(fullTxt)))
             rank = 3;
           if (rank < winnerRank) {
             winner = b;
@@ -160525,7 +160528,7 @@ var FlowUi = class {
           winner.setAttribute("data-flowmcp-ann-close", "1");
           return { title, hasButton: true };
         }
-        if (isExplicitDialog && !creditRe.test(fullTxt)) {
+        if (isExplicitDialog && (!creditRe.test(fullTxt) || isPromoCredits)) {
           return { title, hasButton: false };
         }
       }
