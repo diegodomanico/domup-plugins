@@ -160110,12 +160110,12 @@ var request2 = import_index.default.request;
 var _electron = import_index.default._electron;
 var _android = import_index.default._android;
 
-// ../AppData/Local/Temp/flow-bundle-stage-KLKEqQ/browser.js
+// ../AppData/Local/Temp/flow-bundle-stage-hahtij/browser.js
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
 
-// ../AppData/Local/Temp/flow-bundle-stage-KLKEqQ/bridge.js
+// ../AppData/Local/Temp/flow-bundle-stage-hahtij/bridge.js
 var BRIDGE_JS = String.raw`
 (() => {
   if (window.__flowMcp && window.__flowMcp.version === 3) return 'present';
@@ -160178,7 +160178,7 @@ var BRIDGE_JS = String.raw`
 })()
 `;
 
-// ../AppData/Local/Temp/flow-bundle-stage-KLKEqQ/browser.js
+// ../AppData/Local/Temp/flow-bundle-stage-hahtij/browser.js
 var FLOW_ORIGIN = "https://flow.google.com";
 function optionsFromEnv() {
   const profileDir2 = process.env.FLOW_PROFILE_DIR || join(homedir(), ".google-flow-mcp", "profile");
@@ -160314,8 +160314,19 @@ var FlowBrowser = class {
         return await page2.evaluate(([name, a]) => window.__flowMcp[name](...a), [fn, args]);
       } catch (e) {
         const msg = String(e.message || e);
-        if (attempt === 0 && /Execution context was destroyed|__flowMcp|Target closed/.test(msg))
+        if (attempt === 0 && /Execution context was destroyed|__flowMcp|Target closed|Target page, context or browser has been closed|Browser has been closed|Connection closed/i.test(msg)) {
+          if (/Target closed|Target page, context or browser has been closed|Browser has been closed|Connection closed/i.test(msg)) {
+            this.page = void 0;
+            if (this.opts.cdpUrl) {
+              this.browser = void 0;
+              this.context = void 0;
+            } else {
+              await this.close().catch(() => {
+              });
+            }
+          }
           continue;
+        }
         throw e;
       }
     }
@@ -160346,7 +160357,7 @@ var FlowBrowser = class {
   }
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-KLKEqQ/login.js
+// ../AppData/Local/Temp/flow-bundle-stage-hahtij/login.js
 var opts = optionsFromEnv();
 if (opts.cdpUrl) {
   console.log("FLOW_CDP_URL is set: the MCP uses your own Chrome, so no separate login is needed.");

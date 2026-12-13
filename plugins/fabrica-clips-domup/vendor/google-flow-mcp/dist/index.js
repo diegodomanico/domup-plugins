@@ -181517,12 +181517,12 @@ var request2 = import_index2.default.request;
 var _electron = import_index2.default._electron;
 var _android = import_index2.default._android;
 
-// ../AppData/Local/Temp/flow-bundle-stage-KLKEqQ/browser.js
+// ../AppData/Local/Temp/flow-bundle-stage-hahtij/browser.js
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
 
-// ../AppData/Local/Temp/flow-bundle-stage-KLKEqQ/bridge.js
+// ../AppData/Local/Temp/flow-bundle-stage-hahtij/bridge.js
 var BRIDGE_JS = String.raw`
 (() => {
   if (window.__flowMcp && window.__flowMcp.version === 3) return 'present';
@@ -181585,7 +181585,7 @@ var BRIDGE_JS = String.raw`
 })()
 `;
 
-// ../AppData/Local/Temp/flow-bundle-stage-KLKEqQ/browser.js
+// ../AppData/Local/Temp/flow-bundle-stage-hahtij/browser.js
 var FLOW_ORIGIN = "https://flow.google.com";
 function optionsFromEnv() {
   const profileDir2 = process.env.FLOW_PROFILE_DIR || join(homedir(), ".google-flow-mcp", "profile");
@@ -181721,8 +181721,19 @@ var FlowBrowser = class {
         return await page.evaluate(([name, a]) => window.__flowMcp[name](...a), [fn, args]);
       } catch (e) {
         const msg = String(e.message || e);
-        if (attempt === 0 && /Execution context was destroyed|__flowMcp|Target closed/.test(msg))
+        if (attempt === 0 && /Execution context was destroyed|__flowMcp|Target closed|Target page, context or browser has been closed|Browser has been closed|Connection closed/i.test(msg)) {
+          if (/Target closed|Target page, context or browser has been closed|Browser has been closed|Connection closed/i.test(msg)) {
+            this.page = void 0;
+            if (this.opts.cdpUrl) {
+              this.browser = void 0;
+              this.context = void 0;
+            } else {
+              await this.close().catch(() => {
+              });
+            }
+          }
           continue;
+        }
         throw e;
       }
     }
@@ -181753,12 +181764,12 @@ var FlowBrowser = class {
   }
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-KLKEqQ/flow.js
+// ../AppData/Local/Temp/flow-bundle-stage-hahtij/flow.js
 import { appendFileSync, copyFileSync, mkdirSync as mkdirSync4, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync as writeFileSync3 } from "node:fs";
 import { homedir as homedir4, tmpdir as tmpdir2 } from "node:os";
 import { basename, extname, join as join4, resolve as resolve2 } from "node:path";
 
-// ../AppData/Local/Temp/flow-bundle-stage-KLKEqQ/export.js
+// ../AppData/Local/Temp/flow-bundle-stage-hahtij/export.js
 import { spawn } from "node:child_process";
 import { mkdirSync as mkdirSync2, createWriteStream, writeFileSync } from "node:fs";
 import { join as join2, resolve } from "node:path";
@@ -181836,7 +181847,7 @@ async function exportScene(urls, o) {
   return { path: outPath, clips: urls.length, width: W, height: H };
 }
 
-// ../AppData/Local/Temp/flow-bundle-stage-KLKEqQ/protocol.js
+// ../AppData/Local/Temp/flow-bundle-stage-hahtij/protocol.js
 var RPC = {
   // projects
   listProjects: "UpteDb",
@@ -182249,7 +182260,7 @@ function extractA2uiText(raw) {
   return [...new Set(out)].join("\n");
 }
 
-// ../AppData/Local/Temp/flow-bundle-stage-KLKEqQ/ui.js
+// ../AppData/Local/Temp/flow-bundle-stage-hahtij/ui.js
 import { mkdirSync as mkdirSync3, writeFileSync as writeFileSync2 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
 import { join as join3 } from "node:path";
@@ -182398,8 +182409,6 @@ var FlowUi = class {
           continue;
         if (unsafeModalRe.test(fullTxt))
           continue;
-        // CLIPS-C137: promo de creditos de Flow (g1-promo-dialog, "Claim 20 Flow credits", racha) bloquea clics.
-        // Se cierra SOLO con "No thanks" o la X; nunca se reclaman creditos ni se aceptan terminos.
         const isPromoCredits = box.matches('[class*="g1-promo"], [id*="g1-promo"]') || !!box.querySelector('[class*="g1-promo"], [id*="g1-promo"]') || /\bclaim\b[^.]{0,40}\bcredits?\b|\bbonus credits?\b|\bday streak\b|\bracha\b/i.test(fullTxt);
         if (creditRe.test(fullTxt) && !annWordRe.test(fullTxt) && !isPromoCredits)
           continue;
@@ -182844,7 +182853,7 @@ var FlowUi = class {
       await clear.click();
       await this.page.waitForTimeout(500);
     }
-    const chips = await c.locator("flow-ingredient-chip").count();
+    const chips = await c.locator("flow-ingredient-chip:visible").count();
     if (chips)
       throw new UiError(`Could not clear ${chips} existing ingredient(s) from the prompt box.`);
   }
@@ -183125,7 +183134,7 @@ var FlowUi = class {
     try {
       return await this.configureOnce(s);
     } catch (err) {
-      if (err instanceof UiError && /no disponible en esta cuenta|no muestra el selector de proporci[oó]n|no ofrece .+ en el selector/i.test(err.message))
+      if (err instanceof UiError && /no disponible en esta cuenta|no muestra el selector de proporci[oó]n|no ofrece .+ en el selector|no disponible para |no muestra selector de duraci[oó]n/i.test(err.message))
         throw err;
       await this.page.keyboard.press("Escape").catch(() => {
       });
@@ -183140,6 +183149,87 @@ var FlowUi = class {
   async readModelDropdownTrigger() {
     const modelTrigByAria = this.page.locator('.cdk-overlay-pane button[aria-label="Select model family"]').first();
     return await modelTrigByAria.isVisible().catch(() => false) ? modelTrigByAria : this.page.locator('.cdk-overlay-pane button:not(.aspect-ratio-menu-trigger):not([aria-label^="Aspect ratio:"])').filter({ hasText: /arrow_drop_down/ }).first();
+  }
+  async readCurrentVideoPaneCapabilities() {
+    const raw = await this.page.evaluate(() => {
+      const vis = (e) => {
+        if (!e)
+          return false;
+        const st = window.getComputedStyle(e);
+        const r = e.getBoundingClientRect();
+        return st.display !== "none" && st.visibility !== "hidden" && Number(st.opacity) !== 0 && r.width > 0 && r.height > 0;
+      };
+      const panes = [...document.querySelectorAll(".cdk-overlay-pane")].filter(vis);
+      const pane = panes.find((p) => /Generating will use/.test(p.textContent || "")) ?? panes[panes.length - 1];
+      if (!pane)
+        return null;
+      const radios = [...pane.querySelectorAll('button[role="radio"]')];
+      const norm = (s) => (s || "").replace(/\s+/g, " ").trim();
+      const resolutions = radios.map((b) => norm(b.textContent || "").toLowerCase()).filter((t) => /^(?:360p|720p|1080p|4k)$/.test(t));
+      const checkedResEl = radios.find((b) => /^(?:360p|720p|1080p|4k)$/i.test(norm(b.textContent || "")) && b.getAttribute("aria-checked") === "true");
+      const durations = radios.map((b) => norm(b.textContent || "").toLowerCase()).filter((t) => /^\d+s$/.test(t));
+      const checkedDurEl = radios.find((b) => /^\d+s$/i.test(norm(b.textContent || "")) && b.getAttribute("aria-checked") === "true");
+      const inputFrames = radios.find((b) => /Frames$/i.test(norm(b.textContent || "")) && b.getAttribute("aria-checked") === "true");
+      const inputIng = radios.find((b) => /Ingredients$/i.test(norm(b.textContent || "")) && b.getAttribute("aria-checked") === "true");
+      const inp = pane.querySelector('input[type="range"][aria-label="Length"]');
+      const valEl = pane.querySelector(".duration-slider-value");
+      const secContainer = [...pane.querySelectorAll(".duration-slider-section, .duration-slider-header")].map((e) => norm(e.textContent || "")).find((t) => /\d+\s*Sec/i.test(t));
+      const labelTxt = norm(valEl?.textContent || secContainer || "");
+      const labelMatch = labelTxt.match(/(\d+)\s*(?:Sec|s)\b/i) ?? labelTxt.match(/(\d+)/);
+      const sliderSec = labelMatch ? Number(labelMatch[1]) : null;
+      const minAttr = inp ? Number(inp.getAttribute("min")) : NaN;
+      const maxAttr = inp ? Number(inp.getAttribute("max")) : NaN;
+      const curAttr = inp ? Number(inp.value || inp.getAttribute("aria-valuetext") || NaN) : NaN;
+      let sliderMinSec = null;
+      let sliderMaxSec = null;
+      if (sliderSec !== null && Number.isFinite(minAttr) && Number.isFinite(maxAttr) && Number.isFinite(curAttr)) {
+        const offset = sliderSec - curAttr;
+        sliderMinSec = minAttr + offset;
+        sliderMaxSec = maxAttr + offset;
+      }
+      return {
+        paneFound: true,
+        inputMode: inputFrames ? "frames" : inputIng ? "ingredients" : null,
+        resolutions,
+        checkedResolution: checkedResEl ? norm(checkedResEl.textContent || "").toLowerCase() : null,
+        durations,
+        checkedDuration: checkedDurEl ? norm(checkedDurEl.textContent || "").toLowerCase() : null,
+        hasSlider: !!inp,
+        sliderSec,
+        sliderMinSec,
+        sliderMaxSec
+      };
+    }).catch(() => null);
+    if (!raw || typeof raw !== "object" || !("paneFound" in raw)) {
+      return {
+        paneFound: false,
+        inputMode: null,
+        resolutions: [],
+        checkedResolution: null,
+        durations: [],
+        checkedDuration: null,
+        hasSlider: false,
+        sliderSec: null,
+        sliderMinSec: null,
+        sliderMaxSec: null
+      };
+    }
+    return raw;
+  }
+  async readSliderDurationText() {
+    const info = await this.page.evaluate(() => {
+      const pane = [...document.querySelectorAll(".cdk-overlay-pane")].find((p) => /Generating will use/.test(p.textContent || "")) ?? document;
+      const valEl = pane.querySelector(".duration-slider-value");
+      const secEl = pane.querySelector(".duration-slider-section");
+      const raw = (valEl?.textContent || secEl?.textContent || "").replace(/\s+/g, " ").trim();
+      const m2 = raw.match(/(\d+)\s*(?:Sec|s)\b/i) ?? raw.match(/(\d+)/);
+      return { sec: m2 ? Number(m2[1]) : null, raw };
+    }).catch(() => ({ sec: null, raw: "" }));
+    if (info.sec !== null)
+      return info;
+    const fallbackTxt = (await this.page.locator(".duration-slider-value").last().textContent().catch(() => "") || "").trim();
+    const m = fallbackTxt.match(/(\d+)/);
+    return { sec: m ? Number(m[1]) : null, raw: fallbackTxt };
   }
   async readCurrentImagePaneCapabilities() {
     return this.page.evaluate(() => {
@@ -183260,10 +183350,10 @@ var FlowUi = class {
         let avail = [];
         if (!okModel) {
           avail = (await this.page.locator("[role=option], [role=menuitem], mat-option").allInnerTexts().catch(() => [])).map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean);
-          const omniVer = /^Omni\s+1\.\d+\s+Flash$/i.test(targetClean);
+          const omniVer = /^Omni(?:\s+1\.\d+)?(?:\s+Flash)?$/i.test(targetClean);
           const nano3Ver = /^Nano Banana 3(?:\.\d+)?$/i.test(targetClean);
           const nano2Ver = /^Nano Banana 2(?:\.\d+)?(?:\s*Lite)?$/i.test(targetClean);
-          const fallbackOpt = omniVer ? avail.find((x) => /^(?:volume_up )?(?:🍌 )?Omni\s+1\.\d+\s+Flash$/i.test(normalizeImageModelName(x))) : nano3Ver ? avail.find((x) => /^Nano Banana 3/i.test(normalizeImageModelName(x))) || avail.find((x) => /^Nano Banana 2(?:\.\d+)?$/i.test(normalizeImageModelName(x))) || avail.find((x) => /^Nano Banana 2\s*Lite$/i.test(normalizeImageModelName(x))) : nano2Ver ? avail.find((x) => /^Nano Banana 2(?:\.\d+)?$/i.test(normalizeImageModelName(x))) : void 0;
+          const fallbackOpt = omniVer ? avail.find((x) => /^Omni\s+1\.\d+\s+Flash$/i.test(normalizeImageModelName(x)) && !/Lower Priority/i.test(x)) || avail.find((x) => /^Omni/i.test(normalizeImageModelName(x)) && !/Lower Priority/i.test(x)) : nano3Ver ? avail.find((x) => /^Nano Banana 3/i.test(normalizeImageModelName(x))) || avail.find((x) => /^Nano Banana 2(?:\.\d+)?$/i.test(normalizeImageModelName(x))) || avail.find((x) => /^Nano Banana 2\s*Lite$/i.test(normalizeImageModelName(x))) : nano2Ver ? avail.find((x) => /^Nano Banana 2(?:\.\d+)?$/i.test(normalizeImageModelName(x))) : avail.find((x) => normalizeImageModelName(x).toLowerCase() === targetClean.toLowerCase());
           if (fallbackOpt) {
             const cleaned = normalizeImageModelName(fallbackOpt);
             okModel = await this.clickText(`^(?:volume_up )?(?:\u{1F34C} )?${esc2(cleaned)}(?:\\s+Leaving\\b.*)?$`, `model "${cleaned}"`, false, true);
@@ -183273,15 +183363,16 @@ var FlowUi = class {
           }
         }
         if (!okModel) {
+          const build = await this.getFlowBuild() ?? "desconocido";
           await this.page.keyboard.press("Escape").catch(() => {
           });
-          throw new UiError(`Modelo "${s.model}" no disponible en esta cuenta de Flow (revis\xE1 tu plan de Google; disponibles: ${avail.join(", ") || "ninguno"}).`);
+          throw new UiError(`Modelo "${s.model}" no disponible en esta cuenta de Flow (build ${build}; disponibles: ${avail.join(", ") || "ninguno"}).`);
         }
         await this.page.waitForTimeout(600);
       }
       const afterTrigger = await this.readModelDropdownTrigger();
       effectiveModel = normalizeImageModelName(await afterTrigger.innerText().catch(() => "") || targetClean);
-    } else if (s.kind === "image") {
+    } else {
       const trig = await this.readModelDropdownTrigger();
       const txt = await trig.innerText().catch(() => "");
       effectiveModel = txt ? normalizeImageModelName(txt) : null;
@@ -183301,12 +183392,29 @@ var FlowUi = class {
           resolutionEffective = afterCaps.checkedResolution ?? (hasWanted ? wantRes : caps.checkedResolution);
         }
       } else {
-        await this.clickText(`^${esc2(s.resolution)}$`, `resolution ${s.resolution} for ${s.model ?? "this model"}`);
-        resolutionEffective = s.resolution;
+        const vCaps = await this.readCurrentVideoPaneCapabilities();
+        const wantRes = s.resolution.toLowerCase();
+        if (vCaps.paneFound && vCaps.resolutions.length > 0) {
+          if (!vCaps.resolutions.includes(wantRes)) {
+            throw new UiError(`Resoluci\xF3n ${s.resolution} no disponible para ${effectiveModel ?? s.model ?? "este modelo"} (disponibles: ${vCaps.resolutions.join(", ")}).`);
+          }
+          await this.clickText(`^${esc2(wantRes)}$`, `resolution ${wantRes} for ${effectiveModel ?? s.model ?? "this model"}`);
+          await this.page.waitForTimeout(250);
+          const afterV = await this.readCurrentVideoPaneCapabilities();
+          resolutionEffective = afterV.checkedResolution ?? wantRes;
+        } else if (!vCaps.paneFound) {
+          await this.clickText(`^${esc2(s.resolution)}$`, `resolution ${s.resolution} for ${s.model ?? "this model"}`);
+          resolutionEffective = s.resolution;
+        } else {
+          resolutionEffective = null;
+        }
       }
     } else if (s.kind === "image") {
       const caps = await this.readCurrentImagePaneCapabilities().catch(() => ({ checkedResolution: null }));
       resolutionEffective = caps.checkedResolution;
+    } else {
+      const vCaps = await this.readCurrentVideoPaneCapabilities();
+      resolutionEffective = vCaps.checkedResolution;
     }
     let thinkingEffective = null;
     if (s.kind === "image") {
@@ -183319,27 +183427,46 @@ var FlowUi = class {
       thinkingEffective = caps.checkedThinking;
     }
     if (s.durationSec) {
-      const pillOk = await this.clickText(`^${s.durationSec}s$`, `${s.durationSec}s duration for ${s.model ?? "this model"}`, false);
+      const vCaps = await this.readCurrentVideoPaneCapabilities();
+      const targetPill = `${s.durationSec}s`;
+      const modelLabel = effectiveModel ?? s.model ?? "este modelo";
+      if (vCaps.paneFound && vCaps.durations.length > 0 && !vCaps.durations.includes(targetPill)) {
+        throw new UiError(`Duraci\xF3n ${targetPill} no disponible para ${modelLabel} (duraciones disponibles en Flow: ${vCaps.durations.join(", ")}).`);
+      }
+      const pillOk = await this.clickText(`^${s.durationSec}s$`, `${s.durationSec}s duration for ${modelLabel}`, false);
       if (!pillOk) {
+        if (vCaps.paneFound && vCaps.sliderMinSec !== null && vCaps.sliderMaxSec !== null && (s.durationSec < vCaps.sliderMinSec || s.durationSec > vCaps.sliderMaxSec)) {
+          throw new UiError(`Duraci\xF3n ${s.durationSec}s no disponible para ${modelLabel} (el slider Length ofrece ${vCaps.sliderMinSec}s\u2013${vCaps.sliderMaxSec}s).`);
+        }
         const slider = this.page.locator('input[type="range"][aria-label="Length"]').last();
         if (await slider.isVisible().catch(() => false)) {
-          const valEl = this.page.locator(".duration-slider-value").last();
           await slider.focus();
-          for (let i = 0; i < 16; i++) {
-            const txt = (await valEl.textContent().catch(() => "") || "").trim();
-            const curSec = Number(txt.match(/(\d+)/)?.[1] ?? NaN);
-            if (!Number.isFinite(curSec) || curSec === s.durationSec)
+          let prevSec = null;
+          let stalled = 0;
+          for (let i = 0; i < 24; i++) {
+            const { sec: curSec } = await this.readSliderDurationText();
+            if (curSec === null || !Number.isFinite(curSec) || curSec === s.durationSec)
               break;
+            if (prevSec === curSec) {
+              stalled++;
+              if (stalled >= 3)
+                break;
+            } else {
+              stalled = 0;
+            }
+            prevSec = curSec;
             await this.page.keyboard.press(curSec > s.durationSec ? "ArrowLeft" : "ArrowRight");
             await this.page.waitForTimeout(120);
           }
-          const afterTxt = (await valEl.textContent().catch(() => "") || "").trim();
-          const afterSec = Number(afterTxt.match(/(\d+)/)?.[1] ?? NaN);
-          if (afterSec !== s.durationSec) {
-            throw new UiError(`Flow setting not available: ${s.durationSec}s duration for ${s.model ?? "this model"} (Length: ${afterTxt || "desconocido"}).`);
+          const after = await this.readSliderDurationText();
+          if (after.sec !== s.durationSec) {
+            const afterCaps = await this.readCurrentVideoPaneCapabilities();
+            const rango = afterCaps.sliderMinSec !== null && afterCaps.sliderMaxSec !== null ? `el slider Length ofrece ${afterCaps.sliderMinSec}s\u2013${afterCaps.sliderMaxSec}s, ` : "";
+            throw new UiError(`Duraci\xF3n ${s.durationSec}s no disponible para ${modelLabel} (${rango}Length qued\xF3 en: ${after.raw || "desconocido"}).`);
           }
         } else {
-          throw new UiError(`Flow setting not available: ${s.durationSec}s duration for ${s.model ?? "this model"}`);
+          const durs = vCaps.durations.length ? vCaps.durations.join(", ") : "ninguna";
+          throw new UiError(`Flow no muestra selector de duraci\xF3n ${s.durationSec}s para ${modelLabel} (disponibles: ${durs}).`);
         }
       }
     }
@@ -183350,6 +183477,57 @@ var FlowUi = class {
     await this.closeSettings();
     return { quote: quote5, effectiveModel, resolutionEffective, thinkingEffective, fallbackReason };
   }
+  async setFrame(slot, name) {
+    const c = await this.tagComposer(false);
+    const label = slot === "start" ? "Start" : "End";
+    const triggerIdx = slot === "start" ? 0 : 1;
+    const triggers = c.locator("flow-ingredient-bar .frame-trigger");
+    const triggerCount = await triggers.count().catch(() => 0);
+    if (!triggerCount) {
+      throw new UiError(`Flow no est\xE1 en modo Frames: no encontr\xE9 el casillero "${label}" para adjuntar "${name}".`);
+    }
+    const targetTrigger = triggerCount > triggerIdx ? triggers.nth(triggerIdx) : triggers.first();
+    const emptyBtn = targetTrigger.locator("button.empty-chip").first();
+    const beforeCount = await targetTrigger.locator("flow-image-ingredient-chip").count().catch(() => 0);
+    if (await emptyBtn.isVisible().catch(() => false)) {
+      await emptyBtn.click();
+    } else {
+      const anyBtn = targetTrigger.locator("button").first();
+      await anyBtn.click();
+    }
+    const options2 = this.page.locator(".cdk-overlay-pane .asset-item-container button[role=option], .asset-item-container button[role=option]");
+    await options2.first().waitFor({ state: "visible", timeout: 1e4 }).catch(() => {
+    });
+    const search = this.page.locator('input[aria-label="Search assets"], input[placeholder="Search assets"], input[placeholder="Search"]').last();
+    if (await search.isVisible().catch(() => false)) {
+      await search.fill(name);
+      await this.page.waitForTimeout(900);
+    }
+    let item = options2.filter({ hasText: new RegExp(`^\\s*${esc2(name)}(?:\\s+Image\\b.*)?$`, "i") }).first();
+    await item.waitFor({ state: "visible", timeout: 6e3 }).catch(() => {
+    });
+    if (!await item.count()) {
+      const fallbackText = name.length > 18 ? name.slice(0, 18) : name;
+      item = options2.filter({ hasText: new RegExp(`^\\s*${esc2(fallbackText)}`, "i") }).first();
+    }
+    if (!await item.count()) {
+      await this.page.keyboard.press("Escape").catch(() => {
+      });
+      throw new UiError(`No image named "${name}" in this project's library (${label} frame picker).`);
+    }
+    await item.click();
+    await this.page.waitForTimeout(900);
+    const afterCount = await targetTrigger.locator("flow-image-ingredient-chip").count().catch(() => 0);
+    if (afterCount === 0 && beforeCount === 0) {
+      await this.page.getByText("Add to prompt", { exact: true }).click({ timeout: 4e3 }).catch(() => {
+      });
+      await this.page.waitForTimeout(600);
+    }
+    const finalCount = await targetTrigger.locator("flow-image-ingredient-chip").count().catch(() => 0);
+    if (finalCount < 1) {
+      throw new UiError(`Flow no adjunt\xF3 la imagen "${name}" en el casillero ${label} de Frames.`);
+    }
+  }
   // ------------------------------------------------------------------ ingredients
   /**
    * Attach one ingredient from the project's library by display name
@@ -183358,8 +183536,12 @@ var FlowUi = class {
    */
   async addIngredient(name, kind, allowAgentComposer = false) {
     const c = await this.tagComposer(allowAgentComposer);
-    const before = await c.locator("flow-ingredient-chip").count();
-    await c.locator('button[aria-label="Add ingredients to the prompt box"]').click();
+    const before = await c.locator("flow-ingredient-chip:visible").count();
+    const addBtn = c.locator('button[aria-label="Add ingredients to the prompt box"]');
+    if (!await addBtn.isVisible().catch(() => false)) {
+      throw new UiError(`No encontr\xE9 "Add ingredients to the prompt box" para adjuntar "${name}" (\xBFFlow qued\xF3 en modo Frames en vez de Ingredients?).`);
+    }
+    await addBtn.click();
     const options2 = this.page.locator(".asset-item-container button[role=option]");
     await options2.first().waitFor({ state: "visible", timeout: 1e4 }).catch(() => {
     });
@@ -183379,7 +183561,7 @@ var FlowUi = class {
     }
     await item.click();
     await this.page.waitForTimeout(1200);
-    if (await c.locator("flow-ingredient-chip").count() <= before) {
+    if (await c.locator("flow-ingredient-chip:visible").count() <= before) {
       await this.page.getByText("Add to prompt", { exact: true }).click({ timeout: 5e3 }).catch(() => {
       });
     }
@@ -183402,12 +183584,81 @@ var FlowUi = class {
     if (!got.includes(text2.slice(0, 20).trim()))
       throw new UiError("Prompt text did not land in Flow's editor.");
   }
+  async diagnoseDisabledGenerateButton() {
+    const build = await this.getFlowBuild() ?? "desconocido";
+    const ann = await this.detectAnnouncementTitle().catch(() => null);
+    const recap = await this.detectVisibleRecaptcha().catch(() => false);
+    const info = await this.page.evaluate(() => {
+      const btn = document.querySelector('[data-flowmcp-gen="1"]');
+      const comp = document.querySelector("[data-flowmcp-composer]");
+      const ed = comp?.querySelector("[contenteditable=true]");
+      const promptLen = (ed?.innerText || "").trim().length;
+      const summary = (comp?.querySelector('.settings-summary, button[aria-label="Settings trigger"]')?.textContent || "").replace(/\s+/g, " ").trim();
+      const hasFramesBar = !!comp?.querySelector("flow-ingredient-bar .frame-trigger");
+      const frameChips = [...comp?.querySelectorAll("flow-ingredient-bar .frame-trigger flow-image-ingredient-chip") ?? []].length;
+      const ingChips = [...comp?.querySelectorAll("flow-ingredient-chip") ?? []].filter((e) => e.offsetParent !== null).length;
+      const descId = btn?.closest("flow-generate-icon-button")?.getAttribute("aria-describedby") || btn?.getAttribute("aria-describedby");
+      const tooltip = descId ? (document.getElementById(descId)?.textContent || "").trim() : "";
+      return {
+        disabled: Boolean(btn?.disabled || btn?.getAttribute("aria-disabled") === "true" || btn?.classList.contains("mat-mdc-button-disabled")),
+        promptLen,
+        summary,
+        hasFramesBar,
+        frameChips,
+        ingChips,
+        tooltip
+      };
+    }).catch(() => null);
+    if (!info) {
+      return `El bot\xF3n "Start generation" qued\xF3 deshabilitado en Flow (build ${build}${ann ? `; aviso abierto: ${ann}` : ""}${recap ? "; reCAPTCHA visible" : ""}).`;
+    }
+    const motivos = [];
+    if (recap)
+      motivos.push("hay un reCAPTCHA visible sin resolver");
+    if (ann)
+      motivos.push(`hay un aviso modal abierto ("${ann}")`);
+    if (info.promptLen === 0)
+      motivos.push("falta texto en el prompt");
+    if (info.hasFramesBar && info.frameChips === 0) {
+      motivos.push('el modo Frames requiere adjuntar un cuadro de inicio ("Start") o cambiar a Ingredients');
+    }
+    if (!info.hasFramesBar && info.ingChips === 0 && /Veo/i.test(info.summary)) {
+      motivos.push("en Ingredients con Veo sin ingredientes/duraci\xF3n v\xE1lida (Veo 3.1 - Lite en Ingredients solo admite 8s; para 4s/6s us\xE1 start_frame / Frames)");
+    }
+    if (!motivos.length && info.summary) {
+      motivos.push(`configuraci\xF3n actual ("${info.summary}") rechazada por el compositor de Flow (ej. duraci\xF3n/modo no compatible con el modelo elegido)`);
+    }
+    return `El bot\xF3n "Start generation" qued\xF3 deshabilitado (${motivos.join("; ")}; build ${build}; resumen="${info.summary}"; frames=${info.frameChips}; ingredientes=${info.ingChips}${info.tooltip ? `; tooltip="${info.tooltip}"` : ""}).`;
+  }
   /** Press Generate and return Flow's own generation response. */
   async submitGeneration(timeoutMs = 6e4) {
     await this.throwIfRecaptcha();
     await this.ensureManualLayout({ allowReload: false, timeoutMs: 3e3 });
+    await this.tagGenerateButton(false);
+    const btn = this.generateButton();
+    const isBtnDisabled = async () => {
+      if (typeof btn.isDisabled === "function") {
+        const d = await btn.isDisabled().catch(() => false);
+        if (d)
+          return true;
+      }
+      return this.page.evaluate(() => {
+        const el = document.querySelector('[data-flowmcp-gen="1"]');
+        return Boolean(el && (el.disabled || el.getAttribute("aria-disabled") === "true" || el.classList.contains("mat-mdc-button-disabled")));
+      }).catch(() => false);
+    };
+    if (await isBtnDisabled()) {
+      for (let i = 0; i < 6; i++) {
+        await this.page.waitForTimeout(250);
+        if (!await isBtnDisabled())
+          break;
+      }
+      if (await isBtnDisabled()) {
+        throw new UiError(await this.diagnoseDisabledGenerateButton());
+      }
+    }
     const wait2 = this.page.waitForResponse((r) => GEN_RPCS.test(r.url()) && r.request().method() === "POST", { timeout: timeoutMs });
-    await this.generateButton().click();
+    await btn.click();
     const resp = await wait2.catch(() => void 0);
     if (!resp) {
       await this.throwIfRecaptcha();
@@ -183594,7 +183845,7 @@ var FlowUi = class {
   }
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-KLKEqQ/flow.js
+// ../AppData/Local/Temp/flow-bundle-stage-hahtij/flow.js
 var MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 var VALID_UPLOAD_EXT = /* @__PURE__ */ new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
 var FlowError = class extends Error {
@@ -184020,6 +184271,81 @@ function pickBestFreeImageModel(models, preferredModel, allowPaid = false) {
     fallbackReason: null
   };
 }
+function isOmniModel(m) {
+  return /omni|macaron_cookie|abra/i.test(`${m.family ?? ""} ${m.familyKey ?? ""} ${m.key ?? ""}`);
+}
+function omniRank(m) {
+  return /1\.2|macaron_cookie/i.test(`${m.family ?? ""} ${m.familyKey ?? ""} ${m.key ?? ""}`) ? 0 : 1;
+}
+function matchesVideoFamily(m, familyInput) {
+  const fam = familyInput.toLowerCase().replace(/\s+/g, " ").trim();
+  if (/omni|macaron_cookie|abra/i.test(fam))
+    return isOmniModel(m);
+  const fKey = fam.replace(/[ .-]+/g, "_");
+  return (m.family || "").toLowerCase().includes(fam) || (m.familyKey ?? "").toLowerCase() === fKey;
+}
+function elegirDuracionCercanaVideo(disponibles, objetivoSec) {
+  const uniq = [...new Set(disponibles.filter((n) => typeof n === "number" && Number.isFinite(n)))].sort((a, b) => a - b);
+  if (!uniq.length)
+    return null;
+  if (uniq.includes(objetivoSec))
+    return objetivoSec;
+  const mayores = uniq.filter((d) => d >= objetivoSec);
+  if (mayores.length)
+    return mayores[0];
+  return uniq[uniq.length - 1];
+}
+function seleccionarModeloVideoPorFamilia(allModels, opts) {
+  const rawModels = Array.isArray(allModels) ? allModels : [];
+  if (opts.modelKey) {
+    const exact = rawModels.find((x) => x.key === opts.modelKey);
+    if (!exact) {
+      const enModo = rawModels.filter((m) => m.mode === opts.mode && !/low_priority|relaxed|ultra/i.test(m.key)).map((m) => `${m.key} (${m.family}, ${m.durationSec ?? "?"}s, ${m.resolution ?? "?"})`).slice(0, 10);
+      throw new FlowError(`Unknown model key "${opts.modelKey}". Use flow_list_models.${enModo.length ? ` Disponibles en ${opts.mode}: ${enModo.join("; ")}` : ""}`);
+    }
+    return { model: exact, durationFallback: null };
+  }
+  const active = rawModels.filter((m) => !/low_priority|relaxed|ultra/i.test(m.key));
+  const familyLabel = opts.family ?? "omni";
+  const sameFamAndMode = active.filter((m) => m.mode === opts.mode && matchesVideoFamily(m, familyLabel));
+  if (!sameFamAndMode.length) {
+    const otherModes = [...new Set(active.filter((m) => matchesVideoFamily(m, familyLabel)).map((m) => m.mode))];
+    const avail = active.filter((m) => m.mode === opts.mode).map((m) => `${m.key} (${m.family}, ${m.durationSec ?? "?"}s, ${m.resolution ?? "?"}, ${m.credits ?? "?"} cr)`);
+    const extraModo = otherModes.length ? ` Para "${familyLabel}" s\xED existen modos: [${otherModes.join(", ")}].` : "";
+    throw new FlowError(`No ${opts.mode} model for family="${familyLabel}".${extraModo} Available in ${opts.mode}: ${avail.join("; ") || "ninguno"}`);
+  }
+  let pool = opts.resolution ? sameFamAndMode.filter((m) => m.resolution === void 0 || m.resolution === opts.resolution) : sameFamAndMode;
+  if (!pool.length && opts.resolution) {
+    const availRes = [...new Set(sameFamAndMode.map((m) => m.resolution).filter(Boolean))];
+    if (!availRes.length) {
+      pool = sameFamAndMode;
+    } else {
+      throw new FlowError(`Modelo "${sameFamAndMode[0].family}" en modo ${opts.mode} no ofrece resoluci\xF3n ${opts.resolution} (resoluciones disponibles: ${availRes.join(", ")}).`);
+    }
+  }
+  const sortBest = (xs) => [...xs].sort((a, b) => omniRank(a) - omniRank(b) || (a.credits ?? 999) - (b.credits ?? 999));
+  if (!opts.durationSec) {
+    return { model: sortBest(pool)[0], durationFallback: null };
+  }
+  const exactDur = pool.filter((m) => m.durationSec === void 0 || m.durationSec === opts.durationSec);
+  if (exactDur.length) {
+    return { model: sortBest(exactDur)[0], durationFallback: null };
+  }
+  const availDurs = [...new Set(pool.map((m) => m.durationSec).filter((n) => typeof n === "number"))].sort((a, b) => a - b);
+  if (opts.allowClosestDuration && availDurs.length) {
+    const closest = elegirDuracionCercanaVideo(availDurs, opts.durationSec);
+    if (closest !== null) {
+      const picked = sortBest(pool.filter((m) => m.durationSec === closest))[0];
+      return {
+        model: picked,
+        durationFallback: `"${picked.family}" no ofrece ${opts.durationSec}s en ${opts.mode}; us\xF3 ${closest}s (disponibles: ${availDurs.map((d) => `${d}s`).join(", ")}).`
+      };
+    }
+  }
+  const startFrameDurs = opts.mode !== "start_frame" ? [...new Set(active.filter((m) => m.mode === "start_frame" && matchesVideoFamily(m, familyLabel)).map((m) => m.durationSec).filter((n) => typeof n === "number"))].sort((a, b) => a - b) : [];
+  const startHint = startFrameDurs.length ? ` En modo start_frame (Frames) s\xED ofrece: [${startFrameDurs.map((d) => `${d}s`).join(", ")}].` : "";
+  throw new FlowError(`Modelo "${sameFamAndMode[0].family}" en modo ${opts.mode} no soporta ${opts.durationSec}s (duraciones disponibles: [${availDurs.map((d) => `${d}s`).join(", ") || "ninguna"}]).${startHint}`);
+}
 var FlowClient = class {
   browser;
   modelCache;
@@ -184213,24 +184539,13 @@ var FlowClient = class {
     return models;
   }
   /** Pick a concrete model (duration and resolution are baked into Flow's model keys). */
+  async resolveVideoModelWithInfo(opts) {
+    const models = await this.models();
+    return seleccionarModeloVideoPorFamilia(models, opts);
+  }
+  /** Pick a concrete model (duration and resolution are baked into Flow's model keys). */
   async resolveVideoModel(opts) {
-    if (!opts.modelKey && /veo.*lite/i.test(opts.family ?? "") && opts.mode === "references" && opts.durationSec && opts.durationSec !== 8) {
-      throw new FlowError(`Veo 3.1 - Lite con referencias no soporta ${opts.durationSec}s (r2v lite es solo 8s). Us\xE1 duration_sec=8 o family="omni".`);
-    }
-    const models = (await this.models()).filter((m) => !/low_priority|relaxed|ultra/.test(m.key));
-    if (opts.modelKey) {
-      const m = (await this.models()).find((x) => x.key === opts.modelKey);
-      if (!m)
-        throw new FlowError(`Unknown model key "${opts.modelKey}". Use flow_list_models.`);
-      return m;
-    }
-    const fam = (opts.family ?? "omni").toLowerCase().replace(/\s+/g, " ");
-    const candidates = models.filter((m) => m.mode === opts.mode && (m.family.toLowerCase().includes(fam) || (m.familyKey ?? "").toLowerCase() === fam.replace(/[ .-]+/g, "_")) && (!opts.durationSec || m.durationSec === void 0 || m.durationSec === opts.durationSec) && (!opts.resolution || m.resolution === void 0 || m.resolution === opts.resolution));
-    if (!candidates.length) {
-      const avail = models.filter((m) => m.mode === opts.mode).map((m) => `${m.key} (${m.family}, ${m.durationSec ?? "?"}s, ${m.resolution ?? "?"}, ${m.credits ?? "?"} cr)`);
-      throw new FlowError(`No ${opts.mode} model for family="${opts.family ?? "omni"}"${opts.durationSec ? `, ${opts.durationSec}s` : ""}${opts.resolution ? `, ${opts.resolution}` : ""}. Available: ${avail.join("; ")}`);
-    }
-    return candidates.sort((a, b) => (a.credits ?? 999) - (b.credits ?? 999))[0];
+    return (await this.resolveVideoModelWithInfo(opts)).model;
   }
   // -------------------------------------------------------------- projects
   async listProjects() {
@@ -184652,23 +184967,25 @@ var FlowClient = class {
    * dryRun, the queued jobs. Refuses when the quote exceeds maxCredits.
    */
   async generateVideo(o) {
+    const useFrames = o.model.mode === "start_frame" || o.model.mode === "start_end_frames";
+    if (useFrames && o.characterIds?.length) {
+      throw new FlowError("El modo Frames (start_frame) solo admite im\xE1genes de inicio/fin; para character_ids us\xE1 modo references (Ingredients).");
+    }
     const ingredients = await this.ingredientNames(o.projectId, { characterIds: o.characterIds, imageIds: o.imageIds, videoIds: o.videoIds });
     return this.withUi(async (ui) => {
       await ui.openProject(o.projectId);
       await ui.setMode("manual");
       await ui.clearPrompt();
-      for (const i of ingredients)
-        await ui.addIngredient(i.name, i.kind);
-      const isOmni = o.model.familyKey === "abra" || /omni/i.test(o.model.family);
-      const quote5 = await ui.configure({
+      const meta = await ui.configureWithMeta({
         kind: "video",
-        input: "ingredients",
+        input: useFrames ? "frames" : "ingredients",
         aspect: o.aspect,
         model: o.model.family,
         count: o.count,
-        resolution: isOmni ? o.model.resolution : void 0,
-        durationSec: isOmni ? o.model.durationSec : void 0
+        resolution: o.model.resolution,
+        durationSec: o.model.durationSec
       });
+      const quote5 = meta.quote;
       if (quote5 === void 0)
         throw new FlowError("Could not read Flow's credit quote; not generating.");
       if (quote5 > o.maxCredits) {
@@ -184676,11 +184993,29 @@ var FlowClient = class {
         });
         throw new FlowError(`Refusing: Flow quotes ${quote5} credits, above max_credits=${o.maxCredits}. Raise max_credits to proceed.`);
       }
+      if (useFrames) {
+        const imgs = ingredients.filter((i) => i.kind === "image");
+        if (imgs[0])
+          await ui.setFrame("start", imgs[0].name);
+        if (o.model.mode === "start_end_frames" && imgs[1])
+          await ui.setFrame("end", imgs[1].name);
+      } else {
+        for (const i of ingredients)
+          await ui.addIngredient(i.name, i.kind);
+      }
       await ui.typePrompt(o.prompt);
       if (o.dryRun) {
         await ui.clearPrompt().catch(() => {
         });
-        return { dryRun: true, quotedCredits: quote5, ingredients };
+        return {
+          dryRun: true,
+          quotedCredits: quote5,
+          input: useFrames ? "frames" : "ingredients",
+          effectiveModel: meta.effectiveModel ?? o.model.family,
+          resolution: meta.resolutionEffective ?? o.model.resolution ?? null,
+          durationSec: o.model.durationSec ?? null,
+          ingredients
+        };
       }
       const res = await ui.submitGeneration();
       if (res.error) {
@@ -184851,7 +185186,7 @@ var FlowClient = class {
   static _uuid = newUuid;
 };
 
-// ../AppData/Local/Temp/flow-bundle-stage-KLKEqQ/index.js
+// ../AppData/Local/Temp/flow-bundle-stage-hahtij/index.js
 var browser = new FlowBrowser(optionsFromEnv());
 var flow = new FlowClient(browser);
 var DEFAULT_MAX_CREDITS = Number(process.env.FLOW_MAX_CREDITS_PER_CALL ?? 20);
@@ -185054,16 +185389,18 @@ server2.registerTool("flow_generate_image", {
 })));
 server2.registerTool("flow_generate_video", {
   title: "Generate video",
-  description: "Generate video clips through Flow's composer. character_ids / image_ids become ingredients (characters stay consistent). Choose a model by model_key or by family + duration_sec + resolution (Omni supports 360p/720p and 4-10s). SPENDS CREDITS: Flow's own quote is checked against max_credits first; dry_run=true returns the quote only.",
+  description: "Generate video clips through Flow's composer. Uses Frames (start_frame) for a single starting image or Ingredients (references) for characters/multiple references. Choose a model by model_key or by family + duration_sec + resolution (Omni 1.2 Flash supports 360p/720p and 3-15s; Veo 3.1 - Lite supports 4s/6s/8s in start_frame and 8s in references). SPENDS CREDITS: Flow's own quote is checked against max_credits first; dry_run=true returns the quote only.",
   inputSchema: {
     project_id: projectId,
     prompt: external_exports.string(),
     character_ids: external_exports.array(external_exports.string()).optional().describe("Character ids (or names) to feature."),
-    image_ids: external_exports.array(external_exports.string()).optional().describe("Reference image media ids."),
+    image_ids: external_exports.array(external_exports.string()).optional().describe("Reference / start-frame image media ids."),
     model_key: external_exports.string().optional().describe("Exact key from flow_list_models."),
     family: external_exports.string().optional().describe('"omni" (default), "Veo 3.1 - Lite", "Veo 3.1 - Fast", "Veo 3.1 - Quality".'),
-    duration_sec: external_exports.number().int().optional().describe("Omni: 4, 6, 8 or 10 (default 4)."),
-    resolution: external_exports.enum(["360p", "720p"]).optional().describe("Omni only. 360p is the cheapest draft (default)."),
+    mode: external_exports.enum(["start_frame", "references", "text"]).optional().describe("Optional video input mode override (auto: start_frame for 1 image_id without characters, references for characters/multi-image, text otherwise)."),
+    duration_sec: external_exports.number().int().optional().describe("Target duration in seconds (Omni default 4; checks available durations in Flow)."),
+    allow_closest_duration: external_exports.boolean().optional().default(false).describe("If true and target duration is unavailable for that family, picks the closest >= duration (or highest < duration) instead of failing."),
+    resolution: external_exports.enum(["360p", "720p"]).optional().describe("Omni only. 360p is the cheapest draft (default for Omni)."),
     aspect: videoAspect.default("9:16"),
     count: external_exports.number().int().min(1).max(4).default(1),
     wait: external_exports.boolean().default(false).describe("Block until the clips finish (up to 10 min)."),
@@ -185073,16 +185410,37 @@ server2.registerTool("flow_generate_video", {
     retry_with_agent: external_exports.boolean().default(false).describe("If manual generation is refused by content filter (kids/prominent people), retry once via Flow agent (max 15 credits) and restore manual mode.")
   }
 }, wrap(async (a) => {
-  const refs = !!(a.character_ids?.length || a.image_ids?.length);
+  const hasChars = Boolean(a.character_ids?.length);
+  const imgCount = a.image_ids?.length ?? 0;
+  const preferredMode = a.mode ?? (hasChars || imgCount > 1 ? "references" : imgCount === 1 ? "start_frame" : "text");
   const fam = a.family ?? "omni";
-  const isOmni = /omni|abra/i.test(fam);
-  const model = await flow.resolveVideoModel({
-    modelKey: a.model_key,
-    family: fam,
-    mode: refs ? "references" : "text",
-    durationSec: isOmni ? a.duration_sec ?? 4 : a.duration_sec,
-    resolution: isOmni ? a.resolution ?? "360p" : void 0
-  });
+  const isOmni = /omni|macaron_cookie|abra/i.test(fam);
+  const targetDur = isOmni ? a.duration_sec ?? 4 : a.duration_sec;
+  const targetRes = a.resolution ?? (isOmni ? "360p" : void 0);
+  let selection;
+  try {
+    selection = await flow.resolveVideoModelWithInfo({
+      modelKey: a.model_key,
+      family: fam,
+      mode: preferredMode,
+      durationSec: targetDur,
+      resolution: targetRes,
+      allowClosestDuration: Boolean(a.allow_closest_duration)
+    });
+  } catch (err) {
+    if (!a.mode && !a.model_key && preferredMode === "start_frame" && err instanceof FlowError && /No start_frame model/i.test(err.message)) {
+      selection = await flow.resolveVideoModelWithInfo({
+        family: fam,
+        mode: "references",
+        durationSec: targetDur,
+        resolution: targetRes,
+        allowClosestDuration: Boolean(a.allow_closest_duration)
+      });
+    } else {
+      throw err;
+    }
+  }
+  const model = selection.model;
   const res = await flow.generateVideo({
     projectId: a.project_id,
     prompt: a.prompt,
@@ -185095,7 +185453,11 @@ server2.registerTool("flow_generate_video", {
     dryRun: a.dry_run,
     retryWithAgent: a.retry_with_agent
   });
-  const out = { model: model.key, ...res };
+  const out = {
+    model: model.key,
+    ...selection.durationFallback ? { duration_fallback: selection.durationFallback } : {},
+    ...res
+  };
   if (!a.dry_run && (a.wait || a.add_to_scene_id)) {
     const done = await flow.waitForVideos(res.jobs.map((j) => j.mediaId));
     out.result = done;
