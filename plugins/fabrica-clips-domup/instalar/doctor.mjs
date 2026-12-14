@@ -76,6 +76,154 @@ export function esEntornoListoParaCache(piezas) {
   return PIEZAS_ENTORNO_CACHE.every((k) => piezas?.[k] === 'ok');
 }
 
+export const ELEVENLABS_CACHE_TTL_MS = 10 * 60 * 1000;
+
+export function leerStatEnvLocal(envFile) {
+  try {
+    if (!existsSync(envFile)) return null;
+    const st = statSync(envFile);
+    return {
+      mtime_ms: Math.round(st.mtimeMs),
+      size: st.size,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function envLocalStatCambio(actual, previo) {
+  if (!actual && !previo) return false;
+  if (!actual || !previo) return true;
+  return Number(actual.mtime_ms) !== Number(previo.mtime_ms) || Number(actual.size) !== Number(previo.size);
+}
+
+export function evaluarSuscripcionElevenLabsLocal(status, body) {
+  if (status >= 200 && status < 300) {
+    const tier = String(body?.tier || '').trim().toLowerCase() || 'unknown';
+    const count = Number(body?.character_count ?? 0);
+    const limit = Number(body?.character_limit ?? 0);
+    const tieneLimite = Number.isFinite(limit) && limit > 0;
+    const restantes = tieneLimite ? Math.max(0, limit - (Number.isFinite(count) ? count : 0)) : null;
+
+    if (tier === 'free') {
+      return {
+        estado: 'plan_gratis_sin_voces_pro',
+        tier,
+        restantes,
+        limite: tieneLimite ? limit : null,
+        detalle: 'Tu cuenta de ElevenLabs está en plan Free y no habilita voces de biblioteca/Pro vía API. Pasá a plan pago (Starter o Creator) o elegí seguir sin voces (con subtítulos).',
+        transitorio: false,
+      };
+    }
+
+    if (restantes !== null && restantes <= 0) {
+      return {
+        estado: 'error',
+        tier,
+        restantes: 0,
+        limite: limit,
+        detalle: 'Tu clave de ElevenLabs en .env.local tiene 0 caracteres disponibles este mes. Recargá saldo o subí de plan en elevenlabs.io.',
+        transitorio: false,
+      };
+    }
+
+    return {
+      estado: 'ok',
+      tier,
+      restantes,
+      limite: tieneLimite ? limit : null,
+      detalle: tier !== 'unknown'
+        ? `Clave propia ElevenLabs activa (plan ${tier}${restantes !== null ? `, ${restantes} caracteres disponibles` : ''}).`
+        : 'Clave propia ElevenLabs activa.',
+      transitorio: false,
+    };
+  }
+
+  if (status === 401 || status === 403) {
+    const rawDetail =
+      typeof body?.detail?.message === 'string'
+        ? body.detail.message
+        : typeof body?.detail === 'string'
+        ? body.detail
+        : typeof body?.message === 'string'
+        ? body.message
+        : JSON.stringify(body || '');
+    const msg = `${String(body?.detail?.status || '')} ${rawDetail}`.toLowerCase();
+
+    if (/music_generation|music_permission|\bmusic\b.*permission|missing_permissions.*music/i.test(msg)) {
+      return {
+        estado: 'sin_permiso_musica',
+        tier: 'unknown',
+        restantes: null,
+        limite: null,
+        detalle: 'Tu API key de ElevenLabs en .env.local no tiene permiso music_generation. Activá el permiso en elevenlabs.io, o seguí usando la música del kit / sin música propia.',
+        transitorio: false,
+      };
+    }
+
+    if (msg.includes('user_read') || msg.includes('missing_permissions')) {
+      return {
+        estado: 'error',
+        tier: 'unknown',
+        restantes: null,
+        limite: null,
+        detalle: 'Tu API key de ElevenLabs en .env.local no tiene permiso user_read para validar plan y saldo. Habilitá user_read y text_to_speech / speech_to_speech en elevenlabs.io.',
+        transitorio: false,
+      };
+    }
+
+    return {
+      estado: 'error',
+      tier: 'unknown',
+      restantes: null,
+      limite: null,
+      detalle: 'Tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local fue rechazada por ElevenLabs (401/403). Corregila o dejala vacía si tenés voz prestada habilitada.',
+      transitorio: false,
+    };
+  }
+
+  return {
+    estado: 'ok',
+    tier: 'unknown',
+    restantes: null,
+    limite: null,
+    detalle: `No se pudo verificar ElevenLabs (HTTP ${status}); se conserva la clave cargada.`,
+    transitorio: true,
+  };
+}
+
+export async function validarClaveElevenLabsLocal(elKey, fetchFn = globalThis.fetch) {
+  const key = String(elKey || '').trim();
+  if (!key) {
+    return {
+      estado: 'falta',
+      tier: 'unknown',
+      restantes: null,
+      limite: null,
+      detalle: 'Falta clave propia en .env.local.',
+      transitorio: false,
+    };
+  }
+  try {
+    const rEl = await fetchFn('https://api.elevenlabs.io/v1/user/subscription', {
+      method: 'GET',
+      headers: { 'xi-api-key': key },
+      signal: AbortSignal.timeout(4000),
+    });
+    const body = await rEl.json().catch(() => ({}));
+    return evaluarSuscripcionElevenLabsLocal(rEl.status, body);
+  } catch {
+    return {
+      estado: 'ok',
+      tier: 'unknown',
+      restantes: null,
+      limite: null,
+      detalle: 'Sin red para validar ElevenLabs; se conserva la clave cargada en .env.local.',
+      transitorio: true,
+    };
+  }
+}
+
 export function resolverEstadoElevenLabsLocal({ tieneKeyEnvLocal, domupEstado, cached } = {}) {
   if (tieneKeyEnvLocal) {
     return { estado: 'ok', origen: 'env_local' };
@@ -83,6 +231,12 @@ export function resolverEstadoElevenLabsLocal({ tieneKeyEnvLocal, domupEstado, c
   const modoDomup = String(
     domupEstado?.elevenlabs_modo || domupEstado?.modo || cached?.domup_elevenlabs_modo || '',
   ).trim().toLowerCase();
+  const piezaDomup = String(
+    domupEstado?.piezas_elevenlabs || domupEstado?.elevenlabs_estado || '',
+  ).trim();
+  const detalleDomup = typeof domupEstado?.elevenlabs_detalle === 'string' && domupEstado.elevenlabs_detalle.trim()
+    ? domupEstado.elevenlabs_detalle.trim()
+    : null;
   const tieneVault =
     modoDomup === 'propia_vault' ||
     modoDomup === 'propia' ||
@@ -90,9 +244,15 @@ export function resolverEstadoElevenLabsLocal({ tieneKeyEnvLocal, domupEstado, c
     cached?.elevenlabs_vault === true ||
     process.env.CLIPS_ELEVENLABS_VAULT === '1';
   if (tieneVault) {
-    return { estado: 'ok', origen: 'vault_domup' };
+    const estadoVault = ['ok', 'sin_permiso_musica', 'plan_gratis_sin_voces_pro', 'error'].includes(piezaDomup)
+      ? piezaDomup
+      : 'ok';
+    return { estado: estadoVault, origen: 'vault_domup', ...(detalleDomup ? { detalle: detalleDomup } : {}) };
   }
-  return { estado: 'puente_domup', origen: 'puente_domup' };
+  if (piezaDomup === 'puente_habilitado' || piezaDomup === 'puente_no_habilitado') {
+    return { estado: piezaDomup, origen: 'puente_domup', ...(detalleDomup ? { detalle: detalleDomup } : {}) };
+  }
+  return { estado: 'puente_domup', origen: 'puente_domup', ...(detalleDomup ? { detalle: detalleDomup } : {}) };
 }
 
 export function enBackoffFallo(fallos, clave, ahoraMs = Date.now(), ttlMs = FALLO_BACKOFF_MS) {
@@ -712,12 +872,14 @@ export async function ejecutarDoctor(opts = {}) {
 
   const cached = leerJsonSeguro(cacheFile);
   const domupEstado = opts.domupEstado ?? leerJsonSeguro(domupEstadoFile);
+  const fetchFn = opts.fetchFn ?? globalThis.fetch;
   const instalacionTipo = opts.instalacionTipo ?? detectarInstalacionPlugin();
   let fallosInstalacion =
     cached?.fallos_instalacion && typeof cached.fallos_instalacion === 'object' ? { ...cached.fallos_instalacion } : {};
 
   // O1: En modo hook, si el caché de entorno de la misma versión está listo, no repetimos chequeos/instalaciones pesadas
   // (independiente de si falta ELEVENLABS_API_KEY o si hay una versión más nueva remota).
+  // CLIPS-C141 (O4): revalida ElevenLabs sin gasto si cambió mtime/tamaño de .env.local o venció el TTL corto.
   if (
     hookMode &&
     !forzar &&
@@ -727,22 +889,59 @@ export async function ejecutarDoctor(opts = {}) {
   ) {
     let carpeta = existsSync(clipsDir) ? 'ok' : 'falta';
     let envLocal = existsSync(envFile) ? 'ok' : 'falta';
-    let tieneKeyEnv = Boolean(leerEnvLocal(envFile).ELEVENLABS_API_KEY);
+    let envVars = leerEnvLocal(envFile);
+    let elKey = String(envVars.ELEVENLABS_API_KEY || '').trim();
+    let tieneKeyEnv = Boolean(elKey);
     let autoupdate = asegurarAutoupdate({ aplicar: false, instalacionTipo });
     if (!soloChequeo && (carpeta !== 'ok' || envLocal !== 'ok')) {
       tieneKeyEnv = asegurarEnvLocal(workDir, clipsDir, envFile);
       carpeta = existsSync(clipsDir) ? 'ok' : 'falta';
       envLocal = existsSync(envFile) ? 'ok' : 'falta';
+      envVars = leerEnvLocal(envFile);
+      elKey = String(envVars.ELEVENLABS_API_KEY || '').trim();
     }
-    const elLocal = resolverEstadoElevenLabsLocal({ tieneKeyEnvLocal: tieneKeyEnv, domupEstado, cached });
-    const elevenlabs = elLocal.estado;
+    const envStat = leerStatEnvLocal(envFile);
+    let elLocal = resolverEstadoElevenLabsLocal({ tieneKeyEnvLocal: tieneKeyEnv, domupEstado, cached });
+    let elevenlabs = elLocal.estado;
+    let elevenlabsDetalle = elLocal.detalle ?? cached.elevenlabs_detalle ?? null;
+    let elevenlabsTier = cached.elevenlabs_tier ?? null;
+    let elevenlabsRestantes = cached.elevenlabs_restantes ?? null;
+    let elevenlabsCheckedAt = cached.elevenlabs_checked_at ?? null;
+    let cacheActualizado = false;
+
+    if (tieneKeyEnv && elLocal.origen === 'env_local') {
+      const checkedMs = elevenlabsCheckedAt ? Date.parse(elevenlabsCheckedAt) : NaN;
+      const ttlVencido = !Number.isFinite(checkedMs) || ahoraMs - checkedMs >= ELEVENLABS_CACHE_TTL_MS;
+      const statCambio = envLocalStatCambio(envStat, cached.env_local_stat);
+      const estadoPrevio = cached.piezas?.elevenlabs;
+      const necesitaRevalidar =
+        !soloChequeo &&
+        (statCambio || ttlVencido || !['ok', 'sin_permiso_musica', 'plan_gratis_sin_voces_pro', 'error'].includes(estadoPrevio));
+      if (necesitaRevalidar) {
+        const valEl = await validarClaveElevenLabsLocal(elKey, fetchFn);
+        elevenlabs = valEl.estado;
+        elevenlabsDetalle = valEl.detalle;
+        elevenlabsTier = valEl.tier;
+        elevenlabsRestantes = valEl.restantes;
+        if (!valEl.transitorio) {
+          elevenlabsCheckedAt = new Date(ahoraMs).toISOString();
+          cacheActualizado = true;
+        }
+      } else if (['ok', 'sin_permiso_musica', 'plan_gratis_sin_voces_pro', 'error'].includes(estadoPrevio)) {
+        elevenlabs = estadoPrevio;
+      }
+    }
+
     if (!soloChequeo && autoupdate !== 'ok') {
       autoupdate = asegurarAutoupdate({ aplicar: true, instalacionTipo });
     }
     const piezas = { ...(cached.piezas || {}), carpeta, env_local: envLocal, elevenlabs, autoupdate };
     const pasosUsuario = [];
-    if (piezas.elevenlabs === 'error') {
-      pasosUsuario.push('Tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local fue rechazada por ElevenLabs (corregila o dejala vacía solo si DomUP te habilitó la voz prestada; si no, cargá tu clave de ElevenLabs).');
+    if (['error', 'plan_gratis_sin_voces_pro', 'sin_permiso_musica', 'puente_no_habilitado'].includes(piezas.elevenlabs)) {
+      pasosUsuario.push(
+        elevenlabsDetalle ||
+          'Tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local fue rechazada por ElevenLabs (corregila o dejala vacía solo si DomUP te habilitó la voz prestada; si no, cargá tu clave de ElevenLabs).',
+      );
     }
     if (piezas.version !== 'ok') {
       pasosUsuario.push(construirMensajeActualizarPlugin(instalacionTipo, cached));
@@ -751,10 +950,10 @@ export async function ejecutarDoctor(opts = {}) {
       pasosUsuario.push(`El conector domup-flow quedó desactualizado (falta flow_login o parches de modo manual). ${construirMensajeActualizarPlugin(instalacionTipo, cached)}`);
     }
     const faltantes = Object.entries(piezas)
-      .filter(([, est]) => est !== 'ok' && est !== 'puente_domup')
+      .filter(([, est]) => est !== 'ok' && est !== 'puente_domup' && est !== 'puente_habilitado')
       .map(([k, est]) => ({ pieza: k, etiqueta: ETIQUETAS[k] || k, estado: est }));
     const modeloImagenLocal = leerModeloImagenLocal();
-    return {
+    const resCache = {
       ...cached,
       plugin_version: pluginVersion,
       instalacion_tipo: instalacionTipo,
@@ -765,11 +964,22 @@ export async function ejecutarDoctor(opts = {}) {
       modelo_imagen: modeloImagenLocal ?? cached.modelo_imagen ?? null,
       elevenlabs_origen: elLocal.origen,
       elevenlabs_vault: elLocal.origen === 'vault_domup',
+      elevenlabs_detalle: elevenlabsDetalle,
+      elevenlabs_tier: elevenlabsTier,
+      elevenlabs_restantes: elevenlabsRestantes,
+      elevenlabs_checked_at: elevenlabsCheckedAt,
+      env_local_stat: envStat,
       faltantes,
       pasos_usuario: pasosUsuario.map(sanitizarTexto),
       desde_cache: true,
       duracion_ms: Date.now() - t0,
     };
+    if (cacheActualizado) {
+      try {
+        writeFileSync(cacheFile, JSON.stringify({ ...resCache, desde_cache: false }, null, 2) + '\n', 'utf8');
+      } catch { /* ignore */ }
+    }
+    return resCache;
   }
 
   // 1. Chequeos locales + versión remota EN PARALELO
@@ -837,18 +1047,23 @@ export async function ejecutarDoctor(opts = {}) {
       if (autoupdate === 'ok') instaladas.push('autoupdate');
     }
   }
+  let elevenlabsDetalle = elLocal.detalle ?? null;
+  let elevenlabsTier = null;
+  let elevenlabsRestantes = null;
+  let elevenlabsCheckedAt = null;
+  const envStat = leerStatEnvLocal(envFile);
+
   if (!soloChequeo && !hookMode && elLocal.origen === 'env_local' && piezas.elevenlabs === 'ok') {
     const elKey = String(leerEnvLocal(envFile).ELEVENLABS_API_KEY || '').trim();
     if (elKey) {
-      try {
-        const rEl = await fetch('https://api.elevenlabs.io/v1/user', {
-          headers: { 'xi-api-key': elKey },
-          signal: AbortSignal.timeout(4000),
-        });
-        if (rEl.status === 401 || rEl.status === 403) {
-          piezas.elevenlabs = 'error';
-        }
-      } catch { /* sin red no invalidar una clave cargada */ }
+      const valEl = await validarClaveElevenLabsLocal(elKey, fetchFn);
+      piezas.elevenlabs = valEl.estado;
+      elevenlabsDetalle = valEl.detalle;
+      elevenlabsTier = valEl.tier;
+      elevenlabsRestantes = valEl.restantes;
+      if (!valEl.transitorio) {
+        elevenlabsCheckedAt = new Date(ahoraMs).toISOString();
+      }
     }
   }
 
@@ -973,8 +1188,11 @@ export async function ejecutarDoctor(opts = {}) {
     }
   }
 
-  if (piezas.elevenlabs === 'error') {
-    pasosUsuario.push('Tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local fue rechazada por ElevenLabs (corregila o dejala vacía solo si DomUP te habilitó la voz prestada; si no, cargá tu clave de ElevenLabs, nunca en el chat).');
+  if (['error', 'plan_gratis_sin_voces_pro', 'sin_permiso_musica', 'puente_no_habilitado'].includes(piezas.elevenlabs)) {
+    pasosUsuario.push(
+      elevenlabsDetalle ||
+        'Tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local fue rechazada por ElevenLabs (corregila o dejala vacía solo si DomUP te habilitó la voz prestada; si no, cargá tu clave de ElevenLabs, nunca en el chat).',
+    );
   }
   if (piezas.version !== 'ok') {
     pasosUsuario.push(construirMensajeActualizarPlugin(instalacionTipo, verInfo));
@@ -984,7 +1202,7 @@ export async function ejecutarDoctor(opts = {}) {
   }
 
   const faltantes = Object.entries(piezas)
-    .filter(([, est]) => est !== 'ok' && est !== 'puente_domup')
+    .filter(([, est]) => est !== 'ok' && est !== 'puente_domup' && est !== 'puente_habilitado')
     .map(([k, est]) => ({ pieza: k, etiqueta: ETIQUETAS[k] || k, estado: est }));
 
   const resultado = {
@@ -1008,6 +1226,11 @@ export async function ejecutarDoctor(opts = {}) {
     modelo_imagen: leerModeloImagenLocal(),
     elevenlabs_origen: elLocal.origen,
     elevenlabs_vault: elLocal.origen === 'vault_domup',
+    elevenlabs_detalle: elevenlabsDetalle,
+    elevenlabs_tier: elevenlabsTier,
+    elevenlabs_restantes: elevenlabsRestantes,
+    elevenlabs_checked_at: elevenlabsCheckedAt,
+    env_local_stat: envStat,
     instaladas,
     faltantes,
     pasos_usuario: [...new Set(pasosUsuario)].map(sanitizarTexto),
@@ -1031,12 +1254,18 @@ function imprimirHumano(res) {
   console.log(`Fábrica de clips DomUP · v${res.plugin_version} (${res.duracion_ms} ms)`);
   for (const k of PIEZAS_VALIDAS) {
     const est = res.piezas[k];
-    const ico = (est === 'ok' || est === 'puente_domup') ? '✅' : est === 'desactualizada' ? '🟡' : '❌';
+    const ico = (est === 'ok' || est === 'puente_domup' || est === 'puente_habilitado')
+      ? '✅'
+      : (est === 'desactualizada' || est === 'sin_permiso_musica' || est === 'plan_gratis_sin_voces_pro')
+      ? '🟡'
+      : '❌';
     const sufijo =
-      k === 'elevenlabs' && est === 'puente_domup'
-        ? 'puente_domup (sin clave en .env.local; usa tu clave en domup.app si la conectaste, o voz prestada si está habilitada)'
+      k === 'elevenlabs' && res.elevenlabs_detalle
+        ? `${est} (${res.elevenlabs_detalle})`
+        : k === 'elevenlabs' && est === 'puente_domup'
+        ? 'puente_domup (sin clave en .env.local; se verifica en domup.app con flow_estado_reportar)'
         : k === 'elevenlabs' && res.elevenlabs_origen === 'vault_domup'
-        ? 'ok (clave propia conectada en domup.app)'
+        ? `${est} (clave propia conectada en domup.app)`
         : est;
     console.log(`  ${ico} ${ETIQUETAS[k] || k}: ${sufijo}`);
   }

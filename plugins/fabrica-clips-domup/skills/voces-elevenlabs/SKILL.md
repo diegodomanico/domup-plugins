@@ -9,23 +9,26 @@ description: Genera las voces de un clip de MercadoLibre usando la voz asignada 
 
 ⛔ **ElevenLabs, solo voces** (Diego, 24-Nov). Las imágenes y los videos salen siempre de Google Flow. Las claves nunca pasan por el chat.
 
-1. Llamá a `clip_receta` (o `elenco_estado`) y `clip_kit_montaje(cust_id?, clip_ref?, item_id?)` → confirmá los personajes adultos del elenco y verificá si `kit.cierre.cierre_audio_url_firmada` viene informada.
+1. Verificá que la cuenta tenga voces listas sin gastar créditos (`flow_estado_reportar.elevenlabs`, `clips_estado.elevenlabs` o `clip_voces_generar(solo_consultar=true)`):
+   - Solo seguí con síntesis si el estado es `ok` (clave propia con plan pago y saldo > 0, o `sin_permiso_musica` cuando el montaje usa la música del kit o sin música propia) o `puente_habilitado` (voz prestada de DomUP habilitada y vigente).
+   - Si es `plan_gratis_sin_voces_pro`, `puente_no_habilitado` o `error`, frená sin sintetizar, explicá en una línea el paso concreto (subir a plan pago en elevenlabs.io, cargar clave propia en `domup.app → Inteligencia Artificial → Configuración` o pedir habilitación al consultor) y ofrecé seguir sin voces (con subtítulos). Nunca prometas que DomUP pone las voces.
+2. Llamá a `clip_receta` (o `elenco_estado`) y `clip_kit_montaje(cust_id?, clip_ref?, item_id?)` → confirmá los personajes adultos del elenco y verificá si `kit.cierre.cierre_audio_url_firmada` viene informada.
    - Si viene `cierre_audio_url_firmada`, **descargala antes** a `cierre-marca.wav` (o `.mp3`) dentro de la carpeta del clip y guardá en `pedido.json`: `"cierre_audio": { "archivo": "<carpeta>/cierre-marca.wav", "texto": "<texto del cierre>" }`.
-2. **En sesión local CON clave propia en `.env.local` (`piezas.elevenlabs === "ok"` y `elevenlabs_origen !== "vault_domup"`):**
+3. **En sesión local CON clave propia en `.env.local` (`elevenlabs_origen === "env_local"` y `piezas.elevenlabs` en `ok` | `sin_permiso_musica`):**
    - Corré idéntico a siempre:
      `node "${CLAUDE_PLUGIN_ROOT}/fabrica/lib/voces.mjs" "<carpeta del clip>"`
    - Usa TTS + STS directo con la cuenta del vendedor, caché `_voz-cache/`, control de acento y transcripción automática.
-3. **En sesión local con clave en Vault de `domup.app` (`elevenlabs_origen === "vault_domup"`) o con voz prestada (`piezas.elevenlabs === "puente_domup"`):**
+4. **En sesión local con clave en Vault de `domup.app` (`elevenlabs_origen === "vault_domup"`) o con voz prestada habilitada (`piezas.elevenlabs === "puente_habilitado"`):**
    - **Paso A (preparar solicitud local):** corré
      `node "${CLAUDE_PLUGIN_ROOT}/fabrica/lib/voces.mjs" "<carpeta del clip>" --preparar-puente`
      Esto extrae con `ffmpeg` los audios `voz/cam-<slot>-flow.wav` si hay frases a cámara y deja lista `voz/puente-solicitud.json`.
    - **Paso B (sintetizar por puente MCP `clip_voces_generar`):**
      - Si `voz/puente-solicitud.json` trae entradas con `modo: "sts"` y `wav_local`, pedí primero URLs de subida llamando a `clip_voces_generar(cust_id?, item_id, clip_ref, preparar_subidas_sts=N)`, subí cada WAV con `curl -sS -X PUT -H "Content-Type: audio/wav" --upload-file "<wav_local>" "<upload_url>"` y asigná su `wav_storage_path = archivo.path`.
-     - Llamá a `clip_voces_generar(cust_id?, item_id, clip_ref, official_store_id?, lineas)` con las líneas de `voz/puente-solicitud.json` (solo `slot` del elenco, nunca `voice_id` libre) y guardá el JSON devuelto en `<carpeta del clip>/voz/puente-respuesta.json`. Si `tope_alcanzado: true`, mostrá `error` tal cual en español y frená sin reintentar.
+     - Llamá a `clip_voces_generar(cust_id?, item_id, clip_ref, official_store_id?, lineas)` con las líneas de `voz/puente-solicitud.json` (solo `slot` del elenco, nunca `voice_id` libre) y guardá el JSON devuelto en `<carpeta del clip>/voz/puente-respuesta.json`. Si `tope_alcanzado: true` o `codigo === "voz_prestada_no_habilitada"`, mostrá `error` tal cual en español y frená sin reintentar.
    - **Paso C (cortar y armar `voz/manifest.json`):** corré
      `node "${CLAUDE_PLUGIN_ROOT}/fabrica/lib/voces.mjs" "<carpeta del clip>" --aplicar-puente`
      Descarga las `audio_url_firmada` a `voz/`, recorta cada tramo `f<escena>-<n>.mp3` con las marcas de tiempo devueltas y escribe `voz/manifest.json` listo para `montaje-clip`.
-4. **Sin sesión local (`claude.ai` web):** llamá a `clip_voces_generar(cust_id?, item_id, clip_ref, lineas)` con una entrada `modo: "tts"` por frase aprobada (pasando `slot`, `texto`, `previo` y `siguiente`), descargá cada `audio_url_firmada` a `voz/f<escena>-<n>.mp3`, medí con `ffprobe` (≤ 3,5 s por escena) y armá `voz/manifest.json`. Niños (`nina`/`nino`) y mascotas (`perro`/`gato`) no llevan voz.
+5. **Sin sesión local (`claude.ai` web) cuando `estado` es `ok` (Vault) o `puente_habilitado`:** llamá a `clip_voces_generar(cust_id?, item_id, clip_ref, lineas)` con una entrada `modo: "tts"` por frase aprobada (pasando `slot`, `texto`, `previo` y `siguiente`), descargá cada `audio_url_firmada` a `voz/f<escena>-<n>.mp3`, medí con `ffprobe` (≤ 3,5 s por escena) y armá `voz/manifest.json`. Niños (`nina`/`nino`) y mascotas (`perro`/`gato`) no llevan voz.
 
 Nunca repitas una generación para «probar»; si una toma sale mal, decí por qué y generá a lo sumo una vez más (`toma: 1`).
 
