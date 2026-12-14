@@ -176,10 +176,10 @@ export function coincideFlojo(a, b) {
 export const ZONA_SEGURA_ML = {
   width: 720,
   height: 1280,
-  left: 86,
-  right: 634,
-  top: 180,
-  bottom: 960,
+  left: 88,
+  right: 632,
+  top: 184,
+  bottom: 956,
 };
 
 export const HUECO_MAX_SILENCIO_S = 0.85;

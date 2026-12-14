@@ -17,6 +17,9 @@ if sys.platform == 'darwin':
         if _d not in _p.split(':'):
             _p = _d + ':' + _p
     os.environ['PATH'] = _p
+if AQUI not in sys.path:
+    sys.path.insert(0, AQUI)
+from zona_segura import SAFE_L, SAFE_R, SAFE_T, SAFE_B, SAFE_ANCHO, LOGO_CAJA
 A = os.environ.get('SHORTS_MTL', os.path.join(AQUI, '..', '..', 'vendor', 'shorts-mtl')) + '/assets'
 AIRE, AIRE_MAX, S0, MIN_ESC, OUTRO = 0.3, 0.8, 0.2, 1.8, 4.1   # aire 0,3 s (23-Oct: con 0,2 la narración sonaba apurada)
 
@@ -160,11 +163,6 @@ def _resolver_modelo(rel, skill_fallback):
     return next((os.path.abspath(p) for p in cands if p and os.path.exists(p)), skill_fallback)
 
 CARAS = _resolver_modelo(_CARAS_REL, _CARAS_SKILL)
-# Zonas seguras para el visor fullscreen de ML (9:20 / 1080x2400): 12% lateral, 14% arriba (X y contador), 25% abajo (tarjeta ML).
-SAFE_L, SAFE_R = 86, 634
-SAFE_T, SAFE_B = 180, 960
-SAFE_ANCHO = SAFE_R - SAFE_L
-LOGO_CAJA = (494, 184, 630, 328)
 
 REC = _resolver_modelo(_REC_REL, _REC_SKILL)
 
@@ -590,7 +588,7 @@ def main(d):
     con_chip = {c['escena'] for c in plan.get('chips', [])}
     subs_top = []
     for e in esc:
-        # Zona segura visor ML (9:20): x=[86..634], y=[185..835] para dejar libre arriba X+contador y abajo tarjeta ML.
+        # Zona segura visor ML (9:20) con margen interior >= 2 px: x=[88..632], y=[184..956] (arriba X+contador, abajo tarjeta ML).
         top = elegir_franja_subtitulo(caras[e['n']], prod=prod_caja.get(e['n']), con_logo=False, con_chip_big=(e['n'] in chips_big_esc))
         if top != 740:
             print(f'escena {e["n"]}: subtítulos en y={top} (zona segura ML)')

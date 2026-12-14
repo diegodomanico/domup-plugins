@@ -13,6 +13,9 @@ if sys.platform == 'darwin':
         if _d not in _p.split(':'):
             _p = _d + ':' + _p
     os.environ['PATH'] = _p
+if AQUI not in sys.path:
+    sys.path.insert(0, AQUI)
+from zona_segura import W, H, SAFE_L, SAFE_R, SAFE_T, SAFE_B
 _MODELO_CARAS_REL = os.path.join('assets', 'modelos-caras', 'face_detection_yunet_2023mar.onnx')
 MODELO_CARAS_SKILL = os.environ.get('SHORTS_MTL', os.path.join(AQUI, '..', '..', 'vendor', 'shorts-mtl')) + '/assets/modelos-caras/face_detection_yunet_2023mar.onnx'
 
@@ -32,10 +35,6 @@ def resolver_modelo_caras():
             return os.path.abspath(p)
     return None
 
-W, H = 720, 1280
-# Zonas seguras del visor fullscreen de ML (9:20 / 1080x2400): 12% lateral, 14% arriba (X + contador), 25% abajo (tarjeta ML).
-SAFE_L, SAFE_R = 86, W - 86
-SAFE_T, SAFE_B = 180, 960
 ROJO = (176, 18, 23)          # color de la franja por default (rojo Veoquiero oscurecido); la marca lo puede cambiar
 LOGO = None
 F_TIT = next((f for f in ('C:/Windows/Fonts/ariblk.ttf', '/System/Library/Fonts/Supplemental/Arial Black.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf') if __import__('os').path.exists(f)), 'DejaVuSans-Bold.ttf')
