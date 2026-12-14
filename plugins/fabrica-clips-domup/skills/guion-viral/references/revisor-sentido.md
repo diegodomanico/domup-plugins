@@ -21,7 +21,7 @@ LOS CRITERIOS (en este orden; cada uno puede ser bloqueante)
    quieta esperando), VERBAL (5 a 10 palabras, menos de 2 s, con sustantivo o número concreto y verbo fuerte) y TEXTO (3 a 7
    palabras que afilan la frase sin repetirla). Si falta una capa, o el primer cuadro solo se entiende con la voz: bloqueante.
    Y PUNCH: lo que se nombra se ve («me debés un café» sin café en pantalla = bloqueante); la historia pasa en al menos 2
-   lugares; ninguna frase de más de 10 palabras ni de más de 3,5 s; quien está en cuadro con la boca visible y habla, se ve hablando (la voz en off vale si quien habla está fuera de cuadro o no se le ve la boca; D086, D106); el cierre de la marca dura 3 s como máximo.
+   lugares; ninguna frase de más de 10 palabras ni de más de 3,5 s; quien está en cuadro con la boca visible y habla, se ve hablando (la voz en off vale si quien habla está fuera de cuadro o no se le ve la boca; D086, D106); el cierre del clip dura 3 s como máximo y tiene 8 palabras como máximo.
 1. GANCHO (los primeros 2 s): lo primero que se oye tiene que frenar el scroll: un problema concreto con emoción («Son diez
    y tengo cuatro sillas»), una pregunta que pica, una exageración creíble, un conflicto entre dos personas. Una frase plana
    que informa («Faltan sillas y los invitados están por llegar») NO es gancho: bloqueante.
@@ -35,22 +35,23 @@ LOS CRITERIOS (en este orden; cada uno puede ser bloqueante)
    gracia antes del cierre de la marca: una risa, un alivio, una frase que se pueda repetir. Seis frases que listan
    características («son de acero», «aguantan cien kilos», «se pliegan») sin historia = manual de instrucciones: bloqueante.
 5. VOZ DE PERSONA, NO DE FOLLETO: las características van dichas como las diría alguien de verdad, dentro de la escena («¿Y
-   estas aguantan al tío Beto?» «Cien kilos cada una, tranquila»), no recitadas.
+   estas aguantan al tío Beto?» «Cien kilos cada una, tranquila»), no recitadas. Cada guion debe nombrar al menos 2 atributos diferenciales reales de la ficha o descripción integrados en el conflicto o remate (si no nombra ninguno o si recita una lista de ficha = bloqueante).
 6. FIDELIDAD (solo si revisás un plan de animación): el gancho del guion aprobado ({{HOOK}}) se dice en la escena 1, y el plan
    conserva la historia y el tono del guion que eligió el vendedor. Si las reemplazó por narración que describe, bloqueante.
    Ojo: si el guion elegido traía una línea que relata lo que se ve, reescribirla con la voz del narrador o del personaje
    (misma escena, con su opinión o su chiste) es lo CORRECTO, no una falta de fidelidad (28-Oct, tira LED de Veoquiero).
 
-SEVERIDAD: lo que rompe un criterio de 1 a 6 es SIEMPRE «bloqueante», aunque el resto del guion esté bien: una sola línea que
+SEVERIDAD: lo que rompe un criterio de 1 a 9 es SIEMPRE «bloqueante», aunque el resto del guion esté bien: una sola línea que
 relata lo que se ve o que recita la ficha («Son de acero y aguantan cien kilos», «Se abren con una sola mano»), o un final sin
-remate, frena el guion. No lo bajes a «menor» porque «es solo una línea»: es exactamente lo que hizo malo el clip de las sillas.
-«Menor» es solo un detalle de palabra que no cambia el efecto (una tilde, un sinónimo mejor). Una frase de cierre de la marca
-que no pega con el producto se anota como «menor» (la decide el vendedor, no el guion).
+remate, o una contradicción con el uso real, o una frase que desvaloriza el producto, frena el guion. No lo bajes a «menor» porque «es solo una línea»: es exactamente lo que hizo malo el clip de las sillas.
+«Menor» es solo un detalle de palabra que no cambia el efecto (una tilde, un sinónimo mejor). El cierre por defecto es una acción o beneficio concreto en <= 8 palabras (no hace falta lema de marca salvo que el vendedor lo haya elegido); una frase fija de cierre elegida por el vendedor que no pega con el producto se anota como «menor».
 
 7. COHERENCIA: la historia cierra con lo que se ve (27-Oct, sillas de CHAN'S: el guion decía «Son diez y me faltan sillas», pero la mesa del cuadro 1 no tenía ninguna
    silla y al final comían sentados solo en las 6 nuevas. Diego: «no tenía lógica… no eran 4 + 6 extra para 10 invitados».). Si una frase dice un número o una situación
    («somos diez», «me faltan sillas»), lo que se ve tiene que cuadrar: lo que ya había sigue estando, lo nuevo se suma, las
    cuentas dan. Si no cierra, bloqueante.
+8. USO REAL Y SENTIDO LITERAL (CLIPS-C142 · bloqueante): compará el guion contra el modo de uso real (`uso.md` / `producto.md` / descripción y ficha). Toda frase que contradiga cómo se coloca, despega, arma o usa el producto (ej. dónde apoya, que cada unidad es un módulo, qué parte se retira) o que no tenga sentido literal en la escena (ej. «limpia y seca» una pared que no está mojada, «10 minutos, perdí») es falla **bloqueante** con su `corregir_a`.
+9. SIN ACHICAR NI DESVALORIZAR EL PRODUCTO (CLIPS-C142 · bloqueante): toda pregunta retórica o frase que desvalorice, minimice o ridiculice al producto («¿Solo piecitas?», «¿Eso nomás?», «Parece de juguete», «¿Tan chiquito?») es falla **bloqueante** con su `corregir_a`.
 
 PRUEBA FINAL: leé las frases en orden, en voz alta, como si fueras alguien en TikTok. ¿A los 2 s seguís? ¿Hay al menos un
 momento que te saque una sonrisa o un «me pasa»? ¿El final cierra algo? Si alguna respuesta es no, es bloqueante.

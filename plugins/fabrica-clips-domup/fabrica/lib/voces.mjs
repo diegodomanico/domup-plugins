@@ -12,6 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { tts, sts, RECETA, huella, CACHE_VOZ, vozReusadas } from './voz.mjs';
 import { ENV_LOCAL } from './rutas.mjs';
+import { leerCierreGuion } from './guardia-animacion.mjs';
 const AQUI = join(import.meta.dirname, '..');   // scripts/clips-worker
 
 // Voces de repuesto de DomUP verificadas en ElevenLabs (25-Nov-2026) por si la voz asignada cayó (voice_not_found) o quedó vacía.
@@ -234,6 +235,58 @@ export function marcaDicha(es = {}) {
   return p && p.split(/\s+/).length <= 4 && !/\bse (pronuncia|dice|lee)\b/i.test(p) ? p : (es.nombre_marca || '');
 }
 
+const CIERRE_ES_INSTR_RE = ['cierra ', 'cerrar ', 'termina ', 'terminar ', 'que cierre ', 'usar ', 'usá ', 'decir ', 'decí '];
+
+function esInstruccionCierre(texto) {
+  const tc = String(texto || '').trim().toLowerCase();
+  return CIERRE_ES_INSTR_RE.some((v) => tc.startsWith(v)) || tc.includes('sin frases');
+}
+
+export function resolverCierreEfectivo({ plan, pedido, es = {}, dir = null, log = () => {} }) {
+  const sinCierre = Boolean(pedido?.sin_cierre || es?.sin_cierre || pedido?.kit?.sin_cierre);
+  if (sinCierre || !plan?.cierre_voz) {
+    return { sinCierre: true, eligeEsencia: false, usarCierreAudio: false, cambiado: false, cierreVoz: null, guionCierre: '' };
+  }
+  const lim = (t) => String(t || '').replace(/[.!¡¿?]/g, '').trim().toLowerCase();
+  const eligeEsencia = pedido?.cierre_elegido === 'esencia' || es?.cierre_fijo === true;
+  const guionCierre = leerCierreGuion(dir, pedido) || '';
+  let cierreVoz = { ...plan.cierre_voz };
+  let cambiado = false;
+
+  // Un plan viejo puede traer como cierre la INSTRUCCIÓN de la esencia en vez de la frase (10-Nov, bolso de Racer 77cbf6d3).
+  if (cierreVoz.texto && es.nombre_marca && esInstruccionCierre(cierreVoz.texto)) {
+    const reemplazo = (!eligeEsencia && guionCierre) ? guionCierre : `${es.nombre_marca}.`;
+    log(`cierre: el plan traía la instrucción de la esencia («${cierreVoz.texto.slice(0, 60)}…»); queda «${reemplazo}»`);
+    cierreVoz = { personaje: cierreVoz.personaje, texto: reemplazo };
+    cambiado = true;
+  }
+
+  // CLIPS-C142: por defecto manda el cierre concreto del guion (`guion.cierre` / `guiones.json` / `plan.cierre_voz`).
+  // El lema o cierre fijo de la esencia solo se impone si el vendedor lo eligió explícitamente (`cierre_elegido === 'esencia'` o `esencia.cierre_fijo === true`).
+  if (!eligeEsencia && guionCierre && lim(cierreVoz.texto) !== lim(guionCierre)) {
+    log(`cierre: se prioriza el cierre concreto del guion («${guionCierre.slice(0, 60)}») sobre la frase anterior («${String(cierreVoz.texto || '').slice(0, 60)}»)`);
+    cierreVoz = { personaje: cierreVoz.personaje, texto: guionCierre };
+    cambiado = true;
+  } else if (eligeEsencia && es.cierre && !esInstruccionCierre(es.cierre) && !pedido?.cierre_audio?.texto && lim(cierreVoz.texto) !== lim(es.cierre)) {
+    log(`cierre: el plan decía «${cierreVoz.texto.slice(0, 60)}» y la marca eligió cierre fijo «${es.cierre.slice(0, 60)}»; se usa el de la marca`);
+    cierreVoz = { personaje: cierreVoz.personaje, texto: es.cierre };
+    cambiado = true;
+  }
+
+  if (cambiado) {
+    plan.cierre_voz = cierreVoz;
+    if (dir) writeFileSync(join(dir, 'anim-plan.json'), JSON.stringify(plan, null, 1));
+  }
+  const cierreAudio = pedido?.cierre_audio;
+  const coincideAudio = Boolean(cierreAudio?.texto && cierreVoz?.texto && lim(cierreAudio.texto) === lim(cierreVoz.texto));
+  const usarCierreAudio = Boolean(
+    cierreAudio?.archivo && existsSync(cierreAudio.archivo)
+    && pedido?.cierre_elegido !== 'guion'
+    && (eligeEsencia || (!guionCierre && coincideAudio))
+  );
+  return { sinCierre: false, eligeEsencia, usarCierreAudio, cambiado, cierreVoz, guionCierre };
+}
+
 export async function voces(dir, log = console.log) {
   const plan = JSON.parse(readFileSync(join(dir, 'anim-plan.json'), 'utf8'));
   const pedido = JSON.parse(readFileSync(join(dir, 'pedido.json'), 'utf8'));
@@ -243,34 +296,11 @@ export async function voces(dir, log = console.log) {
   const es = pedido.esencia || {};
   const dicha = marcaDicha(es);
   const decir = (t) => es.nombre_marca && dicha ? t.split(es.nombre_marca).join(dicha) : t;
-  // Un plan viejo puede traer como cierre la INSTRUCCIÓN de la esencia en vez de la frase (10-Nov, bolso de Racer 77cbf6d3: la voz
-  // leía «Cierra con el nombre de la tienda RACER BIKES y el logo, sin frases institucionales» y el montaje lo escribía en pantalla).
-  // Si el cierre es una instrucción, se dice y se escribe solo el nombre de la marca, y el plan queda corregido en el archivo.
-  if (plan.cierre_voz?.texto && es.nombre_marca) {
-    const tc = plan.cierre_voz.texto.trim().toLowerCase();
-    if (['cierra ', 'cerrar ', 'termina ', 'terminar ', 'que cierre ', 'usar ', 'usá ', 'decir ', 'decí '].some((v) => tc.startsWith(v)) || tc.includes('sin frases')) {
-      log(`cierre: el plan traía la instrucción de la esencia («${plan.cierre_voz.texto.slice(0, 60)}…»); queda «${es.nombre_marca}.»`);
-      plan.cierre_voz = { personaje: plan.cierre_voz.personaje, texto: `${es.nombre_marca}.` };
-      writeFileSync(join(dir, 'anim-plan.json'), JSON.stringify(plan, null, 1));
-    }
-  }
-  // 11-Nov (TecnoTienda): el vendedor cambió el cierre de su marca («Encuéntralo en nuestra tienda RORMI…» → «Pídelo hoy y te llega
-  // rápido.») y 7 planes ya aprobados seguían con el viejo: el clip se montaba entero y lo frenaba el control final. El cierre no
-  // toca ninguna escena animada: si la esencia trae una frase y el plan tiene otra, se dice la de la esencia y el plan queda corregido.
-  {
-    const lim = (t) => String(t || '').replace(/[.!¡¿?]/g, '').trim().toLowerCase();
-    const ec = String(es.cierre || '').trim().toLowerCase();
-    const instr = ['cierra ', 'cerrar ', 'termina ', 'terminar ', 'que cierre ', 'usar ', 'usá ', 'decir ', 'decí '].some((v) => ec.startsWith(v)) || ec.includes('sin frases');
-    if (plan.cierre_voz?.texto && es.cierre && !instr && !pedido.cierre_audio?.texto && lim(plan.cierre_voz.texto) !== lim(es.cierre)) {
-      log(`cierre: el plan decía «${plan.cierre_voz.texto.slice(0, 60)}» y la marca ahora cierra con «${es.cierre.slice(0, 60)}»; se usa el de la marca`);
-      plan.cierre_voz = { personaje: plan.cierre_voz.personaje, texto: es.cierre };
-      writeFileSync(join(dir, 'anim-plan.json'), JSON.stringify(plan, null, 1));
-    }
-  }
-  const sinCierre = Boolean(pedido?.sin_cierre || es?.sin_cierre || pedido?.kit?.sin_cierre);
+  const cierreRes = resolverCierreEfectivo({ plan, pedido, es, dir, log });
+  const sinCierre = cierreRes.sinCierre;
   const out = [], fallas = [];
-  // El cierre de la marca va como una «escena» más (n = 'cierre'): se dice sobre la placa final salvo si sin_cierre=true.
-  const items = [...plan.escenas, ...(!sinCierre && plan.cierre_voz ? [{ n: 'cierre', frases: [{ ...plan.cierre_voz, modo: 'off' }] }] : [])];
+  // El cierre (del guion por defecto, o de marca si el vendedor lo eligió) va como una «escena» más (n = 'cierre') salvo si sin_cierre=true.
+  const items = [...plan.escenas, ...(!sinCierre && cierreRes.cierreVoz ? [{ n: 'cierre', frases: [{ ...cierreRes.cierreVoz, modo: 'off' }] }] : [])];
   // RECETA DE LOS EPISODIOS APROBADOS (ep16/ep17, 23-Oct-2026): la voz en off de cada personaje sale de UNA sola llamada con
   // todas sus frases separadas por « ... », para que ElevenLabs las diga como un relato y no como frases sueltas de robot
   // («habla como un robot de antes», Diego, v2 de la máscara). Después se corta en los silencios entre frases.
@@ -394,7 +424,7 @@ export async function voces(dir, log = console.log) {
   // en cada clip y la máquina lo oía «Ráter de Baikas»). Se prueban hasta 4 formas de escribirla para la voz; la primera que se oye
   // bien queda guardada como EL cierre de la marca (sets/marcas/<cuenta>/cierre.json) y se reusa en todos sus clips, igual en todos.
   // Queda anotado que falta que Diego la escuche. Si ninguna se oye bien, sigue como antes (el clip frena y lo ve el equipo).
-  if (cierreX && es.nombre_marca && !(pedido.cierre_audio?.archivo && existsSync(pedido.cierre_audio.archivo))) {
+  if (cierreX && es.nombre_marca && !cierreRes.usarCierreAudio && (cierreRes.eligeEsencia || (pedido?.cierre_elegido !== 'guion' && !cierreRes.guionCierre && String(cierreX.f.texto || '').includes(es.nombre_marca)))) {
     try {
       const T = cierreX.f.texto, tienda = pedido.official_store_id ?? pedido.item?.official_store_id ?? 0;
       const titulo = es.nombre_marca.toLowerCase().split(' ').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
@@ -428,7 +458,7 @@ export async function voces(dir, log = console.log) {
       }
     } catch (e) { log(`cierre automático de la marca: ${e.message}`); }
   }
-  if (cierreX && pedido.cierre_audio?.archivo && existsSync(pedido.cierre_audio.archivo)) {
+  if (cierreX && cierreRes.usarCierreAudio) {
     const destino = join(dir, 'voz', 'cierre-marca.wav');
     if (/\.wav$/i.test(pedido.cierre_audio.archivo)) copyFileSync(pedido.cierre_audio.archivo, destino);
     else spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', pedido.cierre_audio.archivo, '-ac', '1', '-ar', '44100', destino]);
@@ -569,28 +599,11 @@ function normalizarPlanYCierre(dir, log = console.log) {
   const es = pedido.esencia || {};
   const dicha = marcaDicha(es);
   const decir = (t) => es.nombre_marca && dicha ? String(t || '').split(es.nombre_marca).join(dicha) : String(t || '');
-  if (plan.cierre_voz?.texto && es.nombre_marca) {
-    const tc = plan.cierre_voz.texto.trim().toLowerCase();
-    if (['cierra ', 'cerrar ', 'termina ', 'terminar ', 'que cierre ', 'usar ', 'usá ', 'decir ', 'decí '].some((v) => tc.startsWith(v)) || tc.includes('sin frases')) {
-      log(`cierre: el plan traía la instrucción de la esencia («${plan.cierre_voz.texto.slice(0, 60)}…»); queda «${es.nombre_marca}.»`);
-      plan.cierre_voz = { personaje: plan.cierre_voz.personaje, texto: `${es.nombre_marca}.` };
-      writeFileSync(join(dir, 'anim-plan.json'), JSON.stringify(plan, null, 1));
-    }
-  }
-  {
-    const lim = (t) => String(t || '').replace(/[.!¡¿?]/g, '').trim().toLowerCase();
-    const ec = String(es.cierre || '').trim().toLowerCase();
-    const instr = ['cierra ', 'cerrar ', 'termina ', 'terminar ', 'que cierre ', 'usar ', 'usá ', 'decir ', 'decí '].some((v) => ec.startsWith(v)) || ec.includes('sin frases');
-    if (plan.cierre_voz?.texto && es.cierre && !instr && !pedido.cierre_audio?.archivo && lim(plan.cierre_voz.texto) !== lim(es.cierre)) {
-      log(`cierre: el plan decía «${plan.cierre_voz.texto.slice(0, 60)}» y la marca ahora cierra con «${es.cierre.slice(0, 60)}»; se usa el de la marca`);
-      plan.cierre_voz = { personaje: plan.cierre_voz.personaje, texto: es.cierre };
-      writeFileSync(join(dir, 'anim-plan.json'), JSON.stringify(plan, null, 1));
-    }
-  }
-  const sinCierre = Boolean(pedido?.sin_cierre || es?.sin_cierre || pedido?.kit?.sin_cierre);
-  const items = [...(plan.escenas || []), ...(!sinCierre && plan.cierre_voz ? [{ n: 'cierre', frases: [{ ...plan.cierre_voz, modo: 'off' }] }] : [])];
+  const cierreRes = resolverCierreEfectivo({ plan, pedido, es, dir, log });
+  const sinCierre = cierreRes.sinCierre;
+  const items = [...(plan.escenas || []), ...(!sinCierre && cierreRes.cierreVoz ? [{ n: 'cierre', frases: [{ ...cierreRes.cierreVoz, modo: 'off' }] }] : [])];
   const todas = items.flatMap((e) => (e.frases || []).map((f, i) => ({ e, f, i })));
-  return { plan, pedido, elenco, es, dicha, decir, sinCierre, todas };
+  return { plan, pedido, elenco, es, dicha, decir, sinCierre, cierreRes, todas };
 }
 
 function cortarTomaConPalabras(mp3, ws, textos, totalOverride = null) {
@@ -642,7 +655,7 @@ function cortarTomaConPalabras(mp3, ws, textos, totalOverride = null) {
 
 // Modo puente (CLIPS-C107): prepara las líneas aprobadas y los WAV de frases a cámara para `clip_voces_generar` cuando no hay llave local.
 export async function prepararPuenteVoces(dir, log = console.log) {
-  const { pedido, decir, todas } = normalizarPlanYCierre(dir, log);
+  const { pedido, decir, cierreRes, todas } = normalizarPlanYCierre(dir, log);
   const cfgPath = join(dir, 'config.json');
   const cfg = existsSync(cfgPath) ? JSON.parse(readFileSync(cfgPath, 'utf8')) : {};
   const itemId = String(pedido.item_id || pedido.item?.id || cfg.item_id || '').trim();
@@ -652,7 +665,7 @@ export async function prepararPuenteVoces(dir, log = console.log) {
 
   let cierreVerificado = null;
   const cierreX = todas.find((x) => x.e.n === 'cierre');
-  if (cierreX && pedido.cierre_audio?.archivo && existsSync(pedido.cierre_audio.archivo)) {
+  if (cierreX && cierreRes.usarCierreAudio) {
     const destino = join(dir, 'voz', 'cierre-marca.wav');
     if (/\.wav$/i.test(pedido.cierre_audio.archivo)) copyFileSync(pedido.cierre_audio.archivo, destino);
     else spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', pedido.cierre_audio.archivo, '-ac', '1', '-ar', '44100', destino]);

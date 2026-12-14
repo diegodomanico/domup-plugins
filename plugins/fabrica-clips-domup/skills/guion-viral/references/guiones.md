@@ -21,7 +21,8 @@ TAREA
      en `uso.md`, usando el elenco y las locaciones de la marca (respetando todas las reglas del punto 2 y los moldes de la casa).
    - En `guiones.json`, el campo `"viral"` puede ir como `null` (o con los datos del viral si `virales.json` existe).
    SI NO (`"fuente"` normal de catálogo):
-   En esta carpeta está virales-crudo.json: el relevamiento ya hecho en 3 fuentes con el método de la casa (TikTok =
+   - Leé primero `item.descripcion` / `producto.descripcion`, `item.atributos` / `producto.atributos_verificados`, `pedido.modo_uso` (si el vendedor lo respondió) y las fotos del pedido, y anotá en `uso.md` un bloque corto **Modo de uso** (pasos concretos de instalación o uso, partes que se mueven o son modulares, qué se retira/despega antes, dónde se apoya o coloca, tamaño real en la mano). Si falta algún dato, no lo inventes.
+   - En esta carpeta está virales-crudo.json: el relevamiento ya hecho en 3 fuentes con el método de la casa (TikTok =
    «me gusta» en la búsqueda; YouTube = vistas de videos cortos; Meta = anuncios activos con su fecha de inicio: cuanto
    más tiempo al aire, mejor le funciona al anunciante). Elegí entre 6 y 12 referencias que de verdad sean de este tipo de
    producto (descartá las de otro producto), priorizando la métrica más alta de cada fuente. Usá SOLO urls que estén en
@@ -36,7 +37,10 @@ TAREA
    - EXACTAMENTE 6 escenas de 2 a 3 s (Diego, 24-Nov: «LA FÁBRICA DEBERÍA SER 6»; del 30-Oct al 24-Nov fueron 8). El clip
      dura de 12 a 18 s sin contar la carátula ni el cierre de la marca: más corto retiene más. Escena 1 = el problema, creíble
      y cotidiano; escena 6 = el remate.
-   - Locución: de 5 a 7 palabras por escena (es lo que entra en 2-3 s); solo lo que se puede verificar en el título y la ficha.
+   - Locución: de 5 a 7 palabras por escena (es lo que entra en 2-3 s); solo lo que se puede verificar en el título, la descripción y la ficha.
+   - BENEFICIOS DE LA FICHA (CLIPS-C142): cada guion nombra al menos **2 atributos diferenciales reales** de la descripción o ficha (material, medida, cantidad o ventaja concreta, ej. silicona flexible, 30 mm, módulo individual) con palabras naturales del vendedor, **integrados dentro del conflicto o el remate** (nunca recitados como folleto, y respetando la regla de tamaño abajo: toda medida nombra al objeto adentro).
+   - PROHIBIDO RESTARLE VALOR AL PRODUCTO: nunca escribas preguntas retóricas ni frases que achiquen, minimicen o desvaloricen al producto («¿Solo piecitas?», «¿Eso nomás?», «Parece de juguete», «¿Tan chiquito?»).
+   - USO REAL SIN INVENTAR: respetá `uso.md` / `Modo de uso` (cómo se despega, arma, apoya o coloca y qué tamaño tiene en la mano) y evitá frases sin sentido literal en la escena (ej. «limpia y seca» una pared que no está mojada).
    - Personajes SOLO del elenco del pedido (por su slot). Los animales y los CHICOS no hablan (ElevenLabs no tiene voces de
      chicos): reaccionan con gestos, risas o un grito sin palabras, y lo que haga falta decir lo dice un adulto.
      Las mascotas SÍ hacen su sonido real y se busca (Diego, 29-Oct: «que las mascotas sean lo más reales posibles»): el perro
@@ -63,7 +67,7 @@ TAREA
      Libre», «Full» o «más vendido»; contacto, QR, redes, «comentá», «suscribite», «link en la bio»; marcas ajenas a la vista
      o nombradas (con otra marca va «compatible con», nunca «para»); comparaciones con nombre; promesas absolutas o de
      salud; nombres de famosos; otro idioma; un producto distinto del de la publicación.
-   - Cierre con la frase de cierre de la esencia.
+   - Cierre por defecto sin lema (CLIPS-C142): cada guion incluye su propio `"cierre"` con una acción o beneficio concreto en **8 palabras como máximo** (ej. «Colocalos en minutos sin romper la pared.» o «Silicona flexible que cuida tus ollas.»). La frase fija de la esencia (`esencia.cierre`) **no** se impone por defecto: solo va si el vendedor la eligió explícitamente en su esencia como cierre fijo (`pedido.cierre_elegido === "esencia"` o `esencia.cierre_fijo === true`). Si `pedido.sin_cierre` es `true`, `"cierre": null`.
    - GANCHO Y GRACIA (27-Oct, sillas de CHAN'S: «no tiene gancho ni gracia»). Un revisor de sentido lee los 3 guiones antes de
      mostrárselos al vendedor y rechaza:
      · un hook plano que informa («Faltan sillas»): el hook frena el scroll con emoción, una pregunta, una exageración creíble
@@ -89,7 +93,7 @@ TAREA
        dos escenas, nunca en una frase larga.
      · QUIEN HABLA, SE VE HABLANDO: el diálogo va a cámara o entre los personajes en cuadro. La voz en off solo cuando quien habla
        no está en cuadro (si no, parece que los labios no acompañan).
-     · El cierre de la marca es solo su frase (3 s como máximo, 8 palabras como máximo); «mirá la ficha…» o «comprala» van en los botones, no en la voz.
+     · El cierre del clip (en el campo `"cierre"` del guion, o el lema de la marca solo si el vendedor lo eligió como cierre fijo) dura 3 s como máximo y tiene **8 palabras como máximo**; «mirá la ficha…» o «comprala» van en los botones, no en la voz.
    - TEXTO ACTUADO (Diego, 30-Oct: las voces «suenan sin vida, apáticas»; eligió en la prueba A/B/C la versión con el texto
      actuado). Cada frase se escribe como se DICE, con la emoción en la puntuación: «¡» y «?» donde va, pausas con «…», y una
      muletilla natural cuando suma («¡No te lo puedo creer!», «¡Tranqui!», «Bueno… ahora sí»). Nada de frases planas de folleto.
@@ -145,6 +149,7 @@ TAREA
    Escribí guiones.json con EXACTAMENTE este formato:
    [{"id":"g1","titulo":"<emoji> <nombre corto>","hook":"<primera frase>",
      "escenas":[{"emoji":"<1 a 3 emojis>","texto":"<qué pasa y qué se dice>"}],
+     "cierre":"<acción o beneficio concreto en 8 palabras como máximo, o null si pedido.sin_cierre es true>",
      "personajes":["<slot>"],"molde":"<id o viral:url>","viral":{"fuente":"","url":"","titulo":"","metrica":"","valor_texto":""},
      "recomendado":<true|false>,"por_que":"<solo en el recomendado: una línea de hasta 20 palabras>"}]  (ids g1, g2, g3)
    - UNO solo de los 3 lleva "recomendado": true (Diego, 25-Oct: «que siga apareciendo el recomendado»), con "por_que" en

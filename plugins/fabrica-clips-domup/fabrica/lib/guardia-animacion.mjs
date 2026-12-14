@@ -29,6 +29,20 @@ export function fraseEnumera(texto) {
   return null;
 }
 
+export function leerCierreGuion(dir, pedido = {}) {
+  const directo = String(pedido?.guion?.cierre || pedido?.cierre_guion || '').trim();
+  if (directo) return directo;
+  if (!dir) return null;
+  try {
+    const gs = JSON.parse(readFileSync(join(dir, 'guiones.json'), 'utf8'));
+    const lista = Array.isArray(gs) ? gs : (Array.isArray(gs?.guiones) ? gs.guiones : []);
+    const g = lista.find((x) => x?.id === pedido?.guion_elegido) || lista[0];
+    return typeof g?.cierre === 'string' && g.cierre.trim() ? g.cierre.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
 export function guardiaAnimacion(dir) {
   const malos = [];
   const leer = (f) => JSON.parse(readFileSync(join(dir, f), 'utf8'));
@@ -144,19 +158,30 @@ export function guardiaAnimacion(dir) {
       malos.push(`escena ${n}: adulto y chico con contacto o pase de objetos en el prompt; Flow la rechaza (ep09)`);
     if (!camara.length && /\bsays\b/i.test(e.prompt || '')) malos.push(`escena ${n}: el prompt hace hablar a alguien y la escena no tiene frase a cámara`);
   });
-  // El cierre de la marca va aparte y se dice sobre la placa final (ICAS 20-Oct; ep16c/d a REEL + 0,25).
+  // El cierre del clip va aparte y se dice sobre la placa final (ICAS 20-Oct; CLIPS-C142: prioriza guion.cierre salvo elección de esencia).
   const cv = a.cierre_voz;
   const limpio = (t) => String(t || '').replace(/[.!¡¿?]/g, '').trim();
+  const cierreGuion = leerCierreGuion(dir, pedido);
+  const sinCierre = Boolean(pedido?.sin_cierre || esencia?.sin_cierre);
+  const eligeEsencia = pedido?.cierre_elegido === 'esencia' || esencia?.cierre_fijo === true;
   // 05-Nov (Racer Bikes): la esencia trae a veces una INSTRUCCIÓN y no una frase («Cierra con el nombre de la tienda RACER BIKES y
   // el logo, sin frases institucionales»): pedirla textual hacía que el cierre leyera la instrucción en voz alta o que el plan no
   // pasara nunca. Si es una instrucción, alcanza con que el cierre diga el nombre de la marca.
   const esInstruccion = /^\s*(cierra|cerrar|termina|terminar|que cierre|usar|usá|decir|decí)\b|\bsin frases\b/i.test(esencia.cierre || '');
   const marcaN = limpio(esencia.nombre_marca || '').toLowerCase();
-  if (esInstruccion) {
-    if (!cv || (marcaN && !limpio(cv.texto).toLowerCase().includes(marcaN))) malos.push(`falta cierre_voz que diga el nombre de la marca («${esencia.nombre_marca}»), como pide la esencia: «${esencia.cierre}»`);
-  } else if (esencia.cierre && (!cv || limpio(cv.texto) !== limpio(esencia.cierre))) malos.push(`falta cierre_voz con el cierre de la marca textual: «${esencia.cierre}»`);
-  if (cv && !elenco[cv.personaje]?.voz_id && !(/^(mujer|hombre)_(2|3|4|5|mayor(_\d+)?)$/.test(String(cv.personaje || '')) && !['perro', 'gato', 'nina', 'nino'].includes(elenco[cv.personaje]?.tipo))) malos.push(`cierre_voz: «${cv.personaje}» no tiene voz de ElevenLabs`);
-  if (cv && pedido.cierre_audio?.texto && limpio(cv.texto) !== limpio(pedido.cierre_audio.texto)) malos.push(`cierre_voz: tiene que ser textual la toma verificada «${pedido.cierre_audio.texto}»`);
+  if (!sinCierre) {
+    if (!eligeEsencia && cierreGuion) {
+      if (!cv || limpio(cv.texto) !== limpio(cierreGuion)) {
+        malos.push(`falta cierre_voz con el cierre del guion aprobado: «${cierreGuion}»`);
+      }
+    } else if (esInstruccion) {
+      if (!cv || (marcaN && !limpio(cv.texto).toLowerCase().includes(marcaN))) malos.push(`falta cierre_voz que diga el nombre de la marca («${esencia.nombre_marca}»), como pide la esencia: «${esencia.cierre}»`);
+    } else if (esencia.cierre && (!cv || limpio(cv.texto) !== limpio(esencia.cierre))) {
+      malos.push(`falta cierre_voz con el cierre de la marca textual: «${esencia.cierre}»`);
+    }
+    if (cv && !elenco[cv.personaje]?.voz_id && !(/^(mujer|hombre)_(2|3|4|5|mayor(_\d+)?)$/.test(String(cv.personaje || '')) && !['perro', 'gato', 'nina', 'nino'].includes(elenco[cv.personaje]?.tipo))) malos.push(`cierre_voz: «${cv.personaje}» no tiene voz de ElevenLabs`);
+    if (cv && (eligeEsencia || !cierreGuion) && pedido.cierre_audio?.texto && limpio(cv.texto) !== limpio(pedido.cierre_audio.texto)) malos.push(`cierre_voz: tiene que ser textual la toma verificada «${pedido.cierre_audio.texto}»`);
+  }
   // Voseo (07-Oct): imperativo con pronombre pegado sin tilde en lo que va a la voz → ElevenLabs lo lee en tuteo.
   const VOSEO = /\b(encontr|sum|mir|prob|us|llev|compr|regal|pon|guard|arm|prend|abr|elegi|cambi|prepar|disfrut|aprovech)(a|e|i)(lo|la|los|las|le|les|me|te|nos)\b/i;
   [...todas, ...(cv ? [cv] : [])].forEach((f) => {

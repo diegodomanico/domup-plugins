@@ -15,8 +15,10 @@ PEDIDO:
 Leé antes: ${CLAUDE_PLUGIN_ROOT}/vendor/shorts-mtl/SKILL.md, ~/domup-app/docs/videos/ESTANDAR_VIDEOS_PRODUCTO.md y
 ${CLAUDE_PLUGIN_ROOT}/vendor/shorts-mtl/assets/historial-rechazos.md (las fallas pasadas que el plan tiene que evitar).
 
-1. PRODUCTO REAL: bajá todas las fotos a fotos/ y mirálas (hoja de contactos). Escribí producto.md (qué es, forma, diseño,
-   colores, partes, cómo abre, qué NO tiene). Elegí 3 fotos de 3 ángulos y copialas a angulos/a1.jpg, a2.jpg, a3.jpg. Si pedido.json trae "angulos_guardados": true,
+1. PRODUCTO REAL: bajá todas las fotos a fotos/ y mirálas (hoja de contactos). Leé también `item.descripcion` / `producto.descripcion`, `item.atributos`, `uso.md` (si existe) y `pedido.modo_uso` (si el vendedor lo respondió). Escribí `producto.md` con:
+   - descripción visual exacta (qué es, forma, diseño, colores, partes, cómo abre, qué NO tiene), y
+   - una sección única **`## Modo de uso`** (obligatoria tanto en flujo video como en catálogo): pasos reales de instalación o uso en orden, partes que se mueven o son modulares, qué se retira o despega antes de colocar (ej. film protector, cinta), dónde se apoya/coloca (pared, respaldo de somier, patio, caja cerrada, etc.) y su tamaño real en la mano (ej. un tornillo de 30 mm entre dos dedos). Nunca inventes cómo se instala o usa si no está en la descripción, ficha, fotos o respuesta del vendedor.
+   Elegí 3 fotos de 3 ángulos y copialas a angulos/a1.jpg, a2.jpg, a3.jpg. Si pedido.json trae "angulos_guardados": true,
    angulos/ ya tiene las 3 vistas elegidas en un pedido anterior del mismo producto (o desde tu video): usalas y no las vuelvas a elegir (Diego, 30-Oct). Si trae "angulos_video_parcial": true, conservá los a1.jpg/a2.jpg que ya están en angulos/ (fotos limpias del video) y completá solo las que falten hasta a3.jpg con fotos de item.fotos.
 2. MEDIDAS: corré escala.py con el paquete de la ficha y las personas del guion; guardá la salida en medidas.md.
 3. SEIS CUADROS: si el guion trae menos escenas, la última se parte en dos planos; si trae más, se juntan. Mapeo en storyboard.md.
@@ -31,6 +33,7 @@ ${CLAUDE_PLUGIN_ROOT}/vendor/shorts-mtl/assets/historial-rechazos.md (las fallas
    escalera estaba guardada en el cuadro 4 y la guardaban en el 5). El estado solo avanza en el orden de la historia: lo que ya
    se guardó, se armó, se abrió o se usó no vuelve a aparecer sin guardar, sin armar, cerrado o sin usar. Cada prompt describe el
    estado de ESE cuadro («the stepladder still open in the middle of the room» en el 4, «folding the stepladder» en el 5).
+   Además, verificá en «Coherencia» que cada cuadro respete **`producto.md` → `## Modo de uso`** (el orden real en que se retira un film/cinta, dónde apoya exactamente, si las piezas son módulos separados y su tamaño real en la mano): el prompt de Flow dibuja el uso real sin inventar gestos ni ubicaciones.
 3c. LA CANTIDAD DEL PRODUCTO ES EXACTA (Diego, 29-Oct, duda D009: 10 paneles y el techo mostraba 11 botes, 2 cortados por el
    borde: «se rechaza si la cantidad no es correcta»). Si el producto viene por unidades (un pack de 10, un set de 6), cada cuadro
    donde se ven todas muestra EXACTAMENTE esa cantidad, contando también las que corta el borde. Para que Flow no agregue de más,
@@ -122,6 +125,7 @@ ${CLAUDE_PLUGIN_ROOT}/vendor/shorts-mtl/assets/historial-rechazos.md (las fallas
      (apertura_foto) como referencia: un mecanismo no se explica con palabras, se muestra.
    - El contacto con la mano dice «gripping … with real contact»; cada prompt con producto dice «same proportion to the hand as
      in product photo 1»; sin texto («No text, no letters, no captions»), salvo el nombre impreso que trae el producto real, ni logos ajenos (el de la marca entra según la regla 3g LOGO DE LA MARCA).
+   - Checklist final contra `producto.md` → `## Modo de uso`: confirmá en los 6 prompts que la colocación, lo que se despega/retira, si es modular y el tamaño en la mano coinciden con `## Modo de uso`.
    - PRODUCTO CHICO INSTALADO LEJOS (28-Oct, panel LED de 14,5 cm de Grupo Alterna: en el techo salió de casi un metro y el
      storyboard se frenó a USD 25). Si el producto mide menos de 30 cm y el cuadro lo muestra montado o lejos de las manos
      (en un techo, una pared, un mueble), el prompt nombra un objeto de referencia de tamaño conocido al lado («about the

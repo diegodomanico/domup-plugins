@@ -42,7 +42,7 @@ LAS REGLAS DE DIEGO (22-Oct-2026), que la guardia controla:
     chistes y los remates del guion aprobado se dicen como están; los datos técnicos van a los efectos (un contador, un paso, un
     sello) y a los chips, no a la boca de los personajes. La última frase antes del cierre es el remate de la historia, nunca
     una lista de características.
-- Si el pedido trae cierre_audio, cierre_voz.texto es TEXTUAL cierre_audio.texto: esa toma ya está verificada y se reusa.
+- Si el vendedor eligió usar el lema de su marca (`pedido.cierre_elegido === "esencia"`) y el pedido trae `cierre_audio`, `cierre_voz.texto` es TEXTUAL `cierre_audio.texto`. Si el guion elegido en `guiones.json` trae campo `cierre` (y no eligió el lema fijo de marca), `cierre_voz.texto` es ese `cierre` del guion (acción o beneficio en <= 8 palabras).
 - MOVIMIENTOS SIMPLES, NUNCA MECANISMOS FINOS (29-Oct, paraguas de Veoquiero: «mete el paraguas en la funda» salió dos veces
   mal; el paraguas se daba vuelta solo, cambiaba de tamaño y nunca entraba). Flow no anima bien encajar, enfundar, enroscar,
   abrochar ni meter una cosa dentro de otra. La acción de cada escena es un movimiento grande y simple (levanta, muestra,
@@ -64,8 +64,7 @@ LAS REGLAS DE DIEGO (22-Oct-2026), que la guardia controla:
 - Nada de precios, promos, envío, cuotas, garantías, links, redes ni «seguinos», ni nada de esencia.nunca_decir.
 - Si esencia.cierre es una INSTRUCCIÓN y no una frase («Cierra con el nombre de la tienda RACER BIKES…»), cierre_voz.texto es
   lo que pide (el nombre de la marca, «RACER BIKES.»), nunca la instrucción leída en voz alta (05-Nov).
-- El cierre de la marca (esencia.cierre, TEXTUAL) NO va en las escenas: va aparte, en "cierre_voz", y se dice sobre la placa
-  final (ICAS, 20-Oct). Lo dice el personaje principal con voz. La escena 6 lleva su propia frase.
+- El cierre del clip (priorizando `guion.cierre` de `guiones.json` si viene informado y el vendedor no eligió el lema de la marca, o `esencia.cierre` si lo eligió como cierre fijo) NO va en las escenas: va aparte, en "cierre_voz", y se dice sobre la placa final (ICAS, 20-Oct). Lo dice el personaje principal con voz. La escena 6 lleva su propia frase. Si `pedido.sin_cierre` es `true`, omitir `cierre_voz`.
 - VOSEO EN LA VOZ (07-Oct): si una frase tiene un imperativo de voseo con pronombre pegado (encontralo, sumalo, mirala,
   probalo), agregá "decir": la misma frase con la tilde marcada ("Encontrálo", "Sumálo") para que ElevenLabs no la lea en
   tuteo. "texto" queda bien escrito (es el subtítulo); "decir" es solo lo que se manda a la voz.
@@ -94,7 +93,7 @@ ESCRIBÍ anim-plan.json con este formato EXACTO:
               "foto": "<la foto del producto más limpia, fondo liso y sin textos, de fotos/>",
               "nombre": "<NOMBRE CORTO DEL PRODUCTO, en mayúsculas, hasta 28 caracteres>"},
  "placas": [{"escena": <n>, "personaje": "<slot>"}],
- "cierre_voz": {"personaje": "<slot con voz>", "texto": "<esencia.cierre textual; si pedido.sin_cierre es true, omitir o dejar null>"},
+ "cierre_voz": {"personaje": "<slot con voz>", "texto": "<guion.cierre de guiones.json si existe y no se eligió lema de marca; si eligió lema de marca, esencia.cierre; si pedido.sin_cierre es true, omitir o dejar null>"},
  "chips": [{"escena": <n>, "txt": "<2 a 4 palabras en MAYÚSCULAS, hasta 20 caracteres, beneficio verificable>", "big": true|false}],
  "enfasis": ["<palabra de una frase que se resalta en el subtítulo>"],
  "efectos": [{"escena": <n>, "tipo": "<paso|checks|contador|sello|timer|brillo|sacudida|punch>", "en": <segundos desde el inicio de la escena, 0 a 2>,

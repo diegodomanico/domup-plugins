@@ -38,7 +38,7 @@ de cuadro (`001`, `002`, ...) y el segundo del video.
 
 3. ESCRIBIR `uso.md`:
    - Escribí `uso.md` en la carpeta actual describiendo paso a paso QUÉ se ve hacer con el producto en el video:
-     pasos concretos, cómo se agarra, cómo se abre o acciona, qué resultado se observa.
+     pasos concretos, cómo se agarra, cómo se abre o acciona, qué se despega o retira, dónde se apoya o coloca y qué resultado se observa (`storyboard-plan.md` lo integra luego en la sección `## Modo de uso` de `producto.md`).
    - NO inventes funciones, materiales ni beneficios que no se vean en el video ni estén en la ficha.
 
 4. LIMPIAR LAS 5 FOTOS EN GOOGLE FLOW (modo manual, imagen):
