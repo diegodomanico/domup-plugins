@@ -237,6 +237,11 @@ export function resolverEstadoElevenLabsLocal({ tieneKeyEnvLocal, domupEstado, c
   const detalleDomup = typeof domupEstado?.elevenlabs_detalle === 'string' && domupEstado.elevenlabs_detalle.trim()
     ? domupEstado.elevenlabs_detalle.trim()
     : null;
+  if (modoDomup === 'puente_domup' || piezaDomup === 'puente_habilitado' || piezaDomup === 'puente_no_habilitado') {
+    const estPuente =
+      piezaDomup === 'puente_habilitado' || piezaDomup === 'puente_no_habilitado' ? piezaDomup : 'puente_domup';
+    return { estado: estPuente, origen: 'puente_domup', ...(detalleDomup ? { detalle: detalleDomup } : {}) };
+  }
   const tieneVault =
     modoDomup === 'propia_vault' ||
     modoDomup === 'propia' ||
@@ -248,9 +253,6 @@ export function resolverEstadoElevenLabsLocal({ tieneKeyEnvLocal, domupEstado, c
       ? piezaDomup
       : 'ok';
     return { estado: estadoVault, origen: 'vault_domup', ...(detalleDomup ? { detalle: detalleDomup } : {}) };
-  }
-  if (piezaDomup === 'puente_habilitado' || piezaDomup === 'puente_no_habilitado') {
-    return { estado: piezaDomup, origen: 'puente_domup', ...(detalleDomup ? { detalle: detalleDomup } : {}) };
   }
   return { estado: 'puente_domup', origen: 'puente_domup', ...(detalleDomup ? { detalle: detalleDomup } : {}) };
 }
