@@ -161569,9 +161569,60 @@ var FlowUi = class {
     if (s.count)
       await this.clickText(`^x${s.count}$`, `count x${s.count}`);
     await this.page.waitForTimeout(500);
+    let inputModeEffective = null;
+    let durationEffective = null;
+    if (s.kind === "video") {
+      const finalCaps = await this.readCurrentVideoPaneCapabilities();
+      if (finalCaps.paneFound) {
+        inputModeEffective = finalCaps.inputMode;
+        if (s.input && finalCaps.inputMode && finalCaps.inputMode !== s.input) {
+          throw new UiError(`Flow cambi\xF3 el modo de entrada a "${finalCaps.inputMode}" cuando se pidi\xF3 "${s.input}" (${s.modelKey ?? s.model ?? "video"}). No se genera para evitar gastar cr\xE9ditos en el modo equivocado.`);
+        }
+        if (finalCaps.checkedResolution) {
+          resolutionEffective = finalCaps.checkedResolution;
+        }
+        if (finalCaps.hasSlider && typeof finalCaps.sliderSec === "number") {
+          durationEffective = finalCaps.sliderSec;
+        } else if (finalCaps.checkedDuration) {
+          const mDur = finalCaps.checkedDuration.match(/^(\d+)s$/i);
+          durationEffective = mDur ? Number(mDur[1]) : null;
+        }
+      }
+    }
+    if (s.strictModel && fallbackReason) {
+      throw new UiError(`Guarda pre-generaci\xF3n: ${fallbackReason} (${s.modelKey ?? s.model ?? "modelo pedido"}).`);
+    }
     const quote5 = await this.readQuote();
     await this.closeSettings();
-    return { quote: quote5, effectiveModel, resolutionEffective, thinkingEffective, fallbackReason };
+    return { quote: quote5, effectiveModel, resolutionEffective, thinkingEffective, fallbackReason, inputModeEffective, durationEffective };
+  }
+  async verifyComposerInputMode(expectedInput, opts = {}) {
+    const info = await this.page.evaluate(() => {
+      const comp = document.querySelector("[data-flowmcp-composer]");
+      if (!comp)
+        return null;
+      const frameTriggers = [...comp.querySelectorAll("flow-ingredient-bar .frame-trigger")];
+      const frameChips = [...comp.querySelectorAll("flow-ingredient-bar .frame-trigger flow-image-ingredient-chip")].length;
+      const looseChips = [...comp.querySelectorAll("flow-ingredient-chip")].filter((e) => e.offsetParent !== null).length;
+      return {
+        hasFramesBar: frameTriggers.length > 0,
+        frameTriggers: frameTriggers.length,
+        frameChips,
+        looseChips
+      };
+    }).catch(() => null);
+    if (!info)
+      return null;
+    if (expectedInput === "frames") {
+      if (!info.hasFramesBar || info.looseChips > 0 || opts.requireFrameChip && info.frameChips < 1) {
+        throw new UiError(`Guarda pre-generaci\xF3n: se pidi\xF3 modo Frames (start_frame), pero el compositor qued\xF3 inconsistente (hasFramesBar=${info.hasFramesBar}, frameChips=${info.frameChips}, looseChips=${info.looseChips}). No se gener\xF3 para evitar modo Ingredients (r2v).`);
+      }
+    } else if (expectedInput === "ingredients") {
+      if (info.hasFramesBar && info.frameChips > 0 && info.looseChips === 0) {
+        throw new UiError(`Guarda pre-generaci\xF3n: se pidi\xF3 modo Ingredients (references), pero el compositor qued\xF3 en Frames (frameChips=${info.frameChips}).`);
+      }
+    }
+    return info;
   }
   async setFrame(slot, name) {
     const c = await this.tagComposer(false);
@@ -161727,7 +161778,7 @@ var FlowUi = class {
     return `El bot\xF3n "Start generation" qued\xF3 deshabilitado (${motivos.join("; ")}; build ${build}; resumen="${info.summary}"; frames=${info.frameChips}; ingredientes=${info.ingChips}${info.tooltip ? `; tooltip="${info.tooltip}"` : ""}).`;
   }
   /** Press Generate and return Flow's own generation response. */
-  async submitGeneration(timeoutMs = 6e4) {
+  async submitGeneration(timeoutMs = 6e4, opts = {}) {
     await this.throwIfRecaptcha();
     await this.ensureManualLayout({ allowReload: false, timeoutMs: 3e3 });
     await this.tagGenerateButton(false);
@@ -161753,14 +161804,84 @@ var FlowUi = class {
         throw new UiError(await this.diagnoseDisabledGenerateButton());
       }
     }
-    const wait2 = this.page.waitForResponse((r) => GEN_RPCS.test(r.url()) && r.request().method() === "POST", { timeout: timeoutMs });
-    await btn.click();
-    const resp = await wait2.catch(() => void 0);
-    if (!resp) {
-      await this.throwIfRecaptcha();
-      throw new UiError("Flow did not send a generation request after pressing Generate (a setting may be missing or the button was disabled).");
+    const extractModelKeyFromPost = (postData) => {
+      try {
+        const freqRaw = new URLSearchParams(String(postData || "")).get("f.req");
+        if (!freqRaw)
+          return null;
+        const parsedFreq = JSON.parse(freqRaw);
+        const queue = [parsedFreq];
+        while (queue.length) {
+          const cur = queue.shift();
+          if (typeof cur === "string") {
+            const trimmed = cur.trim();
+            if ((trimmed.startsWith("[") || trimmed.startsWith("{")) && trimmed.length > 2) {
+              try {
+                queue.push(JSON.parse(trimmed));
+                continue;
+              } catch {
+              }
+            }
+            if (/^[a-z0-9_]+_(?:i2v|r2v|t2v|edit|extend)(?:_[a-z0-9_]+)?$/i.test(trimmed)) {
+              return trimmed;
+            }
+          } else if (Array.isArray(cur)) {
+            for (const x of cur)
+              queue.push(x);
+          } else if (cur && typeof cur === "object") {
+            for (const v of Object.values(cur))
+              queue.push(v);
+          }
+        }
+      } catch {
+      }
+      return null;
+    };
+    let interceptedError = null;
+    let routeHandler = null;
+    const hasRouteGuard = typeof this.page.route === "function" && (opts.expectedRpcId || opts.expectedModelKey);
+    if (hasRouteGuard) {
+      routeHandler = async (route) => {
+        const req = route.request();
+        const url = req.url();
+        if (req.method() === "POST" && GEN_RPCS.test(url)) {
+          const rpcMatch = url.match(/rpcids=([^&]+)/);
+          const actualRpcId = rpcMatch ? decodeURIComponent(rpcMatch[1]).split(",")[0] : null;
+          if (opts.expectedRpcId && actualRpcId && actualRpcId !== opts.expectedRpcId) {
+            interceptedError = new UiError(`Guarda pre-generaci\xF3n: Flow intent\xF3 enviar RPC ${actualRpcId} (${actualRpcId === "MZZa6b" ? "references/r2v" : actualRpcId}) en lugar de ${opts.expectedRpcId} (${opts.expectedMode ?? "start_frame"}). Abortado antes de gastar cr\xE9ditos.`);
+            return route.abort("aborted");
+          }
+          const postedKey = extractModelKeyFromPost(req.postData() || "");
+          if (opts.expectedModelKey && postedKey && postedKey !== opts.expectedModelKey) {
+            interceptedError = new UiError(`Guarda pre-generaci\xF3n: Flow intent\xF3 enviar el modelo "${postedKey}" en lugar de "${opts.expectedModelKey}". Abortado antes de gastar cr\xE9ditos.`);
+            return route.abort("aborted");
+          }
+        }
+        return route.continue();
+      };
+      await this.page.route("**/*", routeHandler);
     }
-    return parseBatch(await resp.text());
+    try {
+      const wait2 = this.page.waitForResponse((r) => GEN_RPCS.test(r.url()) && r.request().method() === "POST", { timeout: timeoutMs });
+      await btn.click();
+      const resp = await wait2.catch(() => void 0);
+      if (interceptedError)
+        throw interceptedError;
+      if (!resp) {
+        await this.throwIfRecaptcha();
+        throw new UiError("Flow did not send a generation request after pressing Generate (a setting may be missing or the button was disabled).");
+      }
+      const parsed = parseBatch(await resp.text());
+      if (opts.expectedRpcId && parsed.rpcId && parsed.rpcId !== opts.expectedRpcId) {
+        throw new UiError(`Flow respondi\xF3 con RPC ${parsed.rpcId} cuando se esperaba ${opts.expectedRpcId} (${opts.expectedMode ?? "start_frame"}).`);
+      }
+      return parsed;
+    } finally {
+      if (routeHandler && typeof this.page.unroute === "function") {
+        await this.page.unroute("**/*", routeHandler).catch(() => {
+        });
+      }
+    }
   }
   async waitAgentTurnResult(action, timeoutMs) {
     let legacyResp;
@@ -162846,6 +162967,24 @@ function elegirDuracionCercanaVideo(disponibles, objetivoSec) {
     return mayores[0];
   return uniq[uniq.length - 1];
 }
+function evaluarModeloEfectivoVideo(requestedKey, actualKey) {
+  const req = String(requestedKey ?? "").trim();
+  const act = String(actualKey ?? "").trim();
+  if (!req || !act)
+    return { distinto: false, requestedKey: req || null, effectiveKey: act || null, motivo: null };
+  if (req === act)
+    return { distinto: false, requestedKey: req, effectiveKey: act, motivo: null };
+  const requestedMode = modeOf(req);
+  const effectiveMode = modeOf(act);
+  return {
+    distinto: true,
+    requestedKey: req,
+    effectiveKey: act,
+    requestedMode,
+    effectiveMode,
+    motivo: `Flow gener\xF3 con "${act}" (${effectiveMode}) cuando se pidi\xF3 "${req}" (${requestedMode}).`
+  };
+}
 function seleccionarModeloVideoPorFamilia(allModels, opts) {
   const rawModels = Array.isArray(allModels) ? allModels : [];
   if (opts.modelKey) {
@@ -162853,6 +162992,9 @@ function seleccionarModeloVideoPorFamilia(allModels, opts) {
     if (!exact) {
       const enModo = rawModels.filter((m) => m.mode === opts.mode && !/low_priority|relaxed|ultra/i.test(m.key)).map((m) => `${m.key} (${m.family}, ${m.durationSec ?? "?"}s, ${m.resolution ?? "?"})`).slice(0, 10);
       throw new FlowError(`Unknown model key "${opts.modelKey}". Use flow_list_models.${enModo.length ? ` Disponibles en ${opts.mode}: ${enModo.join("; ")}` : ""}`);
+    }
+    if (opts.strictMode && opts.mode && exact.mode !== opts.mode) {
+      throw new FlowError(`El model_key "${exact.key}" corresponde al modo "${exact.mode}", no a mode="${opts.mode}".`);
     }
     return { model: exact, durationFallback: null };
   }
@@ -163519,6 +163661,8 @@ var FlowClient = class {
    */
   async generateVideo(o) {
     const useFrames = o.model.mode === "start_frame" || o.model.mode === "start_end_frames";
+    const expectedInput = useFrames ? "frames" : "ingredients";
+    const expectedRpcId = VIDEO_RPC[o.model.mode];
     if (useFrames && o.characterIds?.length) {
       throw new FlowError("El modo Frames (start_frame) solo admite im\xE1genes de inicio/fin; para character_ids us\xE1 modo references (Ingredients).");
     }
@@ -163529,13 +163673,27 @@ var FlowClient = class {
       await ui.clearPrompt();
       const meta = await ui.configureWithMeta({
         kind: "video",
-        input: useFrames ? "frames" : "ingredients",
+        input: expectedInput,
         aspect: o.aspect,
         model: o.model.family,
+        modelKey: o.model.key,
+        strictModel: Boolean(o.model.key),
         count: o.count,
         resolution: o.model.resolution,
         durationSec: o.model.durationSec
       });
+      if (meta.inputModeEffective && meta.inputModeEffective !== expectedInput) {
+        throw new FlowError(`Guarda pre-generaci\xF3n: se pidi\xF3 ${o.model.key ?? o.model.mode} (${expectedInput}), pero Flow qued\xF3 en "${meta.inputModeEffective}". No se gener\xF3.`);
+      }
+      if (o.model.family && meta.effectiveModel && !matchesVideoFamily({ family: meta.effectiveModel, familyKey: "", key: "" }, o.model.family)) {
+        throw new FlowError(`Guarda pre-generaci\xF3n: se pidi\xF3 familia "${o.model.family}" (${o.model.key}), pero Flow mostr\xF3 "${meta.effectiveModel}". No se gener\xF3.`);
+      }
+      if (o.model.resolution && meta.resolutionEffective && meta.resolutionEffective.toLowerCase() !== o.model.resolution.toLowerCase()) {
+        throw new FlowError(`Guarda pre-generaci\xF3n: se pidi\xF3 resoluci\xF3n ${o.model.resolution} (${o.model.key}), pero Flow qued\xF3 en ${meta.resolutionEffective}. No se gener\xF3.`);
+      }
+      if (o.model.durationSec && meta.durationEffective && meta.durationEffective !== o.model.durationSec) {
+        throw new FlowError(`Guarda pre-generaci\xF3n: se pidi\xF3 duraci\xF3n ${o.model.durationSec}s (${o.model.key}), pero Flow qued\xF3 en ${meta.durationEffective}s. No se gener\xF3.`);
+      }
       const quote5 = meta.quote;
       if (quote5 === void 0)
         throw new FlowError("Could not read Flow's credit quote; not generating.");
@@ -163544,8 +163702,8 @@ var FlowClient = class {
         });
         throw new FlowError(`Refusing: Flow quotes ${quote5} credits, above max_credits=${o.maxCredits}. Raise max_credits to proceed.`);
       }
+      const imgs = ingredients.filter((i) => i.kind === "image");
       if (useFrames) {
-        const imgs = ingredients.filter((i) => i.kind === "image");
         if (imgs[0])
           await ui.setFrame("start", imgs[0].name);
         if (o.model.mode === "start_end_frames" && imgs[1])
@@ -163554,6 +163712,7 @@ var FlowClient = class {
         for (const i of ingredients)
           await ui.addIngredient(i.name, i.kind);
       }
+      await ui.verifyComposerInputMode(expectedInput, { requireFrameChip: useFrames && imgs.length > 0 });
       await ui.typePrompt(o.prompt);
       if (o.dryRun) {
         await ui.clearPrompt().catch(() => {
@@ -163561,14 +163720,21 @@ var FlowClient = class {
         return {
           dryRun: true,
           quotedCredits: quote5,
-          input: useFrames ? "frames" : "ingredients",
+          input: expectedInput,
+          inputModeEffective: meta.inputModeEffective ?? expectedInput,
+          modelKeyRequested: o.model.key,
+          expectedRpc: expectedRpcId ?? null,
           effectiveModel: meta.effectiveModel ?? o.model.family,
           resolution: meta.resolutionEffective ?? o.model.resolution ?? null,
-          durationSec: o.model.durationSec ?? null,
+          durationSec: meta.durationEffective ?? o.model.durationSec ?? null,
           ingredients
         };
       }
-      const res = await ui.submitGeneration();
+      const res = await ui.submitGeneration(6e4, {
+        expectedRpcId,
+        expectedModelKey: o.model.key,
+        expectedMode: o.model.mode
+      });
       if (res.error) {
         const desc = describeError(res.error);
         const esFrenoContenido = /PUBLIC_ERROR_(MINOR|MINORS|PERSON_GENERATION|PROMINENT_PEOPLE_FILTER_FAILED|UNSAFE_GENERATION)/.test(desc);
@@ -163628,21 +163794,35 @@ var FlowClient = class {
           });
         }
       }
-      return { quotedCredits: quote5, rpc: res.rpcId, ...parseVideoJobs(res.data) };
+      return { quotedCredits: quote5, rpc: res.rpcId, expectedRpc: expectedRpcId ?? null, requestedModelKey: o.model.key, ...parseVideoJobs(res.data) };
     });
   }
-  async videoStatus(mediaIds) {
-    return parseVideoStatus(await this.rpc(RPC.videoStatus, videoStatusPayload(mediaIds)));
+  async videoStatus(mediaIds, opts = {}) {
+    const parsed = parseVideoStatus(await this.rpc(RPC.videoStatus, videoStatusPayload(mediaIds)));
+    if (!opts?.expectedModelKey)
+      return parsed;
+    const items = parsed.items.map((i) => {
+      const ev = evaluarModeloEfectivoVideo(opts.expectedModelKey, i.modelKey);
+      return ev.distinto ? { ...i, modelo_efectivo_distinto: true, requested_model_key: ev.requestedKey, effective_model_key: ev.effectiveKey, modelo_efectivo_motivo: ev.motivo } : i;
+    });
+    const modeloEfectivoDistinto = items.some((i) => i.modelo_efectivo_distinto === true);
+    return { ...parsed, items, ...modeloEfectivoDistinto ? { modelo_efectivo_distinto: true } : {} };
   }
-  async waitForVideos(mediaIds, timeoutSec = 600, pollSec = 8) {
+  async waitForVideos(mediaIds, timeoutSec = 600, pollSec = 8, opts = {}) {
     const deadline = Date.now() + timeoutSec * 1e3;
-    let last = await this.videoStatus(mediaIds);
+    let last = await this.videoStatus(mediaIds, opts);
     while (last.items.some((i) => i.state !== "succeeded" && i.state !== "failed") && Date.now() < deadline) {
       await sleep(pollSec * 1e3);
-      last = await this.videoStatus(mediaIds);
+      last = await this.videoStatus(mediaIds, opts);
     }
     const items = await Promise.all(last.items.map(async (i) => i.state === "succeeded" ? { ...i, videoUrl: (await this.getMedia(i.mediaId)).videoUrl } : i));
-    return { items, creditsLeft: last.creditsLeft, timedOut: items.some((i) => i.state !== "succeeded" && i.state !== "failed") };
+    const modeloEfectivoDistinto = items.some((i) => i.modelo_efectivo_distinto === true);
+    return {
+      items,
+      creditsLeft: last.creditsLeft,
+      timedOut: items.some((i) => i.state !== "succeeded" && i.state !== "failed"),
+      ...modeloEfectivoDistinto ? { modelo_efectivo_distinto: true } : {}
+    };
   }
   // -------------------------------------------------------------- scenes
   async createScene(projectId) {
@@ -163745,6 +163925,7 @@ export {
   IMAGE_MODEL_PRIORITY,
   TOPE_REINTENTOS_UNSAFE,
   VARIANTES_DESCARTE_UNSAFE,
+  VIDEO_RPC,
   _android,
   _electron,
   chromium,
@@ -163753,6 +163934,7 @@ export {
   ejecutarDescarteUnsafeStoryboard,
   elegirDuracionCercanaVideo,
   errors,
+  evaluarModeloEfectivoVideo,
   extraerCodigoFlow,
   firefox,
   imageModelPriorityRank,

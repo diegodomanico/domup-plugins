@@ -9,12 +9,12 @@ export function elegirDuracionCercanaMontaje(disponibles, duracion = 4) {
 }
 
 /** Elige el modelo Omni (start_frame, prefiriendo 720p y Omni 1.2 / macaron_cookie frente a abra/1.1) para `duracion`, o la más cercana que encaje en montaje. */
-export function resolverModeloAnimacion(models, duracion = 4) {
+export function resolverModeloAnimacion(models, duracion = 4, { soloStartFrame = false } = {}) {
   const dur = Number(duracion || 4);
   const activos = (Array.isArray(models) ? models : []).filter((m) => !/low_priority|relaxed|ultra/i.test(String(m?.key || '')));
   const esOmni = (m) => /omni/i.test(String(m?.family || '')) || /macaron_cookie|abra/i.test(String(m?.familyKey || m?.key || ''));
   let candidatos = activos.filter((m) => esOmni(m) && m.mode === 'start_frame');
-  if (!candidatos.length) {
+  if (!candidatos.length && !soloStartFrame) {
     candidatos = activos.filter((m) => esOmni(m) && m.mode === 'references');
   }
   if (!candidatos.length) return null;
@@ -35,4 +35,17 @@ export function resolverModeloAnimacion(models, duracion = 4) {
   return (filtrados.length ? filtrados : pool).sort(
     (a, b) => pesoFam(a) - pesoFam(b) || pesoMode(a) - pesoMode(b) || pesoRes(a) - pesoRes(b) || (a.credits ?? 999) - (b.credits ?? 999),
   )[0] || null;
+}
+
+/** Verifica si Flow devolvió un modelKey distinto al pedido (p. ej. r2v cuando se pidió i2v). */
+export function verificarModeloEfectivoVideo(pedidoKey, item) {
+  const req = String(pedidoKey || '').trim();
+  const actual = String(item?.effective_model_key || item?.modelKey || '').trim();
+  if (item?.modelo_efectivo_distinto === true) {
+    return { distinto: true, pedido: req || item?.requested_model_key || null, efectivo: actual || 'desconocido' };
+  }
+  if (!req || !actual) return { distinto: false, pedido: req || null, efectivo: actual || null };
+  return req === actual
+    ? { distinto: false, pedido: req, efectivo: actual }
+    : { distinto: true, pedido: req, efectivo: actual };
 }
