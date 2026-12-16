@@ -27,6 +27,7 @@ Arrancá leyendo `${CLAUDE_PLUGIN_ROOT}/skills/jugalo/aprendizaje-ejemplo/receta
 | 8 | **Montaje y revisión** (`montaje-clip`) | Ritmo 1,13x, mezcla `-14 LUFS`, zona segura ML (`12%..88%`, `14%..75%`) y puerta | Si marca un rótulo en el montaje, mover solo ese texto sin volver a gastar en Flow; al aprobar, ofrecer armar las 12 fotos |
 | 9 | **Subir a ML y fotos** (`galeria-desde-clip` + `subir-fotos-publicacion`) | Portada `01` solo producto en `#FFFFFF`, `01b` con avatar, respaldo y OK final | Jamás publicar sin OK expreso del vendedor ni poner persona en portada principal `01` |
 | + | **3 estilos nuevos (CLIPS-C152)** (`crudo_edicion`, `responde_preguntas`, `resena_negativa`) | Video crudo propio editado directo (0 Flow), FAQ reales y reseña negativa dada vuelta | Sin `@`/nicks de compradores; reseña se reconoce con solución real sin atacar al comprador |
+| + | **Programar tareas (CLIPS-C150)** (`programar-clips`) | Agendar clip puntual o tanda nocturna en Windows/Mac con reporte en `domup.app/?view=clips` | Exige confirmación y tope de créditos; respeta modelo sin costo del plan; si falla no reintenta en bucle |
 
 ---
 

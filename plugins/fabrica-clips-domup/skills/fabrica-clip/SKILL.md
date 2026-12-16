@@ -11,6 +11,8 @@ Replicá la fábrica de DomUP tal cual corre en producción. Nada se simplifica:
 
 > **¿Querés practicar antes sin gastar créditos?** Usá **`jugalo`** («jugalo», «modo aprendizaje» o «quiero aprender la fábrica») o abrí **`https://domup.app/?view=clips&jugar=1`**: recorrés los pasos con datos de ejemplo sin tocar Flow ni tus publicaciones.
 
+> **¿Querés dejar clips programados o una tanda nocturna en tu compu?** Usá **`programar-clips`** («programá un clip a las 23:00», «tanda nocturna»): agenda en el Programador de tareas de Windows o `launchd` en Mac con tu confirmación y tope numérico de créditos, y muestra cada resultado en **`https://domup.app/?view=clips`**.
+
 ⛔ **ElevenLabs, solo voces** (Diego, 24-Nov). El conector `elevenlabs` también puede generar imágenes y video, pero en la fábrica se usa SOLO para las voces: las imágenes y los videos salen de Google Flow. Si el vendedor pide imágenes o video con ElevenLabs, primero aclarale que eso gasta SUS créditos de ElevenLabs (los mismos de las voces) y esperá su sí explícito antes de generar nada.
 
 ## Paso 0 · Chequeo único de «cocina lista» (antes de gastar una moneda)

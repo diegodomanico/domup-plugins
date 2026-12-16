@@ -19,6 +19,7 @@ La fábrica de clips de DomUP, la misma que corre para los clientes, en el Claud
 | `carrusel-editor-nb3` | Editor de fotos del carrusel, placas y cuadros con todas las operaciones de Nano Banana 3 y edición por capas (`flow_edit_image`) |
 | `fotos-carrusel` | Arma carruseles de 12 fotos verticales (1125×2000) y resuelve retoques pendientes («Esperando tu fábrica») |
 | `instalar-fabrica` | Deja lista tu computadora en Windows (`instalar/instalar-fabrica.cmd`) o Mac (`instalar/instalar-fabrica.command`) con doble clic y verifica `domup-flow`. Pedilo con «instalá la fábrica de clips» |
+| `programar-clips` | Agenda clips o tandas nocturnas en el programador local de tu compu (Windows `schtasks` / Mac `launchd`), controla tope de créditos y reporta el resultado a `domup.app/?view=clips` |
 | `subir-fotos-publicacion` | Valida fondo blanco de la portada, carga en orden explícito y verifica el orden en ML con respaldo y deshacer |
 
 ⛔ ElevenLabs se usa solo para voces. Imágenes o video con ElevenLabs gastan tus créditos: Claude te avisa y espera tu sí.
