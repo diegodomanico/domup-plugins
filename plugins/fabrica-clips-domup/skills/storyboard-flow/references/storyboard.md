@@ -90,9 +90,8 @@ medidas pésimas, tres productos distintos, sin la fila de 3 ángulos y sin revi
         Máximo 3 regeneraciones por cuadro; si a la 3.ª sigue «✗», dejá la mejor y anotalo en storyboard.md.
      d. «✓»: recién ahí pasás al cuadro siguiente. Salida 2 (no se pudo revisar): reintentá una vez y seguí.
    Si regenerás un cuadro después (por el paso 3), volvé a correr b sobre él.
-   e. CORREGIR UN CUADRO = EDITAR UN APROBADO, NO GENERAR DE CERO (05-Nov, rack de VentiMaku: tres vueltas, US$ 27). Cuando
-      el set ya tiene cuadros aprobados, el cuadro que se rehace se pide como EDICIÓN de uno aprobado del mismo set, subido con
-      nombre único: «Recreate the first reference image EXACTLY: same kitchen, same camera… The only change: …». Sin eso, Flow
+   e. CORREGIR UN CUADRO = EDITAR UN APROBADO, NO GENERAR DE CERO (05-Nov, rack de VentiMaku: tres vueltas, US$ 27; actualizado CLIPS-C151 con Nano Banana 3). Cuando
+      el set ya tiene cuadros aprobados, el cuadro que se rehace se pide como **edición por capas** de uno aprobado del mismo set (`mcp__domup-flow__flow_edit_image` o prompt de edición con el aprobado como imagen 1): técnica de Pablo Álvarez (`maxmaxdata`, 15-Dic, `instagram.com/reel/Dg_2riZxT94`) de separar **producto**, **avatar**, **fondo/placa** y **accesorios** en capas antes de modificar solo la capa objetivo («Recreate the first reference image EXACTLY; decompose into layers (product, avatar, background, accessories), keep untouched layers identical, edit ONLY: …»). Sin eso, Flow
       inventa otra cocina (estantes abiertos, otra pared, la ventana en otro lugar) aunque el prompt la describa entera.
       Para un plano más cerrado, editá el cuadro vecino pidiendo solo el acercamiento; para uno general, editá el aprobado
       general del set (en el rack, c8) y cambiá solo las personas.

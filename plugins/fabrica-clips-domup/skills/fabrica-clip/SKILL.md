@@ -90,8 +90,8 @@ Guardá todo en una carpeta de trabajo de la sesión (`clip-<item>/`) con un `pe
 | 3 | `storyboard-flow` | 6 cuadros 9:16 en Flow con placas, 3 fotos del producto y hojas | `clip_revisar(paso="storyboard")` |
 | 4 | `animacion-flow` | 6 tramos animados de 4 s en Flow | `clip_revisar(paso="escenas")` |
 | 5 | `voces-elevenlabs` | las frases de cada personaje con su `voz_id` y el cierre | duración por escena ≤ 3,5 s |
-| 6 | `montaje-clip` | el MP4 final con carátula, subtítulos, logo, cierre y audio a -14 LUFS | `clip_revisar(paso="final")` |
-| 7 | `galeria-desde-clip` | portada 01 (solo producto en fondo blanco puro), fotos 2 a 12 y portada B con avatar (`01b`) | revisor de fotos + fondo blanco |
+| 6 | `montaje-clip` | el MP4 final con carátula, subtítulos, logo, cierre y audio a -14 LUFS; al aprobar, ofrece «armar las 12 fotos desde este video» | `clip_revisar(paso="final")` |
+| 7 | `galeria-desde-clip` | portada 01 (solo producto en fondo blanco puro), fotos 2 a 12 y portada B con avatar (`01b`) desde el video/storyboard; ajustes finos con `carrusel-editor-nb3` | revisor de fotos + fondo blanco |
 | 8 | `subir-fotos-publicacion` | valida fondo blanco de `01`, carga en orden explícito con respaldo/OK y verifica el orden en `item` | fondo blanco + `item` antes y después |
 
 El vendedor decide 3 veces, como en la fábrica: la publicación, el guion y el storyboard. Y da un OK más, publicación por publicación, antes de cargar las fotos. El resto lo hace Claude solo, mostrando cada resultado.
@@ -109,7 +109,7 @@ El vendedor decide 3 veces, como en la fábrica: la publicación, el guion y el 
 - **Banderas por marca (`sin_logo` / `sin_cierre`, CLIPS-C80):** leé `marca.sin_logo` y `marca.sin_cierre` en `clip_receta` / `clip_kit_montaje`. Si `sin_logo: true`, NO descargues ni dibujes ningún logo (ni en escenas, ni en vestuario, ni en carátula) y agregá `no logos, no brand signs, no watermarks` en los prompts de Flow. Si `sin_cierre: true`, omití el audio/placa de cierre de marca y terminá el clip en la última escena.
 - Cada `clip_revisar` cuesta una de las 30 revisiones diarias de la cuenta: mandá los cuadros en tanda, no de a uno.
 - Si un paso falla dos veces, frená y decí qué pasó y qué probar (y registralo con `clip_registrar_paso(estado="error", detalle={ motivo })`). Nunca entregues algo con un NO APTO.
-- Al terminar el clip y entregar el MP4 final, llamá `clip_registrar_paso(cust_id?, clip_ref, paso="entregado", estado="ok", item_id, detalle={ creditos_flow, caracteres_elevenlabs, duracion_s, archivo_final, plugin_version })` (con `archivo_final` relativo a la carpeta del clip, ej. `"entrega/<item>-<pedido>.mp4"`), decí cuántos créditos de Flow se usaron (comparando saldo antes y después) y dejá la carpeta con todo para retomar.
+- Al terminar el clip y entregar el MP4 final, llamá `clip_registrar_paso(cust_id?, clip_ref, paso="entregado", estado="ok", item_id, detalle={ creditos_flow, caracteres_elevenlabs, duracion_s, archivo_final, plugin_version })` (con `archivo_final` relativo a la carpeta del clip, ej. `"entrega/<item>-<pedido>.mp4"`), decí cuántos créditos de Flow se usaron (comparando saldo antes y después), dejá la carpeta con todo para retomar, y **ofrecele «¿Querés armar las 12 fotos desde este video?»** con `galeria-desde-clip` (y `carrusel-editor-nb3` para retoques puntuales con Nano Banana 3).
 
 ## Verificación antes de decir que terminaste (obligatoria)
 

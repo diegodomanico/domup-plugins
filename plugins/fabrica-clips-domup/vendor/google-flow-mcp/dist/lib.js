@@ -162943,6 +162943,50 @@ function pickBestFreeImageModel(models, preferredModel, allowPaid = false) {
     fallbackReason: null
   };
 }
+var NANO_BANANA_3_OPERATIONS = Object.freeze({
+  cambiar_fondo: "Replace ONLY the background layer cleanly; keep the foreground product, lighting wrap on edges, and subject silhouette unchanged.",
+  quitar_objeto: "Remove ONLY the indicated unwanted object or clutter layer and cleanly reconstruct the surface behind it without altering the product or avatar.",
+  agregar_objeto: "Insert ONLY the requested object into its own foreground or prop layer with realistic contact shadows and matching ambient light, leaving the product unchanged.",
+  cambiar_luz: "Adjust ONLY the lighting, highlights, shadows, and color temperature layer while keeping product colors, label artwork, and person identity intact.",
+  cambiar_angulo: "Reframe or shift camera angle cleanly while strictly preserving the exact product geometry, proportions, artwork, and avatar traits.",
+  mantener_producto: "Lock the product layer strictly to the attached real product reference photos: preserve exact shape, scale, colors, parts, and visible texture without inventing extra components or legible micro-text.",
+  retocar_texto: "Clean, remove, or fix unwanted AI-generated text/artifacts without inventing new micro-text, prices, logos, or distorted lettering.",
+  editar_por_capas: "Apply layered decomposition before editing: separate foreground product, avatar/person, background/location, and accessories into isolated layers, modify ONLY the target layer, and keep all other layers pixel-faithful.",
+  fidelizar_4k: "Refine crisp textures, seams, reflections, and edge fidelity at high resolution while locking all composition, product details, and character traits identical to the source image."
+});
+function buildLayeredImagePrompt(opts = {}) {
+  const instruction = String(opts.instruction ?? "").trim();
+  if (!instruction) {
+    throw new FlowError("Falta instruction/prompt para editar la imagen.");
+  }
+  const op = opts.operation ? String(opts.operation).trim() : "";
+  const opHint = op && NANO_BANANA_3_OPERATIONS[op] ? NANO_BANANA_3_OPERATIONS[op] : "";
+  const targetLayer = String(opts.targetLayer ?? "").trim();
+  const rawLayers = Array.isArray(opts.layers) ? opts.layers.filter((l) => l && String(l.name ?? "").trim()) : [];
+  const preserveList = Array.isArray(opts.preserve) ? opts.preserve.map((p) => String(p ?? "").trim()).filter(Boolean) : [];
+  const parts = [];
+  if (rawLayers.length > 0 || op === "editar_por_capas" || targetLayer) {
+    const layerDesc = rawLayers.length > 0 ? rawLayers.map((l) => {
+      const name = String(l.name).trim();
+      const edit = String(l.edit ?? "").trim();
+      if (edit)
+        return `${name} [EDIT: ${edit}]`;
+      return l.lock === false ? `${name} [EDIT]` : `${name} [LOCK IDENTICAL]`;
+    }).join("; ") : "product [LOCK IDENTICAL]; avatar_person [LOCK IDENTICAL unless target]; background_location; accessories";
+    parts.push(`Nano Banana 3 layered edit — decompose the source image into semantic layers (${layerDesc}).`);
+    if (targetLayer) {
+      parts.push(`Modify ONLY the "${targetLayer}" layer and keep every untouched layer identical in position, scale, and appearance.`);
+    }
+  }
+  if (opHint) {
+    parts.push(opHint);
+  }
+  if (preserveList.length > 0) {
+    parts.push(`Strictly preserve unchanged: ${preserveList.join(", ")}.`);
+  }
+  parts.push(`Edit instruction from source image 1: ${instruction}`);
+  return parts.join(" ");
+}
 function isOmniModel(m) {
   return /omni|macaron_cookie|abra/i.test(`${m.family ?? ""} ${m.familyKey ?? ""} ${m.key ?? ""}`);
 }
@@ -163384,6 +163428,7 @@ var FlowClient = class {
         }
         const modelUsed = meta.effectiveModel ?? targetModel ?? null;
         const resolutionUsed = meta.resolutionEffective ?? null;
+        const thinkingUsed = meta.thinkingEffective ?? o.thinkingLevel ?? null;
         const fallbackReason = selection.fallbackReason ?? meta.fallbackReason ?? null;
         anotarImagenes(o.count, { model: modelUsed, resolution: resolutionUsed });
         ultimaImagenGeneradaAt = Date.now();
@@ -163391,6 +163436,7 @@ var FlowClient = class {
           ...m,
           model_used: modelUsed,
           resolution: resolutionUsed,
+          thinking_level: thinkingUsed,
           ...fallbackReason ? { fallback_reason: fallbackReason } : {}
         }));
       } catch (err) {
@@ -163443,6 +163489,7 @@ var FlowClient = class {
           workflowId: wfs[idx],
           model_used: modelLabel,
           resolution: o.resolution ?? "2k",
+          thinking_level: o.thinkingLevel ?? null,
           ...selection.fallbackReason ? { fallback_reason: selection.fallbackReason } : {}
         }));
       }
@@ -163472,6 +163519,43 @@ var FlowClient = class {
         characterIds
       })
     });
+  }
+  async editImage(o) {
+    const srcId = String(o.sourceImageId ?? "").trim();
+    if (!srcId)
+      throw new FlowError("Falta source_image_id para editar la imagen.");
+    const extras = Array.isArray(o.extraReferenceMediaIds) ? o.extraReferenceMediaIds.filter(Boolean) : [];
+    const refIds = [...new Set([srcId, ...extras])];
+    const prompt = o.operation || o.targetLayer || Array.isArray(o.layers) && o.layers.length > 0 || Array.isArray(o.preserve) && o.preserve.length > 0 ? buildLayeredImagePrompt({
+      instruction: o.prompt,
+      operation: o.operation,
+      targetLayer: o.targetLayer,
+      layers: o.layers,
+      preserve: o.preserve
+    }) : String(o.prompt ?? "").trim();
+    if (!prompt)
+      throw new FlowError("Falta prompt de edici\xF3n para flow_edit_image.");
+    const imgs = await this.generateImages({
+      projectId: o.projectId,
+      prompt,
+      aspect: o.aspect ?? "9:16",
+      count: o.count ?? 1,
+      model: o.model ?? "auto",
+      resolution: o.resolution ?? "2k",
+      thinkingLevel: o.thinkingLevel,
+      allowPaidModel: Boolean(o.allowPaidModel),
+      characterIds: o.characterIds,
+      referenceMediaIds: refIds
+    });
+    if (Array.isArray(imgs)) {
+      return imgs.map((m) => ({
+        ...m,
+        edited_from: srcId,
+        operation: o.operation ?? null,
+        target_layer: o.targetLayer ?? null
+      }));
+    }
+    return imgs;
   }
   async getMedia(mediaId, projectId) {
     const cleanId = String(mediaId ?? "").trim();
@@ -163923,11 +164007,13 @@ export {
   FlowError,
   FlowUi,
   IMAGE_MODEL_PRIORITY,
+  NANO_BANANA_3_OPERATIONS,
   TOPE_REINTENTOS_UNSAFE,
   VARIANTES_DESCARTE_UNSAFE,
   VIDEO_RPC,
   _android,
   _electron,
+  buildLayeredImagePrompt,
   chromium,
   construirPromptSinPlacaD2,
   devices,

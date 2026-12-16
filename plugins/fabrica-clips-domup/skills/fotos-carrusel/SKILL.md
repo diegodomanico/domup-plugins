@@ -12,7 +12,7 @@ description: Arma carruseles de 12 fotos verticales (1125x2000 px, 9:16) y resue
 - `atrasada` → mostrá `plugin.mensaje` y `plugin.pasos` tal cual y seguí.
 - `frenar: true` (`bloqueada`) → **no sigas**: mostrá `plugin.mensaje` y los pasos y esperá a que actualice.
 
-**Regla de créditos y Flow (T3/C83):** esta habilidad corre en el Google Flow del vendedor (`domup-flow` en modo manual C83: `flow_create_project`, `flow_upload_image`, `flow_generate_image`, `flow_download_media`; o en `labs.google/flow` con Claude en Chrome si no hay sesión local). No gasta cupo ni capacidad diaria de la fábrica de DomUP. ElevenLabs no se usa para imágenes.
+**Regla de créditos y Flow (T3/C83):** esta habilidad corre en el Google Flow del vendedor (`domup-flow` en modo manual C83: `flow_create_project`, `flow_upload_image`, `flow_generate_image`, `flow_edit_image`, `flow_download_media`; o en `labs.google/flow` con Claude en Chrome si no hay sesión local). No gasta cupo ni capacidad diaria de la fábrica de DomUP. ElevenLabs no se usa para imágenes. Para ediciones puntuales por capas sobre fotos, placas o cuadros, usá también **`carrusel-editor-nb3`**.
 
 ---
 
@@ -53,8 +53,8 @@ description: Arma carruseles de 12 fotos verticales (1125x2000 px, 9:16) y resue
 1. **Tomar el retoque:** llamá `fotos_propia_retoque_tomar(cust_id?, retoque_id)`.
    - Pasa a `estado: "haciendo"` y devuelve `n`, `pedido`, `path_anterior` y `url_anterior` (link firmado válido 1 hora del bucket privado `fotos-carruseles`).
 2. **Bajar la base desde `url_anterior`:** descargá la imagen previa usando **siempre** `url_anterior` firmada. Nunca intentes abrir carpetas locales de otra PC.
-3. **Aplicar `references/fotos-retoque.md`:**
-   - Subí `url_anterior` (o archivo bajado) junto a las fotos reales del producto a Flow (`flow_upload_image`), generá la corrección exacta pedida en `pedido`, pasá por `componer_fotos.py` si lleva placa (`1125×2000 px`) y verificá visualmente contra `references/revisor-fotos.md`.
+3. **Aplicar `references/fotos-retoque.md` y edición por capas de Nano Banana 3 (`carrusel-editor-nb3`):**
+   - Subí `url_anterior` (o archivo bajado) junto a las fotos reales del producto a Flow (`flow_upload_image`), aplicá **`flow_edit_image`** con edición por capas —separar **producto**, **avatar**, **fondo** y **accesorios** en capas antes de editar una sola sin tocar el resto (técnica de Pablo Álvarez `maxmaxdata`, 15-Dic, `instagram.com/reel/Dg_2riZxT94`)— pasando `angulos/a1..a3` y vistas del avatar, pasá por `componer_fotos.py` si lleva placa (`1125×2000 px`) y verificá visualmente contra `references/revisor-fotos.md`.
 4. **Subir y entregar:**
    - Pedí la URL firmada con `fotos_propia_subir_urls(cust_id?, carrusel_id, retoque_id, extension="jpg")`.
    - Subí la imagen corregida por HTTP PUT binario y llamá `fotos_propia_retoque_entregar(cust_id?, retoque_id, path_nuevo)`.
