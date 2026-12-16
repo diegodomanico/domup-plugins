@@ -1,5 +1,5 @@
-// Rutas centralizadas del worker de clips (CLIPS-C36).
-// Permite correr en Windows (PC) o Linux (VPS de Hostinger) mediante variables de entorno.
+// Rutas centralizadas del worker de clips (CLIPS-C36 / TUNING-T148).
+// Permite correr en Windows (PC en D:) o Linux (VPS de Hostinger) mediante variables de entorno.
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
@@ -34,10 +34,18 @@ const _CLIPS_DEF = _CLIPS_FROM_ENV || (existsSync(_CLIPS_DOC) ? _CLIPS_DOC : (ex
 const LIB_DIR = dirname(fileURLToPath(import.meta.url));
 export const AQUI = join(LIB_DIR, '..');
 
-export const RAIZ = process.env.CLIPS_RAIZ || _CLIPS_DEF.replace(/\\/g, '/');
+function normalizarUnidadDatos(raw = 'D:') {
+  const m = String(raw || '').trim().match(/^([A-Za-z]):?/);
+  return m ? `${m[1].toUpperCase()}:` : 'D:';
+}
+
+export const DISCO_DATOS = normalizarUnidadDatos(process.env.ANTY_DISCO_DATOS || 'D:');
+export const ANTY_REPO = (process.env.ANTY_REPO || `${DISCO_DATOS}/Dom-App`).replace(/\\/g, '/');
+
+export const RAIZ = process.env.CLIPS_RAIZ || `${DISCO_DATOS}/DomUp-Reels/clips-auto`;
 export const RAIZ_SETS = process.env.CLIPS_RAIZ_SETS || join(RAIZ, '_sets').replace(/\\/g, '/');
-export const ENV_SECRET = process.env.CLIPS_ENV_SECRET || '';
-export const ENV_LOCAL = process.env.CLIPS_ENV_LOCAL || _ENV_DEF.replace(/\\/g, '/');
+export const ENV_SECRET = process.env.CLIPS_ENV_SECRET || `${ANTY_REPO}/.env.secret`;
+export const ENV_LOCAL = process.env.CLIPS_ENV_LOCAL || `${DISCO_DATOS}/DomUp-Reels/.env.local`;
 export const SKILL_SCRIPTS = process.env.CLIPS_SKILL_SCRIPTS || join(AQUI, '..', 'vendor', 'shorts-mtl', 'scripts').replace(/\\/g, '/');
 export const PLAYWRIGHT_CORE = process.env.CLIPS_PLAYWRIGHT_CORE || join(AQUI, '..', 'vendor', 'google-flow-mcp', 'dist', 'lib.js').replace(/\\/g, '/');
 export const FLOW_MCP_DIST = process.env.CLIPS_FLOW_MCP_DIST || join(AQUI, '..', 'vendor', 'google-flow-mcp', 'dist').replace(/\\/g, '/');
