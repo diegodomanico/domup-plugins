@@ -1,0 +1,19 @@
+{
+ "id": "da-vuelta-resena",
+ "nombre": "🔄 Avatar da vuelta una reseña negativa",
+ "estado": "aprobado",
+ "origen": "CLIPS-C152 (16-Dic-2026): el avatar toma la crítica real más frecuente de opiniones bajas (1–2 estrellas), la reconoce con empatía y muestra cómo usar bien o qué esperar realmente del producto.",
+ "sirve_para": "publicaciones con reseñas de 1–2 estrellas sobre armado, uso, expectativa de tamaño o configuración que se resuelven mostrando la solución real verificada en ficha.",
+ "estructura": [
+  {"beat": "reconoce_critica", "que": "escena 1: el avatar nombra de frente la crítica frecuente sin citar nicks ni acusar al comprador («Muchos pensaron que… y tienen razón en mirarlo»)", "fx": ["cartel_alerta", "subtitulos"]},
+  {"beat": "pone_en_contexto", "que": "escena 2: muestra por qué pasa esa confusión o error habitual al sacarlo de la caja / colocarlo", "fx": ["foco", "subtitulos"]},
+  {"beat": "solucion_real", "que": "escena 3: paso exacto de uso o colocación verificado en ficha/uso.md que resuelve la crítica en cámara", "fx": ["paso", "checks"]},
+  {"beat": "resultado_visible", "que": "escena 4: antes vs después o prueba práctica demostrando que funciona bien así", "fx": ["chips", "foco"]},
+  {"beat": "alcance_honesto", "que": "escena 5: aclara con honestidad qué sí hace y qué no promete la ficha (cero promesas falsas)", "fx": ["checks", "subtitulos"]},
+  {"beat": "remate", "que": "escena 6: cierre cálido con el resultado real en mano y beneficio concreto", "fx": ["sello", "cartel_personaje"]},
+  {"beat": "cierre", "que": "cierre de la marca (se omite si sin_cierre=true)", "fx": ["cierre_marca"], "omitir_con": "sin_cierre"}
+ ],
+ "tono": "empático, honesto y resolutivo; PROHIBIDO negar la experiencia del comprador, burlarse, atacarlo o prometer lo que la ficha no dice",
+ "requiere": "datos reales de `opiniones(item_id, solo_negativas=true)` + ficha verificada; parafrasear siempre sin nicks, arrobas ni nombres propios de compradores",
+ "fx_disponibles": ["cartel_alerta", "cartel_personaje", "subtitulos", "chips", "checks", "paso", "foco", "sello", "cierre_marca"]
+}

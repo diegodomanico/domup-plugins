@@ -3,23 +3,41 @@ name: clip-desde-video
 description: Arma un clip de MercadoLibre a partir de un video crudo del producto que el vendedor grabó en su compu o celular (extrae 1 cuadro cada 0,5 s descartando el sonido, arma hojas de contacto numeradas, limpia las 5 mejores fotos en su Google Flow, escribe uso.md y 3 guiones, y sigue con storyboard-flow hasta el montaje final). Usar cuando el vendedor pasa un archivo de video MP4/MOV y pide «armame el clip desde este video», «sacá el producto de este video» o «clip desde mi video».
 ---
 
-# Clip desde tu video crudo (híbrido)
+# Clip desde tu video crudo (edición directa o híbrido)
 
 > **Auto-chequeo de la fábrica (CLIPS-C85 / C126).** En `claude.ai` web sin terminal local, salteá el doctor local y seguí en modo web. En sesión local: si falta `Documentos/Fabrica DomUP/.doctor-estado.json`, si su `plugin_version` no coincide con `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`, si `listo !== true` o si un paso falla por una pieza faltante, corré `node "${CLAUDE_PLUGIN_ROOT}/instalar/doctor.mjs"` antes de seguir. **En la primera skill de la fábrica que uses en esta conversación** (aunque `.doctor-estado.json` ya tenga `listo: true` tras actualizar el plugin, porque el hook local no tiene sesión de DomUP), confirmá la sesión con `flow_status` (si falta sesión, abrí la ventana con `flow_login`; nunca pidas scripts) y reportá a DomUP con `flow_estado_reportar(conectado, plugin_version, piezas, cust_id?)` leyendo `version` de `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` y `piezas` del `.doctor-estado.json`, sin llaves ni rutas con usuario.
 
-Seguí la consigna textual de la fábrica en `references/extraer-producto.md` y después seguí con `storyboard-flow`, `animacion-flow`, `voces-elevenlabs` y `montaje-clip`. El video del vendedor es **solo referencia visual**: el sonido se descarta, las 5 fotos limpias del producto reemplazan las de la publicación como los 3 ángulos del candado (`angulos/a1.jpg..a3.jpg`, sumándose a las de ML sin borrarlas), y el clip final se anima con el elenco de la marca en Google Flow.
+Ofrecele al vendedor **2 formas** de trabajar su video crudo MP4/MOV apenas pasa la validación:
+- **Modo A · «Crudo + edición directa» (`estilo: "crudo_edicion"`, 0 créditos en Flow — CLIPS-C152):** toma el video crudo real del vendedor (por ejemplo el producto girando en un plato), lo corta en 6 tramos verticales `9:16` (`720x1280`, sin audio original `-an`) cuidando la zona segura de ML (`x=12%..88%`, `y=14%..75%`), y lo monta directo con **logo** (de `clip_kit_montaje` o `sin_logo`), **cierre** (concreto o `sin_cierre`), **voz en off** (con la cuenta propia de ElevenLabs del vendedor) y **subtítulos** usando la misma tubería de **`montaje-clip`** (`montar.py` + HyperFrames + `-14 LUFS`).
+- **Modo B · «Extraer producto y re-animar con elenco» (híbrido clásico):** descarta el sonido, extrae 5 fotos limpias en Flow como `angulos/a1..a3` y anima escenas nuevas con `storyboard-flow` y `animacion-flow`.
 
 **Antes de empezar:** control de versión igual que `fabrica-clip` (`flow_estado_reportar` → `plugin`: atrasada = avisar con los pasos y seguir; `frenar: true` = no seguir hasta que actualice).
 
-## Paso 1 · Receta y validación del video (5 a 60 s)
+## Paso 1 · Receta, modalidad y validación del video (5 a 60 s)
 
-1. Si todavía no existe `clip-<item>/config.json` con `clip_ref`, armá `"clip_ref": "<item>-<aaaammdd-hhmm>"` y guardalo en `clip-<item>/config.json` (si ya existe, leelo sin generar otro). Llamá `clip_receta(item_id, cust_id, clip_ref)` para traer la ficha verificada, marca, elenco y locaciones (si falta el setup, frená y guiá a completarlo). Guardá `clip-<item>/pedido.json` con `"fuente": "video"`.
+1. Si todavía no existe `clip-<item>/config.json` con `clip_ref`, armá `"clip_ref": "<item>-<aaaammdd-hhmm>"` y guardalo en `clip-<item>/config.json` (si ya existe, leelo sin generar otro). Llamá `clip_receta(item_id, cust_id, clip_ref)` para traer la ficha verificada, marca, elenco y locaciones (si falta el setup para animar con elenco, en Modo A igual alcanza si tenés marca/logo/cierre/voz; si falta todo, guiá a completarlo). Guardá `clip-<item>/pedido.json` con `"fuente": "video"` y el `"estilo"` elegido (`"crudo_edicion"` para Modo A o `"clasico"` para Modo B).
 2. Validá el archivo de video local con `ffprobe` (sin audio, duración entre 5 y 60 s):
    ```bash
    ffprobe -v error -show_entries stream=codec_type,width,height -show_entries format=duration -of json "<video>"
    ```
    - Si no tiene pista de video o no abre → avisá en palabras llanas y pedí otro MP4/MOV.
    - Si dura `< 5 s` o `> 60 s` → avisá en palabras llanas y pedí uno de 15 a 30 s.
+3. Preguntale al vendedor en una línea (si no lo aclaró ya): **«¿Querés montar directo tu video crudo con logo, cierre, voz en off y subtítulos (0 créditos en Flow), o extraer el producto y animarlo con el elenco de tu marca?»**
+
+## Modo A · Crudo + edición directa (`estilo: "crudo_edicion"`)
+
+Si eligió edición directa sobre su propio crudo (no gasta créditos de Google Flow):
+
+1. Armá `uso.md` mirando las hojas de contacto (`ffmpeg -y -loglevel error -i "<video>" -an -vf "fps=2,scale=1080:-2:flags=lanczos" clip-<item>/cuadros-video/frame_%03d.png`) para describir qué se ve hacer con el producto en cada tramo real (sin inventar).
+2. Calculá los 6 tramos (`12..18 s` en total) y el recorte vertical `9:16` (`720x1280`, `-an`, manteniendo zonas seguras `x=[88..632]`, `y=[184..956]`) usando `planificarCortesCrudo` en `${CLAUDE_PLUGIN_ROOT}/fabrica/lib/estilos-video.mjs`, y generá `clip-<item>/anim/e1.mp4` … `e6.mp4` (y una vista previa JPEG por escena en `clip-<item>/paneles/c1.jpg..c6.jpg` para la carátula y `montaje/caratula.py`).
+   ```bash
+   # Ejemplo por tramo i (con inicio_s, dur_s y vf devueltos por planificarCortesCrudo):
+   ffmpeg -y -loglevel error -ss <inicio_s> -t <dur_s> -i "<video>" -an -vf "<vf>" -c:v libx264 -crf 17 -pix_fmt yuv420p clip-<item>/anim/e<N>.mp4
+   ```
+3. Confirmá con el vendedor las 4 piezas del montaje en un solo mensaje: **logo** (usa el de `clip_kit_montaje`, o `sin_logo: true`), **cierre** (cierre concreto o lema fijo si aplica, o `sin_cierre: true`), **voz en off** (de `voces` en `clip_receta`, generada con la cuenta propia de ElevenLabs del vendedor) y **subtítulos** (activados en zona segura).
+4. Escribí `guiones.json` (3 opciones en off sobre los 6 tramos reales, validando con `node ${CLAUDE_PLUGIN_ROOT}/fabrica/lib/controles-puros.mjs guiones clip-<item>`) y el revisor de sentido (`revisor-sentido.md`), que el vendedor elija 1, generá las tomas en off en `voces-elevenlabs`, montá con **`montaje-clip`** (`montar.py` + `controles-puros.mjs clip` + `clip_revisar(paso="final")`), y registrá `"estilo": "crudo_edicion"` en `clip_registrar_paso` (`desde_video`, `guion`, `montaje`, `entregado`).
+
+## Modo B · Extraer producto y re-animar con elenco (Paso 2 en adelante)
 
 ## Paso 2 · Cuadros cada 0,5 s y hojas de contacto numeradas
 
@@ -49,6 +67,6 @@ Seguí `references/extraer-producto.md`:
 
 ## Paso 5 · Seguir con la fábrica
 
-Al confirmar las fotos limpias y el guion elegido (o si el video falla la validación), registrá con `clip_registrar_paso(cust_id?, clip_ref, paso="desde_video", estado="ok"|"error", item_id, detalle={ duracion_s, fotos_confirmadas, guion: "<texto del guion elegido, sin datos personales>", plugin_version, motivo? })`. Si falla el registro, avisá y seguí, nunca frenes el clip por eso.
+Al confirmar las fotos limpias y el guion elegido (o al dejar listos los 6 tramos de Modo A, o si el video falla la validación), registrá con `clip_registrar_paso(cust_id?, clip_ref, paso="desde_video", estado="ok"|"error", item_id, detalle={ estilo: "<crudo_edicion|clasico>", duracion_s, fotos_confirmadas, guion: "<texto del guion elegido, sin datos personales>", plugin_version, motivo? })`. Si falla el registro, avisá y seguí, nunca frenes el clip por eso.
 
-Con las fotos limpias en `angulos/a1.jpg..a3.jpg` y el guion elegido, seguí directo con **`storyboard-flow`**, **`animacion-flow`**, **`voces-elevenlabs`** y **`montaje-clip`** (pasando cada tanda por `clip_revisar`).
+Con las fotos limpias en `angulos/a1.jpg..a3.jpg` y el guion elegido (Modo B), seguí directo con **`storyboard-flow`**, **`animacion-flow`**, **`voces-elevenlabs`** y **`montaje-clip`** (pasando cada tanda por `clip_revisar`). En Modo A (`crudo_edicion`), pasá directo a **`voces-elevenlabs`** y **`montaje-clip`** con los 6 tramos ya cortados en `anim/e1.mp4..e6.mp4` (`creditos_flow = 0`).

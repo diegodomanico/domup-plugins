@@ -58,9 +58,15 @@ Flow se usa con la cuenta de Google del vendedor (por el conector local o en su 
 - **No** → se animan en **360p**, para que los 50 créditos gratis del día alcancen para terminar un clip en el mismo día (en 720p no llegan).
 Anotá la respuesta en `clip-<item>/config.json` (`"resolucion": "720p"` o `"360p"`).
 
-En el mismo `clip-<item>/config.json`, apenas arranca el clip (si todavía no existe), armá y guardá `"clip_ref": "<item>-<aaaammdd-hhmm>"` (en minúsculas o con el ID de la publicación y la fecha/hora de inicio) y `"plugin_version"` leído de `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`. Pasá ese `clip_ref` a todas las habilidades y herramientas (`clip_receta`, `clip_revisar`, `clip_kit_montaje`, `clip_registrar_paso`). Si el vendedor retoma después, leé el `clip_ref` ya guardado en `clip-<item>/config.json` (no generes uno nuevo).
+En el mismo `clip-<item>/config.json`, apenas arranca el clip (si todavía no existe), armá y guardá `"clip_ref": "<item>-<aaaammdd-hhmm>"` (en minúsculas o con el ID de la publicación y la fecha/hora de inicio), `"estilo": "<clasico|crudo_edicion|responde_preguntas|resena_negativa>"` y `"plugin_version"` leído de `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`. Pasá ese `clip_ref` y `estilo` a todas las habilidades y herramientas (`clip_receta`, `clip_revisar`, `clip_kit_montaje`, `clip_registrar_paso`). Si el vendedor retoma después, leé el `clip_ref` ya guardado en `clip-<item>/config.json` (no generes uno nuevo).
 
-**Latido de arranque obligatorio**: apenas tengas `clip_ref` y `plugin_version` (tanto al iniciar como al retomar un clip), llamá a `clip_registrar_paso(cust_id?, clip_ref, paso="inicio", estado="ok", item_id, detalle={ plugin_version })`. Este latido actualiza el estado de fábrica propia en domup.app; si falla, avisá y seguí.
+**Estilos nuevos de video (CLIPS-C152 · opcionales al pedir el clip):**
+- **`clasico`**: clip completo desde virales + avatar/elenco en Flow.
+- **`crudo_edicion`** (`clip-desde-video` Modo A): monta directo el video crudo del vendedor en 6 tramos `9:16` con logo, cierre, voz en off (ElevenLabs propio) y subtítulos — **0 créditos Flow**.
+- **`responde_preguntas`** (`guion-viral` + molde `responde-preguntas`): avatar de la marca respondiendo las 2 o 3 preguntas reales más repetidas de compradores (`preguntas(item_id)`), sin exponer nicks/datos personales.
+- **`resena_negativa`** (`guion-viral` + molde `da-vuelta-resena`): avatar reconociendo la crítica más frecuente en `opiniones(item_id, solo_negativas=true)` sin negar ni atacar al comprador y mostrando la solución real verificada en ficha.
+
+**Latido de arranque obligatorio**: apenas tengas `clip_ref` y `plugin_version` (tanto al iniciar como al retomar un clip), llamá a `clip_registrar_paso(cust_id?, clip_ref, paso="inicio", estado="ok", item_id, detalle={ estilo, plugin_version })`. Este latido actualiza el estado de fábrica propia en domup.app; si falla, avisá y seguí.
 
 ## Paso 1 · Elegir publicación (si el vendedor no pasó una) y pedir la receta
 
@@ -111,7 +117,7 @@ El vendedor decide 3 veces, como en la fábrica: la publicación, el guion y el 
 - **Banderas por marca (`sin_logo` / `sin_cierre`, CLIPS-C80):** leé `marca.sin_logo` y `marca.sin_cierre` en `clip_receta` / `clip_kit_montaje`. Si `sin_logo: true`, NO descargues ni dibujes ningún logo (ni en escenas, ni en vestuario, ni en carátula) y agregá `no logos, no brand signs, no watermarks` en los prompts de Flow. Si `sin_cierre: true`, omití el audio/placa de cierre de marca y terminá el clip en la última escena.
 - Cada `clip_revisar` cuesta una de las 30 revisiones diarias de la cuenta: mandá los cuadros en tanda, no de a uno.
 - Si un paso falla dos veces, frená y decí qué pasó y qué probar (y registralo con `clip_registrar_paso(estado="error", detalle={ motivo })`). Nunca entregues algo con un NO APTO.
-- Al terminar el clip y entregar el MP4 final, llamá `clip_registrar_paso(cust_id?, clip_ref, paso="entregado", estado="ok", item_id, detalle={ creditos_flow, caracteres_elevenlabs, duracion_s, archivo_final, plugin_version })` (con `archivo_final` relativo a la carpeta del clip, ej. `"entrega/<item>-<pedido>.mp4"`), decí cuántos créditos de Flow se usaron (comparando saldo antes y después), dejá la carpeta con todo para retomar, y **ofrecele «¿Querés armar las 12 fotos desde este video?»** con `galeria-desde-clip` (y `carrusel-editor-nb3` para retoques puntuales con Nano Banana 3).
+- Al terminar el clip y entregar el MP4 final, llamá `clip_registrar_paso(cust_id?, clip_ref, paso="entregado", estado="ok", item_id, detalle={ estilo, creditos_flow, caracteres_elevenlabs, duracion_s, archivo_final, plugin_version })` (con `archivo_final` relativo a la carpeta del clip, ej. `"entrega/<item>-<pedido>.mp4"`), decí cuántos créditos de Flow se usaron (comparando saldo antes y después), dejá la carpeta con todo para retomar, y **ofrecele «¿Querés armar las 12 fotos desde este video?»** con `galeria-desde-clip` (y `carrusel-editor-nb3` para retoques puntuales con Nano Banana 3).
 
 ## Verificación antes de decir que terminaste (obligatoria)
 

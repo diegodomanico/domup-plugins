@@ -26,6 +26,7 @@ Arrancá leyendo `${CLAUDE_PLUGIN_ROOT}/skills/jugalo/aprendizaje-ejemplo/receta
 | 7 | **Voces** (`voces-elevenlabs`) | Tomas ≤ 3,5 s por escena y qué hacer cuando actúa un chico o mascota | Si aparece chico/mascota en escena, locuta un adulto en voz en off; conservar WAV pendientes si falla subida |
 | 8 | **Montaje y revisión** (`montaje-clip`) | Ritmo 1,13x, mezcla `-14 LUFS`, zona segura ML (`12%..88%`, `14%..75%`) y puerta | Si marca un rótulo en el montaje, mover solo ese texto sin volver a gastar en Flow; al aprobar, ofrecer armar las 12 fotos |
 | 9 | **Subir a ML y fotos** (`galeria-desde-clip` + `subir-fotos-publicacion`) | Portada `01` solo producto en `#FFFFFF`, `01b` con avatar, respaldo y OK final | Jamás publicar sin OK expreso del vendedor ni poner persona en portada principal `01` |
+| + | **3 estilos nuevos (CLIPS-C152)** (`crudo_edicion`, `responde_preguntas`, `resena_negativa`) | Video crudo propio editado directo (0 Flow), FAQ reales y reseña negativa dada vuelta | Sin `@`/nicks de compradores; reseña se reconoce con solución real sin atacar al comprador |
 
 ---
 

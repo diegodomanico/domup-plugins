@@ -1,0 +1,19 @@
+{
+ "id": "responde-preguntas",
+ "nombre": "❓ Avatar responde preguntas",
+ "estado": "aprobado",
+ "origen": "CLIPS-C152 (16-Dic-2026): el avatar de la marca toma las 2 o 3 dudas más repetidas de compradores reales en la publicación y las responde mostrando el producto en uso.",
+ "sirve_para": "publicaciones con preguntas frecuentes en Mercado Libre (medidas, compatibilidad, armado, materiales, qué trae la caja o cómo funciona). Si la publicación no tiene preguntas, usar objeciones verificables de la categoría o cambiar de estilo.",
+ "estructura": [
+  {"beat": "gancho_pregunta", "que": "escena 1: la duda #1 más repetida formulada en tono natural (sin nicks ni datos personales), mientras el avatar y el producto muestran el tema al instante", "fx": ["cartel_alerta", "subtitulos"]},
+  {"beat": "desarme_duda", "que": "escena 2: el avatar responde la duda #1 directo con prueba visual real del producto", "fx": ["chips", "foco"]},
+  {"beat": "pregunta_2", "que": "escena 3: entra la segunda duda repetida con cambio de ambiente o ángulo", "fx": ["paso", "subtitulos"]},
+  {"beat": "prueba_ficha", "que": "escena 4: demostración de los atributos reales de la ficha (medida con objeto nombrado, material, cantidad o encastre)", "fx": ["checks", "chips"]},
+  {"beat": "pregunta_3_y_alcance", "que": "escena 5: tercera duda frecuente o resumen práctico de lo que sí incluye / resuelve según ficha verificada", "fx": ["contador", "subtitulos"]},
+  {"beat": "remate", "que": "escena 6: alivio claro del avatar con el producto funcionando y cierre concreto en <= 8 palabras", "fx": ["sello", "cartel_personaje"]},
+  {"beat": "cierre", "que": "cierre de la marca (se omite si sin_cierre=true)", "fx": ["cierre_marca"], "omitir_con": "sin_cierre"}
+ ],
+ "tono": "cercano, claro y resolutivo; responde directo en la variante de la marca sin recitar la ficha como folleto",
+ "requiere": "datos reales de `preguntas(item_id)` + `clip_receta(item_id)`; parafrasear siempre sin exponer nicks, arrobas, nombres ni números de compradores",
+ "fx_disponibles": ["cartel_alerta", "cartel_personaje", "subtitulos", "chips", "checks", "paso", "foco", "contador", "sello", "cierre_marca"]
+}

@@ -143,6 +143,10 @@ TAREA
      · Los textos pueden venir con letras faltantes (por ejemplo sin la «s»): leelos por el sentido.
      · En el "por_que" del recomendado nombrá la duda o el elogio real que usa («responde la duda más repetida: si aguanta
        el peso»). Si "voz_comprador" viene vacío o null, se escribe sin esto y no se inventan reseñas.
+   - ESTILOS NUEVOS DE LA FÁBRICA (CLIPS-C152 · usar el molde que corresponda y NUNCA exponer `@`, nicks, usuarios, nombres reales ni números de compra de compradores en el video público — parafrasear siempre en la variante de la marca):
+     · `crudo_edicion` (video crudo propio montado directo con logo, cierre, voz en off y subtítulos, 0 créditos en Flow): aplicá `"fuente": "video"` usando `uso.md` y `planificarCortesCrudo` en `lib/estilos-video.mjs`; las 6 escenas describen los tramos del video propio en off.
+     · `responde_preguntas` (molde `responde-preguntas`): elegí las **2 o 3 preguntas más repetidas** de compradores en `preguntas` (`resumirPreguntasFrecuentes`), armá los 3 guiones de 6 escenas con el avatar respondiendo cada duda con prueba visual y atributos reales de la ficha. Si viene vacío, no inventes dudas: avisá y ofrecé objeciones verificables o cambiar de estilo.
+     · `resena_negativa` (molde `da-vuelta-resena`): tomá la crítica más frecuente de `opiniones` bajas (`resumirCriticaFrecuente`), reconocela **sin negar ni atacar al comprador**, explicá por qué pasa y mostrá en cámara la **solución o alcance real** verificado en la ficha y `uso.md` (sin prometer lo que el producto no hace). Si no hay reseñas negativas legibles, avisá y ofrecé pasar a preguntas frecuentes o estilo clásico.
    - INDICACIONES DEL VENDEDOR: si el pedido trae "indicaciones" (lo que escribió al pedir el clip) o "comentario_ajuste" (lo
      que pidió al tocar «Otros 3»), los 3 guiones las respetan; ninguna regla de arriba se rompe por ellas (si piden algo
      prohibido, como precios, se omite y se dice en el "por_que" del recomendado).

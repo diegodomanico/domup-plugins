@@ -4,6 +4,8 @@
 //   node lib/controles-puros.mjs guiones <dir>
 //   node lib/controles-puros.mjs clip <dir>
 import { fraseEnumera } from './guardia-animacion.mjs';
+import { controlarTextoPublicoSinPii, controlarTonoResenaNegativa, normalizarEstiloVideo } from './estilos-video.mjs';
+export { controlarTextoPublicoSinPii, controlarTonoResenaNegativa, normalizarEstiloVideo };
 import { existsSync, readFileSync, writeFileSync, appendFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -64,14 +66,16 @@ export function arreglarGuionesSolos(dir) {
 export function controlarGuionesForma(dir, pedido) {
   const errores = [];
   arreglarGuionesSolos(dir);
-  const esVideo = pedido?.fuente === 'video';
+  const estiloPedido = normalizarEstiloVideo(pedido?.estilo);
+  const esVideo = pedido?.fuente === 'video' || estiloPedido === 'crudo_edicion';
+  const esSinViral = esVideo || estiloPedido === 'responde_preguntas' || estiloPedido === 'resena_negativa';
   const rutaVirales = join(dir, 'virales.json');
-  const virales = esVideo && !existsSync(rutaVirales) ? [] : leerJson(rutaVirales, errores);
+  const virales = esSinViral && !existsSync(rutaVirales) ? [] : leerJson(rutaVirales, errores);
   const guiones = leerJson(join(dir, 'guiones.json'), errores);
-  if ((!esVideo && !virales) || !guiones) return { ok: false, errores };
+  if ((!esSinViral && !virales) || !guiones) return { ok: false, errores };
   // Si el relevamiento no trajo nada ni con la búsqueda general, alcanza con los moldes de la casa (29-Oct, foco de Grupo Alterna:
   // los guiones estaban bien armados sobre «mision» y «confesionario» y se tiraban por no tener virales).
-  if (!esVideo) {
+  if (!esSinViral) {
     const conMoldes = Array.isArray(guiones) && guiones.length && guiones.every((g) => g.molde && !String(g.molde).startsWith('viral:'));
     // 10-Nov (gabinetes a prueba de vapor de Grupo Alterna 101235c3): el relevamiento trajo 20 videos y ninguno era del producto; los
     // tres guiones salieron sobre moldes de la casa y el control los tiró igual. Con los tres guiones sobre moldes de la casa, los
@@ -100,7 +104,7 @@ export function controlarGuionesForma(dir, pedido) {
   const usados = new Set();
   (guiones || []).forEach((g, i) => {
     const q = `guion ${i + 1}`;
-    const camposOblig = esVideo ? ['id', 'titulo', 'hook', 'escenas', 'personajes'] : ['id', 'titulo', 'hook', 'escenas', 'personajes', 'viral'];
+    const camposOblig = esSinViral ? ['id', 'titulo', 'hook', 'escenas', 'personajes'] : ['id', 'titulo', 'hook', 'escenas', 'personajes', 'viral'];
     for (const k of camposOblig) if (g[k] == null) errores.push(`${q}: falta ${k}`);
     const nEsc = escenasDe(pedido?.cust_id);
     if (!Array.isArray(g.escenas) || g.escenas.length !== nEsc) errores.push(`${q}: ${g.escenas?.length ?? 0} escenas (tienen que ser ${nEsc})`);
@@ -146,8 +150,12 @@ export function controlarGuionesForma(dir, pedido) {
         if (lista) errores.push(`${q} escena ${idxE + 1}: «${frase}» ${lista}`);
       }
     });
-    const texto = [g.titulo, g.hook, ...(g.escenas || []).map((e) => e.texto)].join(' ');
+    const texto = [g.titulo, g.hook, g.cierre, g.gancho?.verbal, g.gancho?.texto, ...(g.escenas || []).map((e) => e.texto)].filter(Boolean).join(' ');
     const m = texto.match(PROHIBIDO); if (m) errores.push(`${q}: dice «${m[0]}» (prohibido en ML)`);
+    for (const pii of controlarTextoPublicoSinPii(texto)) errores.push(`${q}: video público ${pii} (parafrasear sin nicks ni datos de compradores)`);
+    if (estiloPedido === 'resena_negativa' || g.molde === 'da-vuelta-resena') {
+      for (const tonoErr of controlarTonoResenaNegativa(texto)) errores.push(`${q}: ${tonoErr}`);
+    }
     if (g.viral?.url && !urlsVirales.has(g.viral.url)) errores.push(`${q}: el viral no está en virales.json`);
     if (g.viral?.url) { if (usados.has(g.viral.url)) errores.push(`${q}: repite el viral de otro guion`); usados.add(g.viral.url); }
   });
