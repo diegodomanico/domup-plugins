@@ -182274,7 +182274,17 @@ var GEN_BUTTON_SEL = [
   'button[aria-label="Generar"]',
   'flow-generate-icon-button button[type="submit"]'
 ].join(", ");
-var SETTINGS_TRIGGER_SEL = 'button[aria-label="Settings trigger"], button[aria-label*="Settings trigger" i]';
+var SETTINGS_TRIGGER_SEL = [
+  'button[aria-label="Settings trigger"]',
+  'button[aria-label*="Settings trigger" i]',
+  'button[aria-label*="Activador de configuraci\xF3n" i]',
+  'button[aria-label*="Configuraci\xF3n" i]',
+  'button[aria-label*="Ajustes" i]',
+  'button.settings-summary'
+].join(", ");
+var MANUAL_SETTINGS_TEXT_RE = /\b(?:Nano Banana(?:\s+\d+)?|Imagen\s+\d+|Veo(?:\s+\d+)?)\b|\bcrop_(?:16_9|9_16|square|landscape|portrait)\b/i;
+var ASPECT_TRIGGER_SEL = '.cdk-overlay-pane button[aria-label^="Aspect ratio:"], .cdk-overlay-pane button[aria-label*="aspecto" i], .cdk-overlay-pane button[aria-label*="proporci" i], .cdk-overlay-pane button.aspect-ratio-menu-trigger';
+var CREDIT_QUOTE_RE = /(?:Generating will use|Al generar se usar[a\xE1]n?|La generaci[\xF3o]n usar[a\xE1]|Generar usar[a\xE1]|Se usar[a\xE1]n?)\s+\d+\s*(?:credits?|cr[\xE9e]ditos?)/i;
 var FLOW_AGENT_SWITCH_SEL = [
   'button.switch[aria-label="Flow Agent"]',
   'button.switch[aria-label*="Agent" i]',
@@ -182516,10 +182526,29 @@ var FlowUi = class {
   generateButton() {
     return this.page.locator('[data-flowmcp-gen="1"]').first();
   }
-  /** Marca el botón de generar. En modo manual (allowAgentComposer=false) exige que el compositor tenga controles manuales y no esté en Flow Agent. */
+  /** Devuelve true si el botón del compositor corresponde al disparador manual de modelo/ajustes (ES/EN o por ícono crop_/modelo). */
+  async findComposerSettingsTrigger(compLocator) {
+    const root = compLocator ?? this.page;
+    const byAttr = root.locator('[data-flowmcp-settings="1"]').first();
+    if (await byAttr.isVisible().catch(() => false))
+      return byAttr;
+    const bySel = root.locator(SETTINGS_TRIGGER_SEL).first();
+    if (await bySel.isVisible().catch(() => false))
+      return bySel;
+    const byModelOrCrop = root.locator('button:not([role="switch"]):not(.switch), [role="button"]:not([role="switch"])').filter({ hasText: MANUAL_SETTINGS_TEXT_RE }).first();
+    if (await byModelOrCrop.isVisible().catch(() => false))
+      return byModelOrCrop;
+    return bySel;
+  }
+  async hasComposerSettingsTrigger(compLocator) {
+    const loc = await this.findComposerSettingsTrigger(compLocator);
+    return loc.isVisible().catch(() => false);
+  }
+  /** Marca el botón de generar. En modo manual (allowAgentComposer=false) exige controles manuales (independiente del idioma) y que no esté activo Flow Agent. */
   async tagGenerateButton(allowAgentComposer = false) {
     return this.page.evaluate(([genSel, agentSel, settingsSel, swSel, allowAgent]) => {
       document.querySelectorAll("[data-flowmcp-gen]").forEach((e) => e.removeAttribute("data-flowmcp-gen"));
+      document.querySelectorAll("[data-flowmcp-settings]").forEach((e) => e.removeAttribute("data-flowmcp-settings"));
       const vis = (e) => {
         if (!e)
           return false;
@@ -182536,6 +182565,27 @@ var FlowUi = class {
         const txt = (el.innerText || "").trim();
         return el.classList.contains("checked") || el.getAttribute("aria-checked") === "true" || /^spark$/i.test(txt);
       };
+      const isAgentSwitchExplicitOff = (el) => {
+        if (!el || !vis(el) || isAgentSwitchOn(el))
+          return false;
+        const txt = (el.innerText || "").trim();
+        return /\bspark_off\b/i.test(txt) || el.getAttribute("aria-checked") === "false";
+      };
+      const settingsTextRe = /\b(?:Nano Banana(?:\s+\d+)?|Imagen\s+\d+|Veo(?:\s+\d+)?)\b|\bcrop_(?:16_9|9_16|square|landscape|portrait)\b/i;
+      const isManualSettingsBtn = (el) => {
+        if (!vis(el) || el.closest(agentSel))
+          return false;
+        if (el.matches(genSel) || el.matches(swSel) || el.matches('[role="switch"], button.switch'))
+          return false;
+        if (el.matches(settingsSel))
+          return true;
+        const txt = (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+        const aria = (el.getAttribute("aria-label") || "").trim();
+        if (/\bspark(_off)?\b/i.test(txt))
+          return false;
+        return settingsTextRe.test(txt) || settingsTextRe.test(aria) || /\b(?:settings trigger|activador de configuraci[oó]n|aspect ratio|relaci[oó]n de aspecto)\b/i.test(aria);
+      };
+      let matchedSettings = null;
       const b = [...document.querySelectorAll(genSel)].find((e) => {
         if (!vis(e) || e.closest(agentSel))
           return false;
@@ -182546,14 +182596,20 @@ var FlowUi = class {
           comp = comp.parentElement;
         if (!comp)
           return false;
-        const sw = comp.querySelector(swSel);
+        const sw = comp.querySelector(swSel) || [...comp.querySelectorAll('button, [role="switch"]')].find((el) => vis(el) && /\bspark(_off)?\b/i.test((el.innerText || "").trim()));
         if (isAgentSwitchOn(sw))
           return false;
-        const hasSettingsTrigger = [...comp.querySelectorAll(settingsSel)].some(vis);
-        return hasSettingsTrigger;
+        const settingsBtn = [...comp.querySelectorAll('button, [role="button"]')].find(isManualSettingsBtn) ?? null;
+        if (settingsBtn) {
+          matchedSettings = settingsBtn;
+          return true;
+        }
+        return isAgentSwitchExplicitOff(sw);
       });
       if (b)
         b.setAttribute("data-flowmcp-gen", "1");
+      if (matchedSettings)
+        matchedSettings.setAttribute("data-flowmcp-settings", "1");
       return !!b;
     }, [GEN_BUTTON_SEL, AGENT_PANEL_SEL, SETTINGS_TRIGGER_SEL, FLOW_AGENT_SWITCH_SEL, allowAgentComposer]).catch(() => false);
   }
@@ -182602,10 +182658,28 @@ var FlowUi = class {
       return out.slice(0, 30);
     }).catch(() => []);
   }
+  async listComposerButtonDetails() {
+    return this.page.evaluate(() => {
+      const vis = (e) => {
+        const h = e;
+        const r = h.getBoundingClientRect();
+        const st = window.getComputedStyle(h);
+        return !!(h.offsetParent && r.width > 0 && r.height > 0 && st.visibility !== "hidden" && st.display !== "none");
+      };
+      const comp = document.querySelector("[data-flowmcp-composer]");
+      const minY = window.innerHeight * 0.35;
+      const btns = [...document.querySelectorAll('button, [role="button"], [role="tab"], [role="switch"], mat-button-toggle button')].filter((e) => vis(e) && (comp && comp.contains(e) || e.getBoundingClientRect().top >= minY));
+      return btns.slice(0, 25).map((b) => ({
+        text: (b.innerText || b.textContent || "").trim().replace(/\s+/g, " ") || null,
+        aria_label: (b.getAttribute("aria-label") || "").trim() || null,
+        role: (b.getAttribute("role") || "").trim() || null
+      }));
+    }).catch(() => []);
+  }
   // ------------------------------------------------------------------ PARCHE 13: modo manual frente al panel del agente
   /** true si Flow muestra la pantalla o modo del agente (panel lateral o Flow Agent activo en barra compacta). */
   async agentLayoutShown() {
-    return this.page.evaluate(([agentSel, swSel, settingsSel]) => {
+    return this.page.evaluate(([agentSel, swSel, settingsSel, genSel]) => {
       const vis = (e) => {
         if (!e)
           return false;
@@ -182616,24 +182690,41 @@ var FlowUi = class {
       };
       if ([...document.querySelectorAll(agentSel)].some(vis))
         return true;
-      for (const sw of document.querySelectorAll(swSel)) {
+      const switches = [...new Set([
+        ...document.querySelectorAll(swSel),
+        ...[...document.querySelectorAll('button, [role="switch"]')].filter((el) => /\bspark(_off)?\b/i.test((el.innerText || "").trim()))
+      ])];
+      let hasExplicitOffSwitch = false;
+      for (const sw of switches) {
         if (!vis(sw))
           continue;
         const txt = (sw.innerText || "").trim();
         if (sw.classList.contains("checked") || sw.getAttribute("aria-checked") === "true" || /^spark$/i.test(txt))
           return true;
+        if (/\bspark_off\b/i.test(txt) || sw.getAttribute("aria-checked") === "false")
+          hasExplicitOffSwitch = true;
       }
-      const hasSettingsTrig = [...document.querySelectorAll(settingsSel)].some(vis);
+      const settingsTextRe = /\b(?:Nano Banana(?:\s+\d+)?|Imagen\s+\d+|Veo(?:\s+\d+)?)\b|\bcrop_(?:16_9|9_16|square|landscape|portrait)\b/i;
+      const hasLangSettings = [...document.querySelectorAll('button, [role="button"]')].some((b) => {
+        if (!vis(b) || b.closest(agentSel) || b.matches(genSel) || b.matches(swSel) || b.matches('[role="switch"], button.switch'))
+          return false;
+        if (b.matches(settingsSel))
+          return true;
+        const txt = (b.innerText || b.textContent || "").replace(/\s+/g, " ").trim();
+        const aria = (b.getAttribute("aria-label") || "").trim();
+        return !/\bspark(_off)?\b/i.test(txt) && (settingsTextRe.test(txt) || settingsTextRe.test(aria));
+      });
+      const hasSettingsTrig = hasLangSettings || hasExplicitOffSwitch;
       if (!hasSettingsTrig && document.querySelector(".prompt-box-container.is-hidden, .prompt-box-container.is-agent-centric"))
         return true;
       if (!hasSettingsTrig && [...document.querySelectorAll('button[aria-label="Use side panel"], button[aria-label="Agent settings"]')].some(vis))
         return true;
       return !hasSettingsTrig && [...document.querySelectorAll("body *")].some((e) => vis(e) && e.children.length === 0 && /^(What would you like to create\?|¿Qué te gustaría crear\?|Describe your goal)$/i.test((e.innerText || "").trim()));
-    }, [AGENT_PANEL_SEL, FLOW_AGENT_SWITCH_SEL, SETTINGS_TRIGGER_SEL]).catch(() => false);
+    }, [AGENT_PANEL_SEL, FLOW_AGENT_SWITCH_SEL, SETTINGS_TRIGGER_SEL, GEN_BUTTON_SEL]).catch(() => false);
   }
   /** true si la pantalla tiene al menos un compositor manual visible o un interruptor para volver a manual. */
   async hasManualControl() {
-    return this.page.evaluate(([swSel, settingsSel]) => {
+    return this.page.evaluate(([swSel, settingsSel, genSel, agentSel]) => {
       const vis = (e) => {
         if (!e)
           return false;
@@ -182642,8 +182733,19 @@ var FlowUi = class {
         const st = window.getComputedStyle(h);
         return r.width > 0 && r.height > 0 && st.visibility !== "hidden" && st.display !== "none";
       };
-      return [...document.querySelectorAll(settingsSel)].some(vis) || [...document.querySelectorAll(swSel)].some(vis);
-    }, [FLOW_AGENT_SWITCH_SEL, SETTINGS_TRIGGER_SEL]).catch(() => false);
+      const settingsTextRe = /\b(?:Nano Banana(?:\s+\d+)?|Imagen\s+\d+|Veo(?:\s+\d+)?)\b|\bcrop_(?:16_9|9_16|square|landscape|portrait)\b/i;
+      const hasSettingsBtn = [...document.querySelectorAll('button, [role="button"]')].some((b) => {
+        if (!vis(b) || b.closest(agentSel) || b.matches(genSel) || b.matches('[role="switch"], button.switch'))
+          return false;
+        if (b.matches(settingsSel))
+          return true;
+        const txt = (b.innerText || b.textContent || "").replace(/\s+/g, " ").trim();
+        const aria = (b.getAttribute("aria-label") || "").trim();
+        return !/\bspark(_off)?\b/i.test(txt) && (settingsTextRe.test(txt) || settingsTextRe.test(aria));
+      });
+      const hasSparkBtn = [...document.querySelectorAll('button, [role="switch"]')].some((b) => vis(b) && /\bspark(_off)?\b/i.test((b.innerText || "").trim()));
+      return hasSettingsBtn || hasSparkBtn || [...document.querySelectorAll(swSel)].some(vis);
+    }, [FLOW_AGENT_SWITCH_SEL, SETTINGS_TRIGGER_SEL, GEN_BUTTON_SEL, AGENT_PANEL_SEL]).catch(() => false);
   }
   /** Espera hasta timeoutMs a que aparezca el compositor manual ('manual') o la pantalla del agente ('agent'). */
   async waitLayout(timeoutMs) {
@@ -182866,7 +182968,9 @@ var FlowUi = class {
   }
   // ------------------------------------------------------------------ settings menu
   menuOpen() {
-    return this.page.getByText(/Generating will use \d+ credits?/).first();
+    return this.page.locator(".cdk-overlay-pane").filter({
+      hasText: /(?:Generating will use|Al generar se usar[aá]n?|La generaci[oó]n usar[aá]|Generar usar[aá]|Se usar[aá]n?)\s+\d+\s*(?:credits?|cr[eé]ditos?)|(?:^|\s)image\s*(?:Image|Imagen|Im[aá]genes)(?:\s|$)/i
+    }).first();
   }
   async dismissChangelogModal() {
     const dlgBtn = this.page.locator(".cdk-overlay-container .change-log-modal-actions button, .cdk-overlay-container mat-dialog-actions button").first();
@@ -182881,7 +182985,8 @@ var FlowUi = class {
       return;
     await this.dismissChangelogModal();
     const c = await this.tagComposer();
-    await c.locator('button[aria-label="Settings trigger"]').click();
+    const trig = await this.findComposerSettingsTrigger(c);
+    await trig.click();
     await this.menuOpen().waitFor({ state: "visible", timeout: 5e3 }).catch(() => {
     });
   }
@@ -182889,7 +182994,8 @@ var FlowUi = class {
     if (!await this.menuOpen().isVisible().catch(() => false))
       return;
     const c = await this.tagComposer();
-    await c.locator('button[aria-label="Settings trigger"]').click();
+    const trig = await this.findComposerSettingsTrigger(c);
+    await trig.click();
     await this.menuOpen().waitFor({ state: "hidden", timeout: 5e3 }).catch(() => {
     });
   }
@@ -182929,17 +183035,18 @@ var FlowUi = class {
   }
   async readQuote() {
     const t = await this.menuOpen().textContent().catch(() => null);
-    const m = t?.match(/Generating will use (\d+)/);
+    const m = t?.match(/(?:Generating will use|Al generar se usar[aá]n?|La generaci[oó]n usar[aá]|Generar usar[aá]|Se usar[aá]n?)\s+(\d+)\s*(?:credits?|cr[eé]ditos?)/i) ?? t?.match(/(\d+)\s*(?:credits?|cr[eé]ditos?)/i);
     return m ? Number(m[1]) : void 0;
   }
   async isManualMode() {
     if (await this.agentLayoutShown())
       return false;
-    const trig = this.page.locator('[data-flowmcp-composer] button[aria-label="Settings trigger"], button[aria-label="Settings trigger"]').first();
-    if (await trig.isVisible().catch(() => false))
+    const comp = this.page.locator("[data-flowmcp-composer]").first();
+    const compVisible = await comp.isVisible().catch(() => false);
+    if (await this.hasComposerSettingsTrigger(compVisible ? comp : this.page))
       return true;
     await this.openSettings();
-    const manual = await this.page.evaluate(() => /image\s*Image[\s\S]*videocam\s*Video/.test([...document.querySelectorAll("body *")].map((e) => e.innerText || "").find((t) => /Generating will use/.test(t) && t.length < 600) ?? ""));
+    const manual = await this.page.evaluate(() => /image\s*(?:Image|Imagen|Im[aá]genes)[\s\S]*videocam\s*V[ií]deo/i.test([...document.querySelectorAll("body *")].map((e) => e.innerText || "").find((t) => /(?:Generating will use|Al generar se usar|Se usar)/i.test(t) && t.length < 600) ?? ""));
     await this.closeSettings();
     return manual;
   }
@@ -182952,6 +183059,7 @@ var FlowUi = class {
         c.locator("button", { hasText: /\bAgent\b|\bAgente\b/i }),
         c.locator('[role="switch"], [role="tab"], [role="button"]', { hasText: /\bAgent\b|\bAgente\b/i }),
         c.locator("button.switch").filter({ hasText: /^\s*spark(_off)?\s*$/i }),
+        c.locator("button, [role='switch']").filter({ hasText: /\bspark(_off)?\b/i }),
         this.page.locator(`${FLOW_AGENT_SWITCH_SEL}:visible`),
         this.page.locator('button[aria-label*="Agent" i]:visible, button[aria-label*="Agente" i]:visible'),
         this.page.locator('button:visible, [role="switch"]:visible, [role="tab"]:visible').filter({ hasText: /\bAgent\b|\bAgente\b/i })
@@ -182966,7 +183074,7 @@ var FlowUi = class {
       return null;
     };
     const c0 = await this.tagComposer(true);
-    const hasTrig0 = await c0.locator('button[aria-label="Settings trigger"]').isVisible().catch(() => false);
+    const hasTrig0 = await this.tagGenerateButton(false) || await this.hasComposerSettingsTrigger(c0);
     if (!hasTrig0) {
       if (want === "agent")
         return;
@@ -182977,7 +183085,7 @@ var FlowUi = class {
       await this.page.waitForTimeout(1500);
       await this.throwIfRecaptcha();
       const c1 = await this.tagComposer(true);
-      if (!await c1.locator('button[aria-label="Settings trigger"]').isVisible().catch(() => false)) {
+      if (!await this.tagGenerateButton(false) && !await this.hasComposerSettingsTrigger(c1)) {
         const build2 = await this.getFlowBuild();
         const botones2 = await this.listComposerButtonTexts();
         throw new UiError(`Flow qued\xF3 en modo agente en este proyecto y el clic en Agent no devolvi\xF3 el modo manual${build2 ? ` (build: ${build2})` : ""}. Reintent\xE1 en modo manual (o cerr\xE1 y reabr\xED Flow); solo las escenas con chicos van por el agente. Botones visibles cerca del compositor: ${botones2.length ? botones2.map((b) => JSON.stringify(b)).join(", ") : "(ninguno)"}`);
@@ -182995,7 +183103,7 @@ var FlowUi = class {
         });
       await this.page.waitForTimeout(1200);
       await this.throwIfRecaptcha();
-      if (want === "agent" && !await c.locator('button[aria-label="Settings trigger"]').isVisible().catch(() => false))
+      if (want === "agent" && !await this.hasComposerSettingsTrigger(c))
         return;
     }
     const build = await this.getFlowBuild();
@@ -183038,7 +183146,7 @@ var FlowUi = class {
       }
       const btnEls = roots.flatMap((r) => [...r.querySelectorAll("button, [role=radio], [role=tab]")]).filter(vis);
       for (const el of btnEls) {
-        if (el.matches('button[aria-label^="Aspect ratio:"], button.aspect-ratio-menu-trigger'))
+        if (el.matches('button[aria-label^="Aspect ratio:"], button[aria-label*="aspecto" i], button[aria-label*="proporci" i], button.aspect-ratio-menu-trigger'))
           continue;
         const txt = norm(el.innerText || el.textContent || "");
         const aria = norm(el.getAttribute("aria-label") || "");
@@ -183075,11 +183183,11 @@ var FlowUi = class {
       const candidates = roots.flatMap((r) => [...r.querySelectorAll("button, [role=radio], [role=tab], [role=option], [role=menuitem], mat-option")]).filter((e) => {
         if (!vis(e))
           return false;
-        if (e.matches('button[aria-label^="Aspect ratio:"], button.aspect-ratio-menu-trigger'))
+        if (e.matches('button[aria-label^="Aspect ratio:"], button[aria-label*="aspecto" i], button[aria-label*="proporci" i], button.aspect-ratio-menu-trigger'))
           return false;
         const txt = norm(e.innerText || e.textContent || "");
         const aria = norm(e.getAttribute("aria-label") || "");
-        if (txt.length > 80 || /Generating will use/i.test(txt))
+        if (txt.length > 80 || /(?:Generating will use|Al generar se usar|Se usar)/i.test(txt))
           return false;
         return Boolean(exactIconRe && exactIconRe.test(txt) || prefixRe.test(txt) || looseRe.test(txt) || looseRe.test(aria));
       }).sort((x, y) => norm(x.innerText || x.textContent || "").length - norm(y.innerText || y.textContent || "").length);
@@ -183098,7 +183206,7 @@ var FlowUi = class {
     if (await this.clickAspectOption(aspect, false)) {
       return { ok: true };
     }
-    const arTrig = this.page.locator('.cdk-overlay-pane button[aria-label^="Aspect ratio:"], .cdk-overlay-pane button.aspect-ratio-menu-trigger').first();
+    const arTrig = this.page.locator(ASPECT_TRIGGER_SEL).first();
     const hasTrigger = await arTrig.isVisible().catch(() => false);
     const inlineOpts = await this.listVisibleAspectOptions();
     if (!hasTrigger) {
@@ -183147,8 +183255,8 @@ var FlowUi = class {
     }
   }
   async readModelDropdownTrigger() {
-    const modelTrigByAria = this.page.locator('.cdk-overlay-pane button[aria-label="Select model family"]').first();
-    return await modelTrigByAria.isVisible().catch(() => false) ? modelTrigByAria : this.page.locator('.cdk-overlay-pane button:not(.aspect-ratio-menu-trigger):not([aria-label^="Aspect ratio:"])').filter({ hasText: /arrow_drop_down/ }).first();
+    const modelTrigByAria = this.page.locator('.cdk-overlay-pane button[aria-label="Select model family"], .cdk-overlay-pane button[aria-label*="model family" i], .cdk-overlay-pane button[aria-label*="familia de modelo" i], .cdk-overlay-pane button[aria-label*="Seleccionar modelo" i]').first();
+    return await modelTrigByAria.isVisible().catch(() => false) ? modelTrigByAria : this.page.locator('.cdk-overlay-pane button:not(.aspect-ratio-menu-trigger):not([aria-label^="Aspect ratio:"]):not([aria-label*="aspecto" i]):not([aria-label*="proporci" i])').filter({ hasText: /arrow_drop_down/ }).first();
   }
   async readCurrentVideoPaneCapabilities() {
     const raw = await this.page.evaluate(() => {
@@ -183160,7 +183268,7 @@ var FlowUi = class {
         return st.display !== "none" && st.visibility !== "hidden" && Number(st.opacity) !== 0 && r.width > 0 && r.height > 0;
       };
       const panes = [...document.querySelectorAll(".cdk-overlay-pane")].filter(vis);
-      const pane = panes.find((p) => /Generating will use/.test(p.textContent || "")) ?? panes[panes.length - 1];
+      const pane = panes.find((p) => /(?:Generating will use|Al generar se usar|Se usar)/i.test(p.textContent || "")) ?? panes[panes.length - 1];
       if (!pane)
         return null;
       const radios = [...pane.querySelectorAll('button[role="radio"]')];
@@ -183218,7 +183326,7 @@ var FlowUi = class {
   }
   async readSliderDurationText() {
     const info = await this.page.evaluate(() => {
-      const pane = [...document.querySelectorAll(".cdk-overlay-pane")].find((p) => /Generating will use/.test(p.textContent || "")) ?? document;
+      const pane = [...document.querySelectorAll(".cdk-overlay-pane")].find((p) => /(?:Generating will use|Al generar se usar|Se usar)/i.test(p.textContent || "")) ?? document;
       const valEl = pane.querySelector(".duration-slider-value");
       const secEl = pane.querySelector(".duration-slider-section");
       const raw = (valEl?.textContent || secEl?.textContent || "").replace(/\s+/g, " ").trim();
@@ -183250,7 +183358,7 @@ var FlowUi = class {
   /** Inspect all image models visible in Flow's Image settings dropdown along with credit cost. */
   async listImageModels() {
     await this.openSettings();
-    await this.clickText("^image Image$", "image");
+    await this.clickText("^image (?:Image|Imagen|Im[aá]genes)$", "image");
     await this.page.waitForTimeout(350);
     const trig = await this.readModelDropdownTrigger();
     const currentRaw = await trig.innerText().catch(() => "") || "";
@@ -183305,9 +183413,9 @@ var FlowUi = class {
   }
   async configureOnce(s) {
     await this.openSettings();
-    await this.clickText(s.kind === "image" ? "^image Image$" : "^videocam Video$", s.kind);
+    await this.clickText(s.kind === "image" ? "^image (?:Image|Imagen|Im[aá]genes)$" : "^videocam V[ií]deo$", s.kind);
     if (s.kind === "video")
-      await this.clickText(s.input === "frames" ? "^crop_free Frames$" : "^chrome_extension Ingredients$", s.input ?? "ingredients");
+      await this.clickText(s.input === "frames" ? "^crop_free (?:Frames|Fotogramas|Cuadros)$" : "^chrome_extension (?:Ingredients|Ingredientes)$", s.input ?? "ingredients");
     if (s.aspect) {
       let aspectRes = await this.selectAspectOnce(s.aspect);
       if (!aspectRes.ok) {
@@ -183644,7 +183752,7 @@ var FlowUi = class {
       const comp = document.querySelector("[data-flowmcp-composer]");
       const ed = comp?.querySelector("[contenteditable=true]");
       const promptLen = (ed?.innerText || "").trim().length;
-      const summary = (comp?.querySelector('.settings-summary, button[aria-label="Settings trigger"]')?.textContent || "").replace(/\s+/g, " ").trim();
+      const summary = (comp?.querySelector('[data-flowmcp-settings="1"], .settings-summary, button[aria-label="Settings trigger"]')?.textContent || "").replace(/\s+/g, " ").trim();
       const hasFramesBar = !!comp?.querySelector("flow-ingredient-bar .frame-trigger");
       const frameChips = [...comp?.querySelectorAll("flow-ingredient-bar .frame-trigger flow-image-ingredient-chip") ?? []].length;
       const ingChips = [...comp?.querySelectorAll("flow-ingredient-chip") ?? []].filter((e) => e.offsetParent !== null).length;
@@ -183854,7 +183962,7 @@ var FlowUi = class {
       throw new UiError(`${MANUAL_LAYOUT_ERROR} (no hay bot\xF3n para enviar al agente).`);
     return this.waitAgentTurnResult(() => this.generateButton().click(), timeoutMs);
   }
-  /** Verificación en frío (0 créditos): abre Settings trigger y valida modo manual y controles sin generar nada. */
+  /** Verificación en frío (0 créditos): abre el panel de ajustes y valida modo manual y controles sin generar nada (EN/ES). */
   async doctorCheck() {
     await this.dismissFlowAnnouncements();
     const ann = this.lastAnnouncement;
@@ -183862,15 +183970,20 @@ var FlowUi = class {
     const flow_build = await this.getFlowBuild();
     const layout = await this.waitLayout(5e3);
     const c = await this.tagComposer(false);
-    const settings_trigger = await c.locator(SETTINGS_TRIGGER_SEL).first().isVisible().catch(() => false);
-    const swLoc = c.locator(FLOW_AGENT_SWITCH_SEL).first();
+    const settings_trigger = await this.hasComposerSettingsTrigger(c);
+    const composer_controls_debug = await this.listComposerButtonDetails();
+    const swLoc = c.locator(`${FLOW_AGENT_SWITCH_SEL}, button:has-text("spark_off"), button:has-text("spark")`).first();
     const flow_agent_switch = await swLoc.isVisible().catch(() => false) ? (await swLoc.innerText().catch(() => "") || "").trim() || "visible" : null;
     await this.openSettings();
-    const image_tab = await this.page.locator(".cdk-overlay-pane button").filter({ hasText: /^\s*image\s*Image\s*$/i }).count().catch(() => 0) > 0;
-    const video_tab = await this.page.locator(".cdk-overlay-pane button").filter({ hasText: /^\s*videocam\s*Video\s*$/i }).count().catch(() => 0) > 0;
-    const arTrig = this.page.locator('.cdk-overlay-pane button[aria-label^="Aspect ratio:"], .cdk-overlay-pane button.aspect-ratio-menu-trigger').first();
+    const image_tab = await this.page.locator(".cdk-overlay-pane button").filter({ hasText: /^\s*image\s*(?:Image|Imagen|Im[aá]genes)\s*$/i }).count().catch(() => 0) > 0;
+    const video_tab = await this.page.locator(".cdk-overlay-pane button").filter({ hasText: /^\s*videocam\s*V[ií]deo\s*$/i }).count().catch(() => 0) > 0;
+    let arTrig = this.page.locator(ASPECT_TRIGGER_SEL).first();
+    let hasArTrig = await arTrig.isVisible().catch(() => false);
+    if (!hasArTrig) {
+      arTrig = this.page.locator(".cdk-overlay-pane button").filter({ hasText: /crop_(?:16_9|9_16|square|landscape|portrait)[\s\S]*arrow_drop_down/i }).first();
+      hasArTrig = await arTrig.isVisible().catch(() => false);
+    }
     let aspect_ratio = null;
-    const hasArTrig = await arTrig.isVisible().catch(() => false);
     if (hasArTrig) {
       aspect_ratio = (await arTrig.getAttribute("aria-label").catch(() => "") || await arTrig.innerText().catch(() => "")).trim();
     } else {
@@ -183878,7 +183991,7 @@ var FlowUi = class {
       if (inline916 > 0)
         aspect_ratio = "inline:9:16";
     }
-    const modelTrig = this.page.locator('.cdk-overlay-pane button[aria-label="Select model family"]').first();
+    const modelTrig = await this.readModelDropdownTrigger();
     const model_family = await modelTrig.isVisible().catch(() => false) ? (await modelTrig.innerText().catch(() => "") || "").replace(/\s+/g, " ").trim() : null;
     const credit_quote_sample = await this.readQuote();
     let opciones_proporcion = [];
@@ -183908,7 +184021,8 @@ var FlowUi = class {
         video_tab,
         aspect_ratio,
         model_family,
-        generate_button: await this.tagGenerateButton(false)
+        generate_button: await this.tagGenerateButton(false),
+        composer_controls_debug
       },
       credit_quote_sample
     };
