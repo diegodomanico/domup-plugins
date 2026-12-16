@@ -1,0 +1,23 @@
+{
+  "modo": "aprendizaje_jugalo_cero_gasto",
+  "tienda_ejemplo": "Tienda Demo Andes",
+  "item_ejemplo": {
+    "id": "DEMO-001",
+    "titulo": "Mate térmico de acero inoxidable 500 ml con tapa",
+    "medidas_cm": { "alto": 12, "ancho": 9, "largo": 9 },
+    "atributos_reales": ["Acero doble pared", "Mantiene temperatura fría o caliente", "Incluye tapa hermética"]
+  },
+  "candidatas_simuladas": [
+    { "id": "DEMO-001", "titulo": "Mate térmico 500 ml", "ventas_30d": 42, "visitas_30d": 1280, "recomendada": true },
+    { "id": "DEMO-002", "titulo": "Bombilla de repuesto", "ventas_30d": 0, "visitas_30d": 95, "recomendada": false }
+  ],
+  "elenco_ejemplo": [
+    { "slot": "sofi", "nombre": "Sofi", "tiene_hoja": true, "tiene_voz": true },
+    { "slot": "marco", "nombre": "Marco", "tiene_hoja": false, "tiene_voz": true }
+  ],
+  "locaciones_ejemplo": [
+    { "id": "loc-cocina-demo", "nombre": "Cocina luminosa" },
+    { "id": "loc-escritorio-demo", "nombre": "Escritorio de trabajo" }
+  ],
+  "url_tablero_oficial": "https://domup.app/?view=clips&jugar=1"
+}

@@ -9,6 +9,8 @@ description: Arma un clip de MercadoLibre de punta a punta con el método de la 
 
 Replicá la fábrica de DomUP tal cual corre en producción. Nada se simplifica: 6 escenas de 2 a 3 s (clip de 12 a 18 s sin carátula ni cierre), 3 fotos del producto, hoja de personaje, placas de locación, revisores en cada paso y montaje con carátula, logo a mitad del clip y cierre de marca. La única diferencia con la fábrica es que acá todo corre en la cuenta del vendedor y Flow se maneja desde su Chrome.
 
+> **¿Querés practicar antes sin gastar créditos?** Usá **`jugalo`** («jugalo», «modo aprendizaje» o «quiero aprender la fábrica») o abrí **`https://domup.app/?view=clips&jugar=1`**: recorrés los pasos con datos de ejemplo sin tocar Flow ni tus publicaciones.
+
 ⛔ **ElevenLabs, solo voces** (Diego, 24-Nov). El conector `elevenlabs` también puede generar imágenes y video, pero en la fábrica se usa SOLO para las voces: las imágenes y los videos salen de Google Flow. Si el vendedor pide imágenes o video con ElevenLabs, primero aclarale que eso gasta SUS créditos de ElevenLabs (los mismos de las voces) y esperá su sí explícito antes de generar nada.
 
 ## Paso 0 · Chequeo único de «cocina lista» (antes de gastar una moneda)
