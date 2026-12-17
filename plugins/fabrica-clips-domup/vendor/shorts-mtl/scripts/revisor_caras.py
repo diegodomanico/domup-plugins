@@ -26,6 +26,64 @@ UMBRAL_IDENTIDAD_SEGURA = 0.78
 # Caras de perfil o chicas no se juzgan (la similitud cae por la pose, no por la identidad): se listan para revisar a ojo.
 YAW_MAX, OJOS_MIN_PX = 0.40, 35
 
+FUENTES_POR_SISTEMA = {
+    'win32': (
+        'C:/Windows/Fonts/arialbd.ttf',
+        'C:/Windows/Fonts/arial.ttf',
+        'C:/Windows/Fonts/segoeui.ttf',
+    ),
+    'darwin': (
+        '/System/Library/Fonts/Supplemental/Arial Bold.ttf',
+        '/Library/Fonts/Arial Bold.ttf',
+        '/System/Library/Fonts/Supplemental/Arial.ttf',
+        '/System/Library/Fonts/Helvetica.ttc',
+        '/System/Library/Fonts/HelveticaNeue.ttc',
+    ),
+    'linux': (
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+        '/usr/share/fonts/TTF/DejaVuSans-Bold.ttf',
+        '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
+        '/usr/share/fonts/truetype/freefont/FreeSansBold.ttf',
+    ),
+}
+
+def _normalizar_sistema(sistema):
+    s = (sistema or sys.platform or '').lower()
+    if s.startswith('win'):
+        return 'win32'
+    if s == 'darwin' or 'mac' in s:
+        return 'darwin'
+    return 'linux'
+
+def candidatos_fuente_por_sistema(sistema=None):
+    plat = _normalizar_sistema(sistema)
+    rutas = list(FUENTES_POR_SISTEMA[plat])
+    if plat == 'win32':
+        windir = os.environ.get('WINDIR', 'C:/Windows').replace('\\', '/')
+        extra = f'{windir}/Fonts/arialbd.ttf'
+        if extra not in rutas:
+            rutas.insert(0, extra)
+    return rutas
+
+def elegir_fuente(tamano=15, sistema=None, existe_fn=None, truetype_fn=None, default_fn=None):
+    """Elige fuente legible por sistema operativo con respaldo seguro a ImageFont.load_default()."""
+    existe = existe_fn or os.path.exists
+    cargar_ttf = truetype_fn or ImageFont.truetype
+    cargar_def = default_fn or ImageFont.load_default
+    plat = _normalizar_sistema(sistema)
+    for ruta in candidatos_fuente_por_sistema(plat):
+        if existe(ruta):
+            try:
+                return cargar_ttf(ruta, tamano)
+            except (OSError, IOError):
+                continue
+    print(f'· aviso: sin fuente TrueType del sistema para {plat}; usando fuente por defecto de PIL')
+    try:
+        return cargar_def(size=tamano)
+    except TypeError:
+        return cargar_def()
+
 def detectar(det, img, todas=False):
     det.setInputSize((img.shape[1], img.shape[0]))
     _, fs = det.detect(img)
@@ -132,7 +190,7 @@ def main(retrato, salida, paneles):
         print(f"{'OK' if ok else '✗ '} {n}: {txt}")
         filas.append((n, im, f, txt, ok))
     T = 260; hoja = Image.new('RGB', (T * len(filas), T + 60), 'white'); d = ImageDraw.Draw(hoja)
-    fn = ImageFont.truetype('C:/Windows/Fonts/arialbd.ttf', 15)
+    fn = elegir_fuente(15)
     for i, (n, im, f, txt, ok) in enumerate(filas):
         x, y, w, h = [int(v) for v in f[:4]]; pad = int(w * 0.3)
         c = im[max(0, y - pad):y + h + pad, max(0, x - pad):x + w + pad]
