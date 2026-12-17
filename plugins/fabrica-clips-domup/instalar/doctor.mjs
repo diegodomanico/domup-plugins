@@ -443,18 +443,153 @@ export function detectarInstalacionPlugin(opts = {}) {
   return 'desconocida';
 }
 
+export const PASOS_QUE_CUESTAN_CREDITOS = new Set([
+  'storyboard',
+  'animacion',
+  'storyboard-flow',
+  'animacion-flow',
+]);
+const VERSION_CACHE_TTL_MS = 15 * 60 * 1000;
+const GRACIA_PUBLICADA_MS = 24 * 60 * 60 * 1000;
+
+export function normalizarPasoDoctor(paso) {
+  if (typeof paso !== 'string') return null;
+  const limpio = paso.trim().toLowerCase().replaceAll('_', '-');
+  return limpio || null;
+}
+
+export function esPasoQueCuestaCreditos(paso) {
+  const p = normalizarPasoDoctor(paso);
+  return Boolean(p && PASOS_QUE_CUESTAN_CREDITOS.has(p));
+}
+
+export function parsearPublicadaMs(publicada, publicadaAt = null) {
+  if (typeof publicadaAt === 'string' && publicadaAt.trim()) {
+    const t = Date.parse(publicadaAt.trim());
+    if (Number.isFinite(t)) return t;
+  }
+  if (typeof publicada !== 'string') return null;
+  const m = /^1\.(\d{2})(\d{2})(\d{2})\.(\d+)$/.exec(publicada.trim());
+  if (!m) return null;
+  const yy = 2000 + Number(m[1]);
+  const mm = Number(m[2]);
+  const dd = Number(m[3]);
+  const rawMin = Number(m[4]);
+  if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return null;
+  const mins =
+    rawMin >= 1440 && rawMin <= 2359 && rawMin % 100 < 60
+      ? Math.floor(rawMin / 100) * 60 + (rawMin % 100)
+      : rawMin;
+  return Date.UTC(yy, mm - 1, dd) + mins * 60_000;
+}
+
 export function construirMensajeActualizarPlugin(instalacionTipo, verInfo = null) {
+  const localVer =
+    typeof verInfo?.local_version === 'string' && verInfo.local_version.trim()
+      ? verInfo.local_version.trim()
+      : typeof verInfo?.plugin_version === 'string' && verInfo.plugin_version.trim()
+      ? verInfo.plugin_version.trim()
+      : null;
+  const pubVer = typeof verInfo?.publicada === 'string' && verInfo.publicada.trim() ? verInfo.publicada.trim() : null;
+  const avisoVersion =
+    localVer && pubVer && localVer !== pubVer
+      ? ` (instalada v${localVer} → publicada v${pubVer})`
+      : pubVer
+      ? ` (publicada v${pubVer})`
+      : '';
   const avisoGracia =
     verInfo?.en_gracia && verInfo?.fecha_bloqueo
       ? ` (período de gracia amarillo: quedan ${verInfo.dias_restantes} día(s) hasta el ${String(verInfo.fecha_bloqueo).slice(0, 10)} antes de frenar)`
+      : verInfo?.en_gracia_publicada && typeof verInfo?.horas_restantes_publicada === 'number'
+      ? ` (publicada hace < 24 h: se frena en ~${verInfo.horas_restantes_publicada} h si no actualizás)`
       : '';
   if (instalacionTipo === 'team') {
-    return `El plugin es de Claude Team («Sincronizado desde un repositorio · solo lectura», sin botón Actualizar)${avisoGracia}. Pedile al administrador de tu org que vaya a Organization settings → Plugins & skills → Marketplaces → Update en domup (y active Sync automatically); después cerrá por completo Claude y volvé a abrirlo.`;
+    return `El plugin es de Claude Team («Sincronizado desde un repositorio · solo lectura», sin botón Actualizar)${avisoVersion}${avisoGracia}. Pedile al administrador de tu org que vaya a Organization settings → Plugins & skills → Marketplaces → Update en domup (y active Sync automatically); después cerrá por completo Claude y volvé a abrirlo.`;
   }
   if (instalacionTipo === 'personal') {
-    return `Actualizá el plugin desde la app de Claude: Personalizar → Plugins → marketplace domup → actualizar fabrica-clips-domup${avisoGracia}, luego cerrá por completo Claude y volvé a abrirlo.`;
+    return `Actualizá el plugin desde la app de Claude: Personalizar → Plugins → marketplace domup → actualizar fabrica-clips-domup${avisoVersion}${avisoGracia}, luego cerrá por completo Claude y volvé a abrirlo.`;
   }
-  return `Actualizá fabrica-clips-domup${avisoGracia}: si usás Claude personal, entrá en Personalizar → Plugins → domup → actualizar; si dice «Sincronizado desde un repositorio · solo lectura» (Claude Team), pedile al admin de tu org que entre a Organization settings → Plugins & skills → Marketplaces → Update. Luego cerrá por completo Claude y volvé a abrirlo.`;
+  return `Actualizá fabrica-clips-domup${avisoVersion}${avisoGracia}: si usás Claude personal, entrá en Personalizar → Plugins → domup → actualizar; si dice «Sincronizado desde un repositorio · solo lectura» (Claude Team), pedile al admin de tu org que entre a Organization settings → Plugins & skills → Marketplaces → Update. Luego cerrá por completo Claude y volvé a abrirlo.`;
+}
+
+export function evaluarPuertaVersionPaso({
+  paso = null,
+  localVersion = null,
+  verInfo = null,
+  instalacionTipo = null,
+  ahoraMs = Date.now(),
+} = {}) {
+  const pasoNorm = normalizarPasoDoctor(paso);
+  const cuestaCreditos = esPasoQueCuestaCreditos(pasoNorm);
+  const redOk = Boolean(verInfo?.red_ok && verInfo?.publicada);
+  const atrasContraPublicada = Boolean(
+    redOk && localVersion && verInfo?.publicada && compararVersion(localVersion, verInfo.publicada) < 0,
+  );
+  const debajoMinima = Boolean(
+    redOk && localVersion && verInfo?.minima && compararVersion(localVersion, verInfo.minima) < 0,
+  );
+  const enGraciaMinima = Boolean(debajoMinima && verInfo?.en_gracia);
+  const minimaVencida = Boolean(debajoMinima && !enGraciaMinima);
+
+  const pubMs = parsearPublicadaMs(verInfo?.publicada ?? null, verInfo?.publicada_at ?? null);
+  const edadPublicadaMs = Number.isFinite(pubMs) && pubMs !== null ? Math.max(0, ahoraMs - pubMs) : null;
+  const publicadaSupero24h = Boolean(
+    atrasContraPublicada && edadPublicadaMs !== null && edadPublicadaMs >= GRACIA_PUBLICADA_MS,
+  );
+  const enGraciaPublicada = Boolean(
+    atrasContraPublicada && !minimaVencida && !publicadaSupero24h,
+  );
+  const horasRestantesPublicada =
+    enGraciaPublicada && edadPublicadaMs !== null
+      ? Math.max(1, Math.ceil((GRACIA_PUBLICADA_MS - edadPublicadaMs) / 3_600_000))
+      : null;
+
+  // R1 (revisora) + C1 (Claude): con red caída (redOk === false) nunca frenar.
+  // En pasos que cuestan créditos (storyboard/animacion), frenar solo si:
+  //   (a) local < minima y venció la gracia de la mínima, o
+  //   (b) local < publicada y la publicada tiene >= 24 h.
+  const requiereFreno = Boolean(
+    cuestaCreditos && redOk && (minimaVencida || publicadaSupero24h),
+  );
+  const motivoFreno = !requiereFreno
+    ? null
+    : minimaVencida
+    ? 'minima_sin_gracia'
+    : 'publicada_mayor_24h';
+  const estado =
+    atrasContraPublicada || debajoMinima || verInfo?.estado === 'desactualizada'
+      ? 'desactualizada'
+      : 'ok';
+  const verConLocal = {
+    ...(verInfo && typeof verInfo === 'object' ? verInfo : {}),
+    local_version: localVersion ?? verInfo?.local_version ?? null,
+    en_gracia: enGraciaMinima,
+    en_gracia_publicada: enGraciaPublicada,
+    horas_restantes_publicada: horasRestantesPublicada,
+  };
+  const baseMsg = estado !== 'ok' ? construirMensajeActualizarPlugin(instalacionTipo, verConLocal) : null;
+  const mensaje =
+    requiereFreno && baseMsg
+      ? `Frenado antes de gastar créditos de Flow en ${pasoNorm}: ${baseMsg}`
+      : baseMsg;
+  return {
+    paso: pasoNorm,
+    cuesta_creditos: cuestaCreditos,
+    estado,
+    red_ok: redOk,
+    local_version: localVersion ?? null,
+    publicada: verInfo?.publicada ?? null,
+    publicada_at: Number.isFinite(pubMs) && pubMs !== null ? new Date(pubMs).toISOString() : null,
+    atras_contra_publicada: atrasContraPublicada,
+    publicada_supero_24h: publicadaSupero24h,
+    en_gracia_publicada: enGraciaPublicada,
+    horas_restantes_publicada: horasRestantesPublicada,
+    motivo_freno: motivoFreno,
+    requiere_freno: requiereFreno,
+    frenar: requiereFreno,
+    paso_bloqueado: requiereFreno ? pasoNorm : null,
+    mensaje,
+  };
 }
 
 function asegurarPathMac() {
@@ -746,43 +881,70 @@ export function chequearFlowManual(pluginVersion) {
   return 'ok';
 }
 
-async function chequearVersionRemota(localVersion, ahoraMs = Date.now()) {
+export async function chequearVersionRemota(
+  localVersion,
+  ahoraMs = Date.now(),
+  fetchFn = globalThis.fetch,
+  opts = {},
+) {
   const fetchJson = async (url) => {
     try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(3500), cache: 'no-store' });
+      const r = await fetchFn(url, { signal: AbortSignal.timeout(3500), cache: 'no-store' });
       return r.ok ? await r.json() : null;
     } catch {
       return null;
     }
   };
   const [mk, reqRemote] = await Promise.all([fetchJson(MARKETPLACE_URL), fetchJson(REQUISITOS_URL)]);
-  const pub = (Array.isArray(mk?.plugins) ? mk.plugins : []).find((p) => p?.name === 'fabrica-clips-domup')?.version ?? null;
+  const mkPlugin = (Array.isArray(mk?.plugins) ? mk.plugins : []).find((p) => p?.name === 'fabrica-clips-domup') ?? null;
+  const pub = mkPlugin?.version ?? null;
   const reqLocal = leerJsonSeguro(join(PLUGIN_ROOT, 'requisitos.json'));
   const reqEfe = reqRemote && typeof reqRemote === 'object' ? reqRemote : reqLocal;
   const minima = (typeof reqEfe?.version_minima === 'string' && reqEfe.version_minima.trim())
     || (typeof reqLocal?.version_minima === 'string' && reqLocal.version_minima.trim())
     || null;
   const publicada = typeof pub === 'string' && pub.trim() ? pub.trim() : null;
+  const publicadaAtRaw =
+    mkPlugin?.publicada_at ?? mkPlugin?.published_at ?? mkPlugin?.updated_at ?? mk?.publicada_at ?? mk?.updated_at ?? null;
+  const pubMs = parsearPublicadaMs(publicada, publicadaAtRaw);
+  const publicadaAt = Number.isFinite(pubMs) && pubMs !== null ? new Date(pubMs).toISOString() : null;
+  const redOk = Boolean(publicada);
   const gracia = resolverGraciaVersion(reqEfe || reqLocal, ahoraMs);
   let estado = 'ok';
-  let requiereFreno = false;
-  if (localVersion && minima && compararVersion(localVersion, minima) < 0) {
+  if (redOk && localVersion && publicada && compararVersion(localVersion, publicada) < 0) {
     estado = 'desactualizada';
-    requiereFreno = !gracia.en_gracia;
-  } else if (localVersion && publicada && compararVersion(localVersion, publicada) < 0) {
+  } else if (localVersion && minima && compararVersion(localVersion, minima) < 0) {
     estado = 'desactualizada';
   }
-  return {
+  const baseVer = {
     estado,
+    local_version: localVersion ?? null,
     publicada,
+    publicada_at: publicadaAt,
     minima,
     motivo: typeof reqEfe?.motivo === 'string' ? reqEfe.motivo : null,
     dias_gracia: gracia.dias_gracia,
     fecha_bloqueo: gracia.fecha_bloqueo,
     en_gracia: Boolean(localVersion && minima && compararVersion(localVersion, minima) < 0 && gracia.en_gracia),
     dias_restantes: gracia.dias_restantes,
-    requiere_freno: requiereFreno,
-    red_ok: Boolean(publicada),
+    red_ok: redOk,
+  };
+  const puerta = evaluarPuertaVersionPaso({
+    paso: opts?.paso ?? null,
+    localVersion,
+    verInfo: baseVer,
+    instalacionTipo: opts?.instalacionTipo ?? null,
+    ahoraMs,
+  });
+  return {
+    ...baseVer,
+    publicada_supero_24h: puerta.publicada_supero_24h,
+    en_gracia_publicada: puerta.en_gracia_publicada,
+    horas_restantes_publicada: puerta.horas_restantes_publicada,
+    motivo_freno: puerta.motivo_freno,
+    requiere_freno: puerta.requiere_freno,
+    frenar: puerta.frenar,
+    paso_bloqueado: puerta.paso_bloqueado,
   };
 }
 
@@ -858,6 +1020,7 @@ export async function ejecutarDoctor(opts = {}) {
   const forzar = Boolean(opts.forzar);
   const hookMode = Boolean(opts.hook);
   const fondoMode = Boolean(opts.fondo);
+  const paso = normalizarPasoDoctor(opts.paso);
 
   const pluginJson = leerJsonSeguro(join(PLUGIN_ROOT, '.claude-plugin', 'plugin.json')) || {};
   const pluginVersion = typeof pluginJson.version === 'string' ? pluginJson.version : '0.0.0';
@@ -875,6 +1038,7 @@ export async function ejecutarDoctor(opts = {}) {
   const cached = leerJsonSeguro(cacheFile);
   const domupEstado = opts.domupEstado ?? leerJsonSeguro(domupEstadoFile);
   const fetchFn = opts.fetchFn ?? globalThis.fetch;
+  const marketplaceFetchFn = opts.fetchMarketplaceFn ?? opts.fetchFn ?? globalThis.fetch;
   const instalacionTipo = opts.instalacionTipo ?? detectarInstalacionPlugin();
   let fallosInstalacion =
     cached?.fallos_instalacion && typeof cached.fallos_instalacion === 'object' ? { ...cached.fallos_instalacion } : {};
@@ -882,9 +1046,11 @@ export async function ejecutarDoctor(opts = {}) {
   // O1: En modo hook, si el caché de entorno de la misma versión está listo, no repetimos chequeos/instalaciones pesadas
   // (independiente de si falta ELEVENLABS_API_KEY o si hay una versión más nueva remota).
   // CLIPS-C141 (O4): revalida ElevenLabs sin gasto si cambió mtime/tamaño de .env.local o venció el TTL corto.
+  // CLIPS-C152 R1 (T2): revalida la versión publicada en el marketplace (si TTL vencido o mock explícito) sin frenar el arranque.
   if (
     hookMode &&
     !forzar &&
+    !paso &&
     cached &&
     cached.plugin_version === pluginVersion &&
     (cached.entorno_listo === true || esEntornoListoParaCache(cached.piezas))
@@ -937,7 +1103,42 @@ export async function ejecutarDoctor(opts = {}) {
     if (!soloChequeo && autoupdate !== 'ok') {
       autoupdate = asegurarAutoupdate({ aplicar: true, instalacionTipo });
     }
-    const piezas = { ...(cached.piezas || {}), carpeta, env_local: envLocal, elevenlabs, autoupdate };
+    let versionEstado = cached.piezas?.version ?? 'ok';
+    let versionPublicada = cached.publicada ?? null;
+    let versionMinima = cached.minima ?? null;
+    let versionRedOk = Boolean(cached.red_ok);
+    let versionCheckedAt = cached.version_checked_at ?? null;
+    let verRemotaHook = null;
+    const versionCheckedMs = versionCheckedAt ? Date.parse(versionCheckedAt) : NaN;
+    const versionTtlVencido = !Number.isFinite(versionCheckedMs) || ahoraMs - versionCheckedMs >= VERSION_CACHE_TTL_MS;
+    const debeChequearVersionEnHook =
+      !soloChequeo && (Boolean(opts.fetchMarketplaceFn) || (process.env.DOMUP_SANDBOX !== '1' && versionTtlVencido));
+    if (debeChequearVersionEnHook) {
+      verRemotaHook = await chequearVersionRemota(pluginVersion, ahoraMs, opts.fetchMarketplaceFn ?? fetchFn, {
+        paso: null,
+        instalacionTipo,
+      });
+      versionRedOk = verRemotaHook.red_ok;
+      if (verRemotaHook.red_ok) {
+        versionEstado = verRemotaHook.estado;
+        versionPublicada = verRemotaHook.publicada;
+        versionMinima = verRemotaHook.minima;
+        versionCheckedAt = new Date(ahoraMs).toISOString();
+        cacheActualizado = true;
+      }
+    }
+    const verInfoHook = verRemotaHook ?? {
+      estado: versionEstado,
+      local_version: pluginVersion,
+      publicada: versionPublicada,
+      minima: versionMinima,
+      dias_gracia: cached.dias_gracia ?? null,
+      fecha_bloqueo: cached.fecha_bloqueo ?? null,
+      en_gracia: Boolean(cached.en_gracia),
+      dias_restantes: cached.dias_restantes ?? null,
+      red_ok: versionRedOk,
+    };
+    const piezas = { ...(cached.piezas || {}), carpeta, env_local: envLocal, elevenlabs, autoupdate, version: versionEstado };
     const pasosUsuario = [];
     if (['error', 'plan_gratis_sin_voces_pro', 'sin_permiso_musica', 'puente_no_habilitado'].includes(piezas.elevenlabs)) {
       pasosUsuario.push(
@@ -946,10 +1147,10 @@ export async function ejecutarDoctor(opts = {}) {
       );
     }
     if (piezas.version !== 'ok') {
-      pasosUsuario.push(construirMensajeActualizarPlugin(instalacionTipo, cached));
+      pasosUsuario.push(construirMensajeActualizarPlugin(instalacionTipo, verInfoHook));
     }
     if (piezas.flow_manual !== 'ok') {
-      pasosUsuario.push(`El conector domup-flow quedó desactualizado (falta flow_login o parches de modo manual). ${construirMensajeActualizarPlugin(instalacionTipo, cached)}`);
+      pasosUsuario.push(`El conector domup-flow quedó desactualizado (falta flow_login o parches de modo manual). ${construirMensajeActualizarPlugin(instalacionTipo, verInfoHook)}`);
     }
     const faltantes = Object.entries(piezas)
       .filter(([, est]) => est !== 'ok' && est !== 'puente_domup' && est !== 'puente_habilitado')
@@ -959,6 +1160,14 @@ export async function ejecutarDoctor(opts = {}) {
       ...cached,
       plugin_version: pluginVersion,
       instalacion_tipo: instalacionTipo,
+      publicada: versionPublicada,
+      minima: versionMinima,
+      red_ok: versionRedOk,
+      requiere_freno: false,
+      frenar: false,
+      paso: null,
+      paso_bloqueado: null,
+      version_checked_at: versionCheckedAt,
       entorno_listo: esEntornoListoParaCache(piezas),
       listo: faltantes.length === 0,
       piezas,
@@ -991,7 +1200,7 @@ export async function ejecutarDoctor(opts = {}) {
     chequearHyperframes(),
     chequearCurl(),
     chequearPythonYVenv(venvPy),
-    chequearVersionRemota(pluginVersion, ahoraMs),
+    chequearVersionRemota(pluginVersion, ahoraMs, marketplaceFetchFn, { paso, instalacionTipo }),
   ]);
 
   const chromeBin = encontrarChrome();
@@ -1196,7 +1405,16 @@ export async function ejecutarDoctor(opts = {}) {
         'Tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local fue rechazada por ElevenLabs (corregila o dejala vacía solo si DomUP te habilitó la voz prestada; si no, cargá tu clave de ElevenLabs, nunca en el chat).',
     );
   }
-  if (piezas.version !== 'ok') {
+  const puertaPaso = evaluarPuertaVersionPaso({
+    paso,
+    localVersion: pluginVersion,
+    verInfo,
+    instalacionTipo,
+    ahoraMs,
+  });
+  if (puertaPaso.requiere_freno && puertaPaso.mensaje) {
+    pasosUsuario.unshift(puertaPaso.mensaje);
+  } else if (piezas.version !== 'ok') {
     pasosUsuario.push(construirMensajeActualizarPlugin(instalacionTipo, verInfo));
   }
   if (piezas.flow_manual !== 'ok') {
@@ -1216,8 +1434,12 @@ export async function ejecutarDoctor(opts = {}) {
     fecha_bloqueo: verInfo.fecha_bloqueo,
     en_gracia: verInfo.en_gracia,
     dias_restantes: verInfo.dias_restantes,
-    requiere_freno: verInfo.requiere_freno,
+    requiere_freno: puertaPaso.requiere_freno,
+    frenar: puertaPaso.frenar,
+    paso: puertaPaso.paso,
+    paso_bloqueado: puertaPaso.paso_bloqueado,
     red_ok: verInfo.red_ok,
+    version_checked_at: verInfo.red_ok ? new Date(ahoraMs).toISOString() : (cached?.version_checked_at ?? null),
     checked_at: new Date(ahoraMs).toISOString(),
     duracion_ms: Date.now() - t0,
     desde_cache: false,
@@ -1271,7 +1493,9 @@ function imprimirHumano(res) {
         : est;
     console.log(`  ${ico} ${ETIQUETAS[k] || k}: ${sufijo}`);
   }
-  if (res.listo) {
+  if (res.requiere_freno && res.pasos_usuario.length) {
+    console.log(`\n⛔ FRENADO (${res.paso_bloqueado}):\n  - ` + res.pasos_usuario[0]);
+  } else if (res.listo) {
     console.log('\n✅ Tu fábrica está lista (flow_sesion guiada sin abrir Playwright acá: confirmá sesión con flow_status y, si falta, llamá flow_login).');
   } else if (res.pasos_usuario.length) {
     console.log('\nSiguiente paso:\n  - ' + res.pasos_usuario[0]);
@@ -1280,12 +1504,20 @@ function imprimirHumano(res) {
 
 const isCli = process.argv[1] && resolve(fileURLToPath(import.meta.url)).toLowerCase() === resolve(process.argv[1]).toLowerCase();
 if (isCli) {
-  const args = new Set(process.argv.slice(2));
+  const rawArgs = process.argv.slice(2);
+  const args = new Set(rawArgs);
+  let pasoArg = null;
+  for (let i = 0; i < rawArgs.length; i++) {
+    const a = rawArgs[i];
+    if (a.startsWith('--paso=')) pasoArg = a.slice('--paso='.length);
+    else if (a === '--paso' && rawArgs[i + 1] && !rawArgs[i + 1].startsWith('--')) pasoArg = rawArgs[i + 1];
+  }
   const res = await ejecutarDoctor({
     hook: args.has('--hook'),
     fondo: args.has('--fondo'),
     soloChequeo: args.has('--solo-chequeo'),
     forzar: args.has('--forzar'),
+    paso: pasoArg,
   });
   if (args.has('--hook')) {
     const resumenPiezas = JSON.stringify(res.piezas);
@@ -1297,9 +1529,14 @@ if (isCli) {
     const recienActualizado = !res.desde_cache
       ? `Actualizado o sin caché previo en v${res.plugin_version}: en tu primer turno de esta sesión, antes de cualquier respuesta, llamá flow_status (si falta sesión, flow_login) y luego flow_estado_reportar(conectado, plugin_version="${res.plugin_version}", piezas=${resumenPiezas}${tipoArg}${modArg}) para avisarle a DomUP.`
       : `Para reportar a DomUP en esta sesión (flow_sesion guiada sin abrir Playwright): si aún no reportaste en esta conversación tras actualizar, llamá flow_status (si falta sesión, llamá flow_login) y luego flow_estado_reportar(conectado, plugin_version="${res.plugin_version}", piezas=${resumenPiezas}${tipoArg}${modArg}).`;
+    const versionAvisoTxt =
+      res.piezas?.version === 'desactualizada' && res.publicada
+        ? `Plugin desactualizado (instalada v${res.plugin_version}, publicada v${res.publicada}): storyboard y animación se frenan antes de gastar créditos en Flow hasta actualizar.`
+        : '';
     const ctx = [
       `[Fábrica de clips DomUP · doctor v${res.plugin_version} (${res.instalacion_tipo || 'desconocida'}) · ${res.duracion_ms} ms${res.desde_cache ? ' (cache)' : ''}]`,
       faltanTxt,
+      versionAvisoTxt,
       res.pasos_usuario.length ? `Siguiente paso para el vendedor (de a uno): ${res.pasos_usuario[0]}` : '',
       recienActualizado,
     ].filter(Boolean).join('\n');
