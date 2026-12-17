@@ -1,7 +1,7 @@
 {
-  "version_minima": "1.261208.1180",
-  "version_minima_desde": "2026-12-08T19:40:00Z",
+  "version_minima": "1.261216.1004",
+  "version_minima_desde": "2026-12-17T18:00:00Z",
   "dias_gracia": 7,
-  "motivo": "Zonas seguras del visor fullscreen de Mercado Libre (9:20: 12% lateral, 14% arriba, 25% abajo) en carátula, montaje, placa final y controles (CLIPS-C114). Bajada de 1.261211.210 (CLIPS-C127) el 11-Dic: los plugins sincronizados desde un repositorio no se pueden actualizar a mano y 20 fábricas activas quedaban bloqueadas; la continuación de pedidos pasados a fábrica propia no necesita bloquear a las demás.",
+  "motivo": "Flow en español: las versiones anteriores a 1.261216.1004 no encuentran el modo manual (selector de ajustes solo en inglés) y fallan flow_doctor, storyboard y retratos con «no encuentro el modo manual» (CLIPS-C156, sugerencia eeb04755; CHILIBEANS 17-Dic). Medido 17-Dic 17.50 UTC: 16 de 20 fábricas activas en 7 días corren una versión anterior. Incompatibilidad técnica con Flow, no una mejora. Suba decidida por Diego el 17-Dic: 7 días de aviso amarillo en el Claude de cada fábrica (pedirle al admin de la org que actualice) antes de frenar. Historia: 1.261211.210 (CLIPS-C127) se bajó a 1.261208.1180 el 11-Dic porque 20 fábricas Team quedaron bloqueadas sin poder actualizar.",
   "regla": "version_minima SOLO sube ante incompatibilidad técnica real (cambio de contrato MCP, Flow o Edge Function que hace fallar a versiones anteriores), nunca por mejoras opcionales o prompts. Toda suba define version_minima_desde (ISO UTC) y dias_gracia = 7 (aviso amarillo antes de frenar)."
 }
