@@ -25,8 +25,23 @@ DIR, LOGO, COLOR, MARCA = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 KIT = json.load(open(sys.argv[5], encoding='utf-8')) if len(sys.argv) > 5 and os.path.exists(sys.argv[5]) else None
 ICONOS = sys.argv[6] if len(sys.argv) > 6 else None
 W, H = 1125, 2000            # 9:16 vertical, 2000 px de alto (todas, también la portada)
-SEGOE_B = next((f for f in ('C:/Windows/Fonts/segoeuib.ttf', '/System/Library/Fonts/Supplemental/Arial Bold.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf') if os.path.exists(f)), 'DejaVuSans-Bold.ttf')
-SEGOE_R = next((f for f in ('C:/Windows/Fonts/segoeui.ttf', '/System/Library/Fonts/Supplemental/Arial.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf') if os.path.exists(f)), 'DejaVuSans.ttf')
+# CLIPS-C169: fuentes multiplataforma. Antes eran rutas fijas de Windows y en Mac la galería fallaba
+# («cannot open resource» con seguiemj.ttf). Se usa la primera que exista; si ninguna, la de Pillow.
+def _primera(rutas):
+    for r in rutas:
+        if r and os.path.exists(r): return r
+    return None
+SEGOE_B = _primera(['C:/Windows/Fonts/segoeuib.ttf', '/System/Library/Fonts/Supplemental/Arial Bold.ttf',
+                    '/Library/Fonts/Arial Bold.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'])
+SEGOE_R = _primera(['C:/Windows/Fonts/segoeui.ttf', '/System/Library/Fonts/Supplemental/Arial.ttf',
+                    '/Library/Fonts/Arial.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'])
+
+def _truetype_o_default(ruta, size):
+    if ruta:
+        try: return ImageFont.truetype(ruta, size)
+        except Exception: pass
+    try: return ImageFont.load_default(size)
+    except TypeError: return ImageFont.load_default()
 
 def hexrgb(h): return tuple(int(h.lstrip('#')[i:i + 2], 16) for i in (0, 2, 4))
 rgb = hexrgb(KIT['colores']['marca']) if KIT else hexrgb(COLOR)
@@ -36,13 +51,18 @@ texto_osc = hexrgb(KIT['colores'].get('texto', '#1F1F2A')) if KIT else (31, 31, 
 def fuente(rol, size):
     if KIT and rol in KIT.get('fuentes', {}):
         fz = KIT['fuentes'][rol]
-        f = ImageFont.truetype(fz['ruta'], size)
-        try: f.set_variation_by_name(fz.get('peso', 'Bold'))
-        except Exception:
-            try: f.set_variation_by_name(fz.get('peso', 'Bold').encode())
-            except Exception: pass
-        return f
-    return ImageFont.truetype(SEGOE_R if rol == 'texto' else SEGOE_B, size)
+        ruta_kit = fz.get('ruta') if isinstance(fz, dict) else None
+        if ruta_kit and os.path.exists(ruta_kit):
+            try:
+                f = ImageFont.truetype(ruta_kit, size)
+                try: f.set_variation_by_name(fz.get('peso', 'Bold'))
+                except Exception:
+                    try: f.set_variation_by_name(fz.get('peso', 'Bold').encode())
+                    except Exception: pass
+                return f
+            except Exception:
+                pass
+    return _truetype_o_default(SEGOE_R if rol == 'texto' else SEGOE_B, size)
 
 def lum(c):
     f = lambda v: (v / 255) / 12.92 if v / 255 <= 0.03928 else (((v / 255) + 0.055) / 1.055) ** 2.4
@@ -123,6 +143,8 @@ def l95(region):
     return g[int(len(g) * 0.95)] if g else 0
 
 def titular(im, texto, emoji=''):
+    if emoji and fuente_emoji(int(int(W * 0.1) * 0.9)) is None:
+        emoji = ''
     f, rs, lh, pad, alto, size = ajustar_titular(texto + ('  ' if emoji else ''))
     ty = H - alto + pad                    # arriba del primer renglón
     zona = (int(W * 0.04), ty - pad, W - int(W * 0.04), H - int(W * 0.05))
@@ -137,7 +159,9 @@ def titular(im, texto, emoji=''):
     im.alpha_composite(capa, (0, H - alto_deg))
     d = ImageDraw.Draw(im)
     bw = int(W * 0.12); d.rounded_rectangle(((W - bw) // 2, ty - int(W * 0.035), (W + bw) // 2, ty - int(W * 0.022)), radius=6, fill=rgb + (255,))
-    fe = ImageFont.truetype(EMOJI, int(size * 0.9)); ew = int(d.textlength(emoji, font=fe)) + int(size * 0.25) if emoji else 0
+    fe = fuente_emoji(int(size * 0.9)) if emoji else None
+    if fe is None: emoji = ''
+    ew = int(d.textlength(emoji, font=fe)) + int(size * 0.25) if emoji else 0
     for i, r in enumerate(rs):
         if emoji and i == 0: r = r.rstrip()
         e = ew if i == 0 else 0
@@ -223,7 +247,14 @@ try:
     import cv2, numpy as np
 except Exception:
     cv2 = None
-EMOJI = 'C:/Windows/Fonts/seguiemj.ttf'
+EMOJI = _primera(['C:/Windows/Fonts/seguiemj.ttf', '/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf'])
+
+def fuente_emoji(size):
+    # Devuelve None si la máquina no tiene una fuente de emoji que Pillow pueda escalar (por ejemplo Mac, donde
+    # Apple Color Emoji solo trae tamaños fijos): en ese caso la nota sale sin emoji en vez de cortar la galería.
+    if not EMOJI: return None
+    try: return ImageFont.truetype(EMOJI, size)
+    except Exception: return None
 _CARAS = []
 if cv2 is not None and hasattr(cv2, 'CascadeClassifier'):   # OpenCV 5 lo sacó del paquete base: queda solo bordes
     for xml in ('haarcascade_frontalface_default.xml', 'haarcascade_profileface.xml'):
@@ -268,7 +299,8 @@ def renglon(nota, f, size, color):
     d = ImageDraw.Draw(Image.new('RGBA', (10, 10)))
     ic = icono(nota.get('icono'), int(size * 1.25)) if nota.get('icono') else None
     emoji = '' if ic else nota.get('emoji', '')
-    fe = ImageFont.truetype(EMOJI, int(size * 0.95))
+    fe = fuente_emoji(int(size * 0.95))
+    if fe is None: emoji = ''
     ew = ic.width if ic else (int(d.textlength(emoji, font=fe)) if emoji else 0)
     tw = int(d.textlength(nota['txt'], font=f)); gap = int(size * 0.28) if ew else 0
     alto = max(int(size * 1.45), ic.height if ic else 0)
