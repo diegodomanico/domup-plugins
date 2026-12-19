@@ -26,10 +26,17 @@ Si falta el revisor de fotos, correlo antes (`galeria-desde-clip`, paso de contr
 
 ## 1 · Controlar la publicación
 
-1. Leé la publicación con el conector DomUP (`item`). Anotá: título, cuenta, cantidad de fotos de hoy y sus links, y si tiene catálogo.
+1. Leé la publicación con el conector DomUP (`item`). Anotá: título, cuenta, cantidad de fotos de hoy y sus links, y si tiene catálogo o variaciones.
 2. **Si está vinculada a un producto de catálogo, frená.** El comprador ve las fotos del catálogo, no las de la publicación:
    subirlas acá no cambia lo que se ve. Decíselo en una línea y ofrecé seguir solo si es una tradicional sin catálogo.
-3. Confirmá que la publicación es de la cuenta que está logueada en Chrome (el apodo arriba a la derecha en MercadoLibre). Si no coincide, frená.
+3. **Si la publicación tiene variaciones con fotos propias (ej. colores distintos) y la cuenta está en DomUP**, NO uses Chrome — aunque Chrome esté logueado en otra cuenta:
+   - Mostrá al usuario las variaciones encontradas (su `id` y atributos, por ej. `COLOR: Blanco`) y preguntale explícitamente **a cuál variante** aplicar las fotos.
+   - Con la variante confirmada, ejecutá el flujo en 3 pasos de la API de DomUP:
+     1) `fotos_subir_urls` (devuelve paths `_subidas/<cust>/...` y `upload_url` firmadas),
+     2) `PUT` (fetch o `curl --data-binary`) de cada archivo local a su `upload_url`,
+     3) `fotos_portada_sku` en `modo="carrusel_por_item"` pasando `variation_id` o `variante` (por ejemplo `{"COLOR":"Blanco"}`), primero con `confirmar=false` (verificando la comparación antes/después de esa sola variante y que las demás queden sin cambios) y luego `confirmar=true` con el OK explícito.
+   - Nota de alcance (FOTOS-F1 v2 / T3): el lote por variante vía `publicaciones-fotos-lote` es solo por API (el selector de variante en `ImagenesEnLotePage` queda fuera).
+   - Chrome queda únicamente para publicaciones o operaciones que la API no permite (por ej. cuenta sin conector DomUP o restricción puntual de MercadoLibre); en ese caso confirmá primero que la publicación pertenezca a la cuenta logueada en Chrome (apodo arriba a la derecha) y, si no coincide, frená.
 
 ## 2 · Controlar las fotos y el fondo blanco de la portada (`01.jpg`)
 
