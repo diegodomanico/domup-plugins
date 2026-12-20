@@ -29,7 +29,9 @@ La fábrica de clips de DomUP, la misma que corre para los clientes, en el Claud
 1. **Instalador en Windows o Mac (sin terminal)**: ejecutá con doble clic `instalar/instalar-fabrica.cmd` (Windows) o `instalar/instalar-fabrica.command` (Mac) dentro de la carpeta del plugin —o decile a Claude «**instalá la fábrica de clips**»— (instala ffmpeg, Python 3.12 + OpenCV/Pillow/numpy, Node 20+ y HyperFrames si faltan, arma `Fabrica DomUP/clips` y `.env.local`, y abre `.env.local` para pegar `ELEVENLABS_API_KEY`).
 2. **Conector DomUP** (`https://mcp.domup.app/api/mcp`), con la cuenta vinculada y el setup de Clips completo en domup.app: esencia, elenco, voces y 2 locaciones.
 3. **Conector completo de ElevenLabs** (`https://api.elevenlabs.io/v1/mcp`) con la API key cargada en domup.app → Clips → Tus cuentas.
-4. **Conector local `domup-flow`** (incluido en el plugin) o **Claude en Chrome** con **Google Flow** abierto (`labs.google/flow`). Créditos: 50 gratis por día; Google AI Pro suma 1.000 por mes.
+4. **Conector local `domup-flow`** (incluido en el plugin) **o Claude en Chrome** con **Google Flow** abierto (`labs.google/flow`).
+   - En un **chat en la nube o web** (`claude.ai`, aunque esté vinculado a tu PC), `domup-flow` no arranca porque las herramientas locales del plugin solo se inician en chats locales: para usarlo, abrí un **chat local en la app de escritorio de Claude** en tu computadora (Cowork con carpeta local o pestaña Code en modo Local) y pedile conectar Flow (`flow_login`), o seguí en la web abriendo `labs.google/flow` con **Claude en Chrome**.
+   - Créditos de Flow: 50 gratis por día; Google AI Pro suma 1.000 por mes.
 5. **Ejecución de código** activada en Ajustes → Capacidades (para ffmpeg).
 
 Las consignas de cada paso (`references/`) son las de la fábrica, textuales.

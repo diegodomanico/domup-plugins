@@ -5,7 +5,7 @@ description: Instala la fábrica de clips DomUP (videos cortos de producto para 
 
 # Instalar la fábrica de clips en tu computadora
 
-> **Auto-chequeo de la fábrica (CLIPS-C85).** En `claude.ai` web sin terminal local, salteá el doctor local y avisá que en web la fábrica corre con Claude en Chrome sobre Flow y ejecución de código de Claude. En sesión local, corré primero el doctor automático en silencio (`node "${CLAUDE_PLUGIN_ROOT}/instalar/doctor.mjs" --json`) para detectar e instalar solo lo que falta.
+> **Auto-chequeo de la fábrica (CLIPS-C85 / C172).** En `claude.ai` web o en un **chat en la nube (incluso vinculado a una PC)**, los conectores locales de `.mcp.json` (como `domup-flow`) no arrancan: salteá el doctor local y avisá en español llano (sin comandos de consola) que para usar `domup-flow` y `flow_login` hace falta abrir un chat local en la app de escritorio de Claude (Cowork con carpeta local o pestaña Code en modo Local), o bien usar **Claude en Chrome** sobre `labs.google/flow` y ejecución de código de Claude. En sesión local, corré primero el doctor automático en silencio (`node "${CLAUDE_PLUGIN_ROOT}/instalar/doctor.mjs" --json`) para detectar e instalar solo lo que falta.
 
 La fábrica corre en una **sesión local** (Claude Code o la app de escritorio de Claude con una carpeta conectada), porque el montaje y el conector de Flow corren en la máquina del vendedor, como en la PC de DomUP.
 
