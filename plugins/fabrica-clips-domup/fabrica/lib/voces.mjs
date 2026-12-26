@@ -572,8 +572,8 @@ export async function voces(dir, log = console.log) {
         oido = oido2;
       }
     }
-    // La toma del cierre que Diego eligió a oído ya está verificada por una persona: Whisper oye mal la marca (31-Oct, «una cuenta»
-    // salió «en de a 20 mac o») y frenaba un clip terminado. Mismo criterio que el chequeo de marca de controles.mjs.
+    // La toma del cierre ya elegida a oído está verificada por una persona: Whisper puede oír mal una marca y frenaba
+    // un clip terminado. Mismo criterio que el chequeo de marca de controles.mjs.
     if (!coincide(x.f.texto, oido.texto) && r.via !== 'toma-verificada') fallas.push(`escena ${x.e.n}: «${x.f.texto}» se oye «${oido.texto.trim()}»`);
     const ult = (oido.palabras || []).at(-1);
     if (r.via === 'sts' && ult && r.ini + ult.e + 0.35 < r.fin) r.fin = r.ini + ult.e + 0.35;   // ruido de fondo después de la frase
