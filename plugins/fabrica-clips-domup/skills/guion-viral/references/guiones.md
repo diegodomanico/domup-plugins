@@ -33,7 +33,7 @@ TAREA
    viral agregá "molde": la estructura abstracta que lo hace funcionar, sin el producto: {"gancho": "<tipo: alerta, confesión,
    pregunta, desafío, antes/después, reacción, ASMR…>", "beats": ["<paso 1 en abstracto>", …], "recurso": "<lo que lo hace
    pegar: humor, tensión, sorpresa, satisfacción, identificación>", "sirve_para": "<qué otros tipos de producto podrían usarlo>"}.
-2. Escribí 3 guiones distintos, cada uno inspirado en un viral distinto de virales.json. Reglas de la casa (shorts-mtl):
+2. Escribí 3 guiones distintos, cada uno inspirado en un viral distinto de virales.json. Reglas de la casa (método de shorts):
    - EXACTAMENTE 6 escenas de 2 a 3 s (Diego, 24-Nov: «LA FÁBRICA DEBERÍA SER 6»; del 30-Oct al 24-Nov fueron 8). El clip
      dura de 12 a 18 s sin contar la carátula ni el cierre de la marca: más corto retiene más. Escena 1 = el problema, creíble
      y cotidiano; escena 6 = el remate.
@@ -68,14 +68,14 @@ TAREA
      o nombradas (con otra marca va «compatible con», nunca «para»); comparaciones con nombre; promesas absolutas o de
      salud; nombres de famosos; otro idioma; un producto distinto del de la publicación.
    - Cierre por defecto sin lema (CLIPS-C142): cada guion incluye su propio `"cierre"` con una acción o beneficio concreto en **8 palabras como máximo** (ej. «Colocalos en minutos sin romper la pared.» o «Silicona flexible que cuida tus ollas.»). La frase fija de la esencia (`esencia.cierre`) **no** se impone por defecto: solo va si el vendedor la eligió explícitamente en su esencia como cierre fijo (`pedido.cierre_elegido === "esencia"` o `esencia.cierre_fijo === true`). Si `pedido.sin_cierre` es `true`, `"cierre": null`.
-   - GANCHO Y GRACIA (27-Oct, sillas de CHAN'S: «no tiene gancho ni gracia»). Un revisor de sentido lee los 3 guiones antes de
+   - GANCHO Y GRACIA (27-Oct, sillas de una cuenta: «no tiene gancho ni gracia»). Un revisor de sentido lee los 3 guiones antes de
      mostrárselos al vendedor y rechaza:
      · un hook plano que informa («Faltan sillas»): el hook frena el scroll con emoción, una pregunta, una exageración creíble
        o un conflicto entre dos personas («Son diez… y tengo cuatro sillas»);
      · líneas que describen lo que se ve («Diego trae el pack») o que recitan la ficha («Son de acero y aguantan cien kilos»):
        las características se dicen como las diría alguien de verdad, dentro de la escena («¿Y estas aguantan al tío Beto?»);
      · una historia sin giro ni remate: tiene que haber tensión o sorpresa en el medio y una frase con gracia antes del cierre.
-   - TRIPLE GANCHO Y PUNCH (Diego, 30-Oct, combo Brinna de Herramental Babilonia: «no tiene punch, no tiene hook, no tiene nada… si vamos a hacer cambios de cámara, cambiemos el espacio; si dice me debés un café, que aparezcan tomándose un cafecito… más cambio de escena, más animaciones, más fluidez»). Método del gancho de tres capas de github.com/vyralcontent/content-skills (viral-hooks).
+   - TRIPLE GANCHO Y PUNCH (Diego, 30-Oct, combo una cuenta de una cuenta: «no tiene punch, no tiene hook, no tiene nada… si vamos a hacer cambios de cámara, cambiemos el espacio; si dice me debés un café, que aparezcan tomándose un cafecito… más cambio de escena, más animaciones, más fluidez»). Método del gancho de tres capas de github.com/vyralcontent/content-skills (viral-hooks).
      · El gancho son TRES capas a la vez en los primeros 2 s, las tres sobre la misma idea:
        VISUAL: el primer cuadro ya muestra el conflicto o el resultado, en movimiento (algo que pasa, una cara con emoción, el
        antes y después). Nunca personas quietas esperando para hablar, nunca el logo, nunca un plano vacío.
@@ -103,7 +103,7 @@ TAREA
      sus pasos y sus efectos). Cada guion se arma sobre UN molde: uno de la biblioteca que sirva para este producto, o el molde de
      un viral de virales.json. Anotá en cada guion "molde": "<id de la biblioteca o 'viral:<url>'>" y probá moldes distintos en
      los 3 guiones para que el vendedor elija entre estructuras, no entre tres versiones de lo mismo.
-   - ESTILO DE LA MARCA: si el pedido trae estilo.tipo = "miniserie_confesionario" (Veoquiero), los 3 guiones son mini serie:
+   - ESTILO DE LA MARCA: si el pedido trae estilo.tipo = "miniserie_confesionario" (una cuenta), los 3 guiones son mini serie:
      la escena 1 y la escena 6 pasan en el CONFESIONARIO (cabina roja tipo reality, un personaje adulto de estilo.confesionario
      sentado, hablando a cámara): la 1 confiesa el problema con humor («Quise… y me tragué media pileta»), la 6 cierra con el
      remate después de usar el producto. Las escenas 2 a 5 son la historia, con un giro en el medio (algo sale mal y el producto

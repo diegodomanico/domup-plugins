@@ -1,4 +1,4 @@
-// Relevamiento de virales en 3 fuentes, con el método del 17/18-Oct-2026 (veoquiero/guiones/refs3.py):
+// Relevamiento de virales en 3 fuentes, con el método del 17/18-Oct-2026 (refs3.py):
 //   Meta = biblioteca de anuncios (días al aire) · TikTok = «me gusta» en la búsqueda · YouTube = vistas (videos cortos).
 // Es un script fijo, sin IA: abre un navegador propio del programa (perfil ~/.clips-worker/navegador), lee las páginas y
 // deja los datos en virales-crudo.json. La IA de los guiones recibe solo esos datos, nunca navega.

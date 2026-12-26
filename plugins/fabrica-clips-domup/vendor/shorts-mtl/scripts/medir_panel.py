@@ -26,7 +26,7 @@ def _medidas(f):
     return ipd, em
 
 def main(p, y0, y1, real, quien='adulto', xcara=None, retrato=None):
-    # 10-Nov (Grupo Alterna f14069c0): el manifest trajo «adulta» y el script se cayó con KeyError, frenando el storyboard.
+    # 10-Nov (una cuenta f14069c0): el manifest trajo «adulta» y el script se cayó con KeyError, frenando el storyboard.
     # Cualquier forma de decir chico va a nene7; todo lo demás (adulta, mujer, hombre, mayor…) mide como adulto.
     quien = 'nene7' if any(k in str(quien).lower() for k in ('nene', 'nena', 'niñ', 'nin', 'chico', 'chica')) else 'adulto'
     im = cv2.imdecode(np.fromfile(p, np.uint8), cv2.IMREAD_COLOR)

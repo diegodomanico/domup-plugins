@@ -25,7 +25,7 @@ ni guiones.json, y plan.json trae "cuadros": []. Ninguna pieza reusa cuadros: to
 ser «EL REGALO O LA SORPRESA» (EMOCIÓN): alguien del elenco recibe o descubre el producto, con la caja si la publicación la
 muestra. El elenco y los lugares salen de plan.json ("personajes", "sets_usados") y de los sets del pedido.
 
-MÉTODO: el mismo del storyboard (skill shorts-mtl y ~/domup-app/docs/videos/ESTANDAR_VIDEOS_PRODUCTO.md, leelos antes):
+MÉTODO: el mismo del storyboard (el método de shorts y ~/domup-app/docs/videos/ESTANDAR_VIDEOS_PRODUCTO.md, leelos antes):
 SUBIR LAS REFERENCIAS: usá `flow_upload_image({ project_id, paths, names })` del conector `domup-flow` (sube en el mismo navegador del conector, hasta 20 imágenes por llamada, sin cerrar Chrome ni correr comandos de terminal).
 Flow en modo MANUAL, nunca el agente; imágenes subidas con nombre ÚNICO (prefijo fotos-<id del pedido>). En `mcp__domup-flow__flow_generate_image` (o `mcp__domup-flow__flow_edit_image` con **edición por capas** al corregir una base existente: separar **producto**, **avatar**, **fondo** y **accesorios** antes de modificar una sola capa según la técnica de Pablo Álvarez `maxmaxdata`, 15-Dic, `instagram.com/reel/Dg_2riZxT94`) pasá SIEMPRE `model: "{{MODELO_IMAGEN}}"` y `resolution: "2k"`, y guardá `model_used` + `resolution` reales en cada entrada de `carrusel.json`.
    REGLA DE IDENTIDAD Y REFERENCIAS DEL ELENCO (CLIPS-C97, obligatoria en TODA pieza con persona o mascota):

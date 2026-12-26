@@ -57,7 +57,7 @@ export function guardiaAnimacion(dir) {
 
   const nCuadros = (plan.cuadros || []).length || 8;
   if (esc.length !== nCuadros) malos.push(`tiene ${esc.length} escenas: tienen que ser ${nCuadros}, una por cuadro`);
-  // Sin narrador fijo (todas las marcas menos Veoquiero), hablan los personajes (27-Oct, sillas de CHAN'S: el plan cambió los
+  // Sin narrador fijo (todas las marcas menos una cuenta), hablan los personajes (27-Oct, sillas de una cuenta: el plan cambió los
   // diálogos del guion por un off que relataba «Diego trae el pack…», «Diego la abre…»; Diego: «parece que relata lo que hace»).
   if (!pedido.estilo?.narrador_off) {
     const nombresElenco = (pedido.elenco || []).map((x) => x.nombre).filter(Boolean).map(norm);
@@ -70,7 +70,7 @@ export function guardiaAnimacion(dir) {
       const g = gs.find((x) => x.id === pedido.guion_elegido) || gs[0];
       const k = (t) => norm(String(t || '')).replace(/[^a-z0-9ñ ]/g, '').replace(/\s+/g, ' ').trim();
       const e1 = (esc[0]?.frases || []).map((f) => k(f.texto)).join(' ');
-      // 05-Nov (rack de VentiMaku): el hook viene «Matías: Amor, ¿esos bidones…» con el que habla adelante, y la frase no lleva el
+      // 05-Nov (rack de una cuenta): el hook viene «Matías: Amor, ¿esos bidones…» con el que habla adelante, y la frase no lleva el
       // nombre: nunca coincidía y el plan se rechazó tres veces diciendo el gancho textual. Se compara sin el «Nombre:» inicial.
       const hookSin = String(g?.hook || '').replace(/^\s*[\p{L} .]{1,30}:\s*/u, '');
       if (g?.hook && !e1.includes(k(hookSin))) malos.push(`escena 1: no dice el gancho del guion aprobado «${g.hook}» (el vendedor eligió ese guion por su gancho)`);
@@ -121,7 +121,7 @@ export function guardiaAnimacion(dir) {
       const L = (xs) => xs.reduce((k, f) => k + (f.texto || '').replace(/[^\p{L}\d]/gu, '').length, 0);
       const est = L(camara) / 8 + L(off) / 11 + 0.5, usable = (e.duracion || 4) - 0.7;
       if (est > usable) malos.push(`escena ${n}: frase a cámara + frase en off ≈ ${est.toFixed(1)} s de voz para ${usable.toFixed(1)} s de video usable; acortar o sacar la off, o pedir duracion 8`);
-      // Off ANTES de la frase a cámara (05-Nov, escáner de VentiMaku: «¿Y la batería, también la revisa?» en off y después Valentina
+      // Off ANTES de la frase a cámara (05-Nov, escáner de una cuenta: «¿Y la batería, también la revisa?» en off y después Valentina
       // a cámara). Flow no respeta «at about 2 seconds»: la hace hablar desde el 0,04 s, y el montaje solo puede sostener el primer
       // cuadro 1,8 s mientras suena la off. Una off de más de ~1,8 s antes de la de cámara frena el clip ya animado, siempre.
       const iOff = fr.findIndex((f) => f.modo === 'off'), iCam = fr.findIndex((f) => f.modo === 'camara');
@@ -158,13 +158,13 @@ export function guardiaAnimacion(dir) {
       malos.push(`escena ${n}: adulto y chico con contacto o pase de objetos en el prompt; Flow la rechaza (ep09)`);
     if (!camara.length && /\bsays\b/i.test(e.prompt || '')) malos.push(`escena ${n}: el prompt hace hablar a alguien y la escena no tiene frase a cámara`);
   });
-  // El cierre del clip va aparte y se dice sobre la placa final (ICAS 20-Oct; CLIPS-C142: prioriza guion.cierre salvo elección de esencia).
+  // El cierre del clip va aparte y se dice sobre la placa final (una cuenta 20-Oct; CLIPS-C142: prioriza guion.cierre salvo elección de esencia).
   const cv = a.cierre_voz;
   const limpio = (t) => String(t || '').replace(/[.!¡¿?]/g, '').trim();
   const cierreGuion = leerCierreGuion(dir, pedido);
   const sinCierre = Boolean(pedido?.sin_cierre || esencia?.sin_cierre);
   const eligeEsencia = pedido?.cierre_elegido === 'esencia' || esencia?.cierre_fijo === true;
-  // 05-Nov (Racer Bikes): la esencia trae a veces una INSTRUCCIÓN y no una frase («Cierra con el nombre de la tienda RACER BIKES y
+  // 05-Nov (una cuenta): la esencia trae a veces una INSTRUCCIÓN y no una frase («Cierra con el nombre de la tienda una cuenta y
   // el logo, sin frases institucionales»): pedirla textual hacía que el cierre leyera la instrucción en voz alta o que el plan no
   // pasara nunca. Si es una instrucción, alcanza con que el cierre diga el nombre de la marca.
   const esInstruccion = /^\s*(cierra|cerrar|termina|terminar|que cierre|usar|usá|decir|decí)\b|\bsin frases\b/i.test(esencia.cierre || '');
@@ -224,7 +224,7 @@ export function guardiaAnimacion(dir) {
     if (PROHIBIDO.test(c.txt)) malos.push(`chip «${c.txt}»: promete o deriva afuera (sacá precio/envío/redes)`);
   });
   if ((a.chips || []).length > 7) malos.push('más de 7 chips (dejá como máximo 7, uno por escena)');
-  // Capa de TEXTO del triple gancho (30-Oct, espejo de Lemirk: el plan la omitió y la frenó el revisor de sentido al final).
+  // Capa de TEXTO del triple gancho (30-Oct, espejo de una cuenta: el plan la omitió y la frenó el revisor de sentido al final).
   { const c1 = (a.chips || []).find((c) => c.escena === 1);
     if (!c1 || !c1.big) malos.push('escena 1: falta el chip «big: true» del gancho en chips[] (3 a 7 palabras, <= 20 caracteres, ej. { "escena": 1, "txt": "¿SIGUE DOLOR?", "big": true })');
     else { const n = String(c1.txt).replace(/<br\s*\/?>/g, ' ').trim().split(/\s+/).length; if (n < 2 || n > 7) malos.push(`chip del gancho «${c1.txt}»: tiene ${n} palabras; dejalo entre 2 y 7 palabras (ideal 3 a 5) y <= 20 caracteres`); } }

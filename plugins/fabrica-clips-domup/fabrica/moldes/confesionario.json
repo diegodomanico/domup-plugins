@@ -2,7 +2,7 @@
  "id": "confesionario",
  "nombre": "🎥 Confesionario (reality)",
  "estado": "aprobado",
- "origen": "Mini serie de Veoquiero, episodios aprobados ep03-ep17 (Oct-2026): un integrante confiesa en la cabina roja tipo reality y el resto es la historia en la casa.",
+ "origen": "Mini serie de una cuenta, episodios aprobados ep03-ep17 (Oct-2026): un integrante confiesa en la cabina roja tipo reality y el resto es la historia en la casa.",
  "sirve_para": "productos de uso cotidiano o divertidos donde hay una anécdota que contar: juguetes, disfraces, hogar, tecnología chica, regalos. Cualquier marca con elenco puede usarlo.",
  "estructura": [
   {"beat": "confiesa_problema", "que": "escena 1 en el CONFESIONARIO: un personaje confiesa el problema con humor a cámara", "fx": ["cartel_personaje"]},

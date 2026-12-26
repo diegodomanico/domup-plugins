@@ -22,28 +22,28 @@ LAS REGLAS DE DIEGO (22-Oct-2026), que la guardia controla:
 - Frase «a cámara» (modo "camara") solo si ese personaje está en el cuadro de esa escena (plan.json → cuadros[n].personajes) y de
   frente. El resto va en off (modo "off"), narrado por un adulto.
 - QUIÉN HABLA DEPENDE DE LA MARCA:
-  · CON narrador fijo (el pedido trae estilo.narrador_off, Veoquiero): como en los episodios aprobados ep16/ep17, UNA frase en
+  · CON narrador fijo (el pedido trae estilo.narrador_off, una cuenta): como en los episodios aprobados ep16/ep17, UNA frase en
     off por escena, de 5 a 10 palabras, siempre con la voz del narrador; la escena del confesionario lleva solo la frase a cámara.
   · SIN narrador fijo (todas las demás): HABLAN LOS PERSONAJES. Las frases son las líneas del guion que eligió el vendedor,
     dichas por quien las dice en el guion: a cámara si está en el cuadro y de frente, o en off con SU voz si no. La escena 1
     dice el «hook» del guion TEXTUAL. Podés acortar una línea para que entre en la escena, nunca cambiarla por una descripción.
-  · EN NINGÚN CASO la voz relata lo que la imagen ya muestra (27-Oct, sillas de CHAN'S: «Diego trae el pack de seis sillas»,
+  · EN NINGÚN CASO la voz relata lo que la imagen ya muestra (27-Oct, sillas de una cuenta: «Diego trae el pack de seis sillas»,
     «Diego la abre con una sola mano»; Diego: «es MALÍSIMO… parece que relata lo que hace Diego… no tiene gancho ni gracia»).
     La voz da lo que no se ve: lo que siente o le dice al otro, el motivo, el chiste, el remate. Un revisor de sentido lo lee
     antes de animar y la guardia rechaza un off que arranca con el nombre de un personaje.
-  · GUIONES APROBADOS ANTES DE ESTA REGLA (28-Oct, tira LED de Veoquiero: el guion elegido decía «Nacho desenrolló diez metros
+  · GUIONES APROBADOS ANTES DE ESTA REGLA (28-Oct, tira LED de una cuenta: el guion elegido decía «Nacho desenrolló diez metros
     detrás del mueble»; el plan lo copió por fidelidad, el revisor lo rechazó por relatar y el pedido quedó trabado). Si una
     línea del guion elegido describe lo que se ve, NO se copia: se reescribe con la voz que corresponde (el narrador, en
     primera persona y con su opinión o su chiste; o el personaje) conservando QUÉ pasa en la escena, el gancho y el remate.
     Ser fiel al guion es respetar la historia y el tono, no repetir una frase que relata.
-  · NUNCA SE CAMBIA UNA LÍNEA POR UN DATO DE LA FICHA (29-Oct, lámparas de Grupo Alterna: el plan sacó la duda de la ayudante
+  · NUNCA SE CAMBIA UNA LÍNEA POR UN DATO DE LA FICHA (29-Oct, lámparas de una cuenta: el plan sacó la duda de la ayudante
     «¿Y con este vapor no se te va a empañar?» y el remate «Ahora el que se corta soy yo, no la lámpara», y puso «esta lámpara
     trae IP65» y «es hermética y sirve en taller, cochera o almacén»; el revisor de sentido lo rechazó dos veces). Las dudas, los
     chistes y los remates del guion aprobado se dicen como están; los datos técnicos van a los efectos (un contador, un paso, un
     sello) y a los chips, no a la boca de los personajes. La última frase antes del cierre es el remate de la historia, nunca
     una lista de características.
 - Si el vendedor eligió usar el lema de su marca (`pedido.cierre_elegido === "esencia"`) y el pedido trae `cierre_audio`, `cierre_voz.texto` es TEXTUAL `cierre_audio.texto`. Si el guion elegido en `guiones.json` trae campo `cierre` (y no eligió el lema fijo de marca), `cierre_voz.texto` es ese `cierre` del guion (acción o beneficio en <= 8 palabras).
-- MOVIMIENTOS SIMPLES, NUNCA MECANISMOS FINOS (29-Oct, paraguas de Veoquiero: «mete el paraguas en la funda» salió dos veces
+- MOVIMIENTOS SIMPLES, NUNCA MECANISMOS FINOS (29-Oct, paraguas de una cuenta: «mete el paraguas en la funda» salió dos veces
   mal; el paraguas se daba vuelta solo, cambiaba de tamaño y nunca entraba). Flow no anima bien encajar, enfundar, enroscar,
   abrochar ni meter una cosa dentro de otra. La acción de cada escena es un movimiento grande y simple (levanta, muestra,
   gira despacio, camina, sonríe, se sorprende) y el resultado de un mecanismo se muestra como ESTADO ya hecho (el paraguas ya
@@ -62,9 +62,9 @@ LAS REGLAS DE DIEGO (22-Oct-2026), que la guardia controla:
 - Hasta 10 palabras por frase. La voz no dura más que la escena: hasta 10 letras por segundo de
   video (una escena de 4 s, hasta 40 letras sumando sus frases; si hace falta más, "duracion": 6 u 8). Voseo y la variante del país de la esencia. Tildes y signos completos.
 - Nada de precios, promos, envío, cuotas, garantías, links, redes ni «seguinos», ni nada de esencia.nunca_decir.
-- Si esencia.cierre es una INSTRUCCIÓN y no una frase («Cierra con el nombre de la tienda RACER BIKES…»), cierre_voz.texto es
-  lo que pide (el nombre de la marca, «RACER BIKES.»), nunca la instrucción leída en voz alta (05-Nov).
-- El cierre del clip (priorizando `guion.cierre` de `guiones.json` si viene informado y el vendedor no eligió el lema de la marca, o `esencia.cierre` si lo eligió como cierre fijo) NO va en las escenas: va aparte, en "cierre_voz", y se dice sobre la placa final (ICAS, 20-Oct). Lo dice el personaje principal con voz. La escena 6 lleva su propia frase. Si `pedido.sin_cierre` es `true`, omitir `cierre_voz`.
+- Si esencia.cierre es una INSTRUCCIÓN y no una frase («Cierra con el nombre de la tienda <MARCA>…»), cierre_voz.texto es
+  lo que pide (el nombre de la marca y un punto), nunca la instrucción leída en voz alta (05-Nov).
+- El cierre del clip (priorizando `guion.cierre` de `guiones.json` si viene informado y el vendedor no eligió el lema de la marca, o `esencia.cierre` si lo eligió como cierre fijo) NO va en las escenas: va aparte, en "cierre_voz", y se dice sobre la placa final (una cuenta, 20-Oct). Lo dice el personaje principal con voz. La escena 6 lleva su propia frase. Si `pedido.sin_cierre` es `true`, omitir `cierre_voz`.
 - VOSEO EN LA VOZ (07-Oct): si una frase tiene un imperativo de voseo con pronombre pegado (encontralo, sumalo, mirala,
   probalo), agregá "decir": la misma frase con la tilde marcada ("Encontrálo", "Sumálo") para que ElevenLabs no la lea en
   tuteo. "texto" queda bien escrito (es el subtítulo); "decir" es solo lo que se manda a la voz.
@@ -102,7 +102,7 @@ ESCRIBÍ anim-plan.json con este formato EXACTO:
  "outro": {"eyebrow": "<QUÉ ES · DATO CLAVE, en mayúsculas>", "titulo": "<2 a 4 palabras, hasta 12 letras por renglón, con <br>>",
            "puntos": ["<3 beneficios verificables, hasta 30 caracteres cada uno (máximo 38)>"], "cta1": "COMPRALO AHORA", "cta2": "MIRÁ MÁS EN LA TIENDA"}}   (en voseo; si la esencia es de tuteo el montaje los pasa a «CÓMPRALO AHORA» y «MIRA MÁS EN LA TIENDA»)
 
-- OFF ANTES DE CÁMARA (29-Oct, Grupo Alterna: Lupita hablaba en off 1,6 s y en el video Rodrigo ya movía los labios a los
+- OFF ANTES DE CÁMARA (29-Oct, una cuenta: Lupita hablaba en off 1,6 s y en el video Rodrigo ya movía los labios a los
   0,7 s; el montaje tuvo que congelar el arranque). Si en una escena una frase en off va ANTES de la frase a cámara, el prompt de
   esa escena dice que el personaje escucha o reacciona primero y empieza a hablar recién a los 2-2,5 s («listens first, then at
   about 2 seconds starts speaking»). Lo mismo si la escena arranca con una pausa dramática.
@@ -119,7 +119,7 @@ ESCRIBÍ anim-plan.json con este formato EXACTO:
   los dos en la misma escena (con el subtítulo serían tres textos a la vez).
 
 - GRÁFICAS: 2 O 3 POR ESCENA (Diego, 30-Oct: «muy poquitas las animaciones… necesito gráficas… te estás quedando corto… y no
-  reiteremos»; antes, 29-Oct: «mínimo 6 efectos, 1 por escena»; la vara es el clip «misión» de la funda de MTL). Cada escena
+  reiteremos»; antes, 29-Oct: «mínimo 6 efectos, 1 por escena»; la vara es el clip «misión» de la funda de una cuenta). Cada escena
   lleva 2 o 3 efectos en "efectos", elegidos por lo que pasa en ESA escena; en el clip, al menos 6 tipos distintos (8 si el pedido
   viene con 8 escenas) y no más de 2 del mismo tipo. Escalonalos: uno cuando arranca la acción y otro en el momento clave ("en" distinto).
   · paso {n, txt}: una acción del uso o del armado («PASO 1 · ABRÍS LA CAJA»).

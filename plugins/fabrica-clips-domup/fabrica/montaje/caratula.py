@@ -71,7 +71,7 @@ PAD_ALT_ARRIBA = 32
 PAD_ALT_ABAJO = 12
 PASO_ESCANEO_Y = 8
 
-ROJO = (176, 18, 23)          # color de la franja por default (rojo Veoquiero oscurecido); la marca lo puede cambiar
+ROJO = (176, 18, 23)          # color de la franja por default (rojo una cuenta oscurecido); la marca lo puede cambiar
 LOGO = None
 F_TIT = next((f for f in ('C:/Windows/Fonts/ariblk.ttf', '/System/Library/Fonts/Supplemental/Arial Black.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf') if __import__('os').path.exists(f)), 'DejaVuSans-Bold.ttf')
 F_TXT = next((f for f in ('C:/Windows/Fonts/arialbd.ttf', '/System/Library/Fonts/Supplemental/Arial Bold.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf') if __import__('os').path.exists(f)), 'DejaVuSans-Bold.ttf')

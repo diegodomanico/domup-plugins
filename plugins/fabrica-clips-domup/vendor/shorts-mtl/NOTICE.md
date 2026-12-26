@@ -1,4 +1,4 @@
-# shorts-mtl (partes publicables)
+# Método de shorts (partes publicables)
 
 Scripts y recursos de montaje de la fábrica de clips de DomUP.
 - `assets/emoji/`: íconos Twemoji, © Twitter, Inc. y colaboradores, licencia CC-BY 4.0 (https://github.com/twitter/twemoji).

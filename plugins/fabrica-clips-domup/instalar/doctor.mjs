@@ -352,94 +352,65 @@ export function resolverGraciaVersion(req = null, ahoraMs = Date.now()) {
   };
 }
 
+// Copias del plugin que maneja la propia app: las que baja de la cuenta de Claude (`synced`, `remote-plugins`) y las que
+// viven en la carpeta de datos de la app de escritorio. La cuenta puede ser personal o de una organización: ahí llega
+// igual lo que agregó la persona y lo que repartió un administrador, así que la ruta no dice de quién es.
+// Doc oficial: https://code.claude.com/docs/en/plugins/loading.md («Plugins synced from claude.ai»).
+export function esCopiaDeLaApp(pluginRoot = PLUGIN_ROOT) {
+  const ruta = String(pluginRoot ?? '').toLowerCase().replace(/\\/g, '/');
+  if (/(?:^|\/)(?:synced|\.?remote-plugins)(?:\/|$)/.test(ruta)) return true;
+  if (ruta.includes('/.claude/plugins/marketplaces/') || ruta.includes('/.claude/plugins/cache/')) return false;
+  return (
+    ruta.includes('/appdata/roaming/claude/') ||
+    ruta.includes('/localcache/roaming/claude/') || // app instalada desde la tienda de Windows
+    ruta.includes('/library/application support/claude/')
+  );
+}
+
+// Carpeta del sistema donde solo un administrador puede dejar plugins para toda la organización.
+// Doc oficial: https://claude.com/docs/third-party/claude-desktop/organization-plugins.md
+const RE_CARPETA_ORG = /^(?:[a-z]:)?\/(?:library\/application support\/claude|program files\/claude|etc\/claude-desktop)\/org-plugins(?:\/|$)/;
+
+/**
+ * Dice quién actualiza el plugin en esta compu: 'team' (una organización), 'personal' (quien lo instaló) o 'desconocida'.
+ * 'team' exige una marca documentada de organización y nunca se afirma por descarte:
+ *   - la carpeta de sistema `org-plugins`, o
+ *   - el registro del plugin en installed_plugins.json con `scope: "managed"` (configuración administrada).
+ * Una copia que maneja la app es 'desconocida': no hay una marca DOCUMENTADA en disco que separe cuenta personal de
+ * organización. Sí hay datos sin documentar al lado de esas copias (dentro de `synced`, `manifest.json` y
+ * `<plugin>.meta.json` traen el tipo de marketplace y la preferencia de instalación). No se usan hasta comparar qué dicen
+ * en una cuenta de organización real y en una personal con el marketplace domup.
+ */
 export function detectarInstalacionPlugin(opts = {}) {
   const pluginRoot = String(opts.pluginRoot ?? PLUGIN_ROOT ?? '');
   const homeDir = String(opts.homeDir ?? homedir());
-  const appDataDir = String(opts.appDataDir ?? process.env.APPDATA ?? '');
-  const normRoot = pluginRoot.toLowerCase().replace(/\\/g, '/');
+  const ruta = pluginRoot.toLowerCase().replace(/\\/g, '/');
 
-  if (/(?:^|\/)(?:synced|managed|org|organization|enterprise|remote-plugins|org-plugins)(?:\/|$)/.test(normRoot)) {
-    return 'team';
-  }
+  if (RE_CARPETA_ORG.test(ruta)) return 'team';
 
-  const tieneDesktopAppDir = normRoot.includes('/appdata/roaming/claude/') || normRoot.includes('/library/application support/claude/');
-  const esCachePersonalClaude = normRoot.includes('/.claude/plugins/marketplaces/') || normRoot.includes('/.claude/plugins/cache/');
-  if (tieneDesktopAppDir && !esCachePersonalClaude) {
-    return 'team';
-  }
-
-  try {
-    const installed = leerJsonSeguro(join(homeDir, '.claude', 'plugins', 'installed_plugins.json'));
-    const rawPlugins = installed?.plugins && typeof installed.plugins === 'object' ? installed.plugins : installed;
-    if (rawPlugins && typeof rawPlugins === 'object') {
-      const entries = Array.isArray(rawPlugins)
-        ? rawPlugins
-        : Object.entries(rawPlugins).flatMap(([k, v]) => {
-            const lista = Array.isArray(v) ? v : [v];
-            return lista.map((item) => ({ key: k, ...(item && typeof item === 'object' ? item : {}) }));
-          });
-      for (const e of entries) {
-        const keyTxt = String(e?.key || e?.name || e?.plugin || '').toLowerCase();
-        const pathTxt = String(e?.installPath || e?.path || '').toLowerCase().replace(/\\/g, '/');
-        if (!keyTxt.includes('fabrica-clips-domup') && !pathTxt.includes('fabrica-clips-domup')) continue;
+  let instaladoPorLaPersona = false;
+  const installed = leerJsonSeguro(join(homeDir, '.claude', 'plugins', 'installed_plugins.json'));
+  const registros = installed?.plugins && typeof installed.plugins === 'object' ? installed.plugins : installed;
+  if (registros && typeof registros === 'object') {
+    for (const [clave, valor] of Object.entries(registros)) {
+      for (const e of Array.isArray(valor) ? valor : [valor]) {
+        const id = String(Array.isArray(registros) ? e?.key || e?.name || e?.plugin || '' : clave).toLowerCase();
+        if (id !== 'fabrica-clips-domup' && !id.startsWith('fabrica-clips-domup@')) continue;
         const scope = String(e?.scope || '').toLowerCase();
-        if (
-          e?.synced === true ||
-          e?.isSynced === true ||
-          e?.readOnly === true ||
-          e?.read_only === true ||
-          ['org', 'team', 'enterprise', 'managed'].includes(scope) ||
-          /(?:^|\/)(?:synced|managed|org|organization|enterprise|remote-plugins)(?:\/|$)/.test(pathTxt)
-        ) {
-          return 'team';
-        }
-        if (scope === 'user' || scope === 'local' || keyTxt.endsWith('@domup')) {
-          return 'personal';
-        }
+        if (scope === 'managed') return 'team';
+        // `@claudeai-…` es una biblioteca de claude.ai: puede ser la de la organización o la de la persona.
+        if (['user', 'project', 'local'].includes(scope) && !id.includes('@claudeai-')) instaladoPorLaPersona = true;
       }
     }
-  } catch { /* ignorar archivo malformado */ }
-
-  try {
-    const mk = leerJsonSeguro(join(homeDir, '.claude', 'plugins', 'known_marketplaces.json'));
-    if (mk && typeof mk === 'object') {
-      for (const [k, v] of Object.entries(mk)) {
-        const repoTxt = String(v?.source?.repo || '').toLowerCase();
-        if (!k.toLowerCase().includes('domup') && !repoTxt.includes('domup-plugins')) continue;
-        const scope = String(v?.scope || '').toLowerCase();
-        if (v?.synced === true || v?.managed === true || v?.readOnly === true || ['org', 'team', 'enterprise', 'managed'].includes(scope)) {
-          return 'team';
-        }
-      }
-    }
-  } catch { /* ignorar */ }
-
-  const marcadoresTeam = [
-    join(homeDir, '.claude', 'plugins', 'synced'),
-    join(homeDir, '.claude', 'plugins', 'synced_plugins.json'),
-    ...(appDataDir
-      ? [
-          join(appDataDir, 'Claude', 'synced_plugins.json'),
-          join(appDataDir, 'Claude', 'plugins', 'synced'),
-        ]
-      : []),
-    ...(IS_MAC
-      ? [
-          join(homeDir, 'Library', 'Application Support', 'Claude', 'synced_plugins.json'),
-          join(homeDir, 'Library', 'Application Support', 'Claude', 'plugins', 'synced'),
-        ]
-      : []),
-  ];
-  if (marcadoresTeam.some((p) => existsSync(p))) {
-    return 'team';
   }
 
-  try {
-    const settings = leerJsonSeguro(join(homeDir, '.claude', 'settings.json'));
-    if (settings?.extraKnownMarketplaces?.domup) return 'personal';
-  } catch { /* ignorar */ }
+  // Puede haber además una instalación propia, pero la que está corriendo es la de la app: no se sabe quién la maneja.
+  if (esCopiaDeLaApp(pluginRoot)) return 'desconocida';
+  if (instaladoPorLaPersona) return 'personal';
 
-  if (esCachePersonalClaude) return 'personal';
+  // Copia bajada de un marketplace agregado en esta compu. El `extraKnownMarketplaces.domup` de settings.json no cuenta
+  // como prueba: lo escribe este mismo doctor (asegurarAutoupdate).
+  if (/\/\.claude\/plugins\/(?:marketplaces|cache)\/(?!claudeai-)/.test(ruta)) return 'personal';
   return 'desconocida';
 }
 
@@ -483,7 +454,116 @@ export function parsearPublicadaMs(publicada, publicadaAt = null) {
   return Date.UTC(yy, mm - 1, dd) + mins * 60_000;
 }
 
-export function construirMensajeActualizarPlugin(instalacionTipo, verInfo = null) {
+// Quién y cómo actualiza: una acción por paso y, aparte, qué hacer si no alcanza. Van iguales en
+// domup-mcp/app/api/mcp/clips-textos-actualizar.ts y lib/clipsPaso0Puro.mjs (lo controla scripts/plugins/doctor.test.mjs). Botones y menús verificados el 25-Dic-2026 en la documentación oficial:
+//   https://claude.com/docs/plugins/overview  («Manage installed plugins»: Add → Manage marketplaces, Check for updates)
+//   https://claude.com/docs/plugins/admin     («Manage synced marketplaces»: Re-sync / Check for updates)
+//   https://claude.com/docs/cowork/guide/plugins  («This plugin is required by your organization»)
+// 'personal' es una instalación hecha en esa compu: no figura en la lista de marketplaces de la cuenta, así que «Manage
+// marketplaces» no le sirve. Se actualiza sola en una sesión local de la pestaña Code: espera hasta 10 minutos después del
+// primer mensaje y recién ahí baja, por eso el texto dice 15. Cowork lee los plugins de la cuenta, no los de la compu:
+//   https://claude.com/docs/plugins/platform-support  («Claude Code reads them from the machine it runs on»)
+//   https://code.claude.com/docs/en/desktop.md  (pestaña Code, entorno Local)
+//   https://code.claude.com/docs/en/plugins/loading.md  («When auto-update runs»)
+//   https://code.claude.com/docs/en/plugins/troubleshooting.md  («A plugin doesn't update in the desktop app»)
+//
+// Variantes de una instalación hecha en la compu, según la actualización automática:
+//   personal_falta   sin activar: cerrar y reabrir no alcanza, primero la activa este diagnóstico sin --solo-chequeo.
+//   personal_recien  este mismo diagnóstico la acaba de activar: se toma al reabrir («After changing auto-update or
+//                    settings, quit and reopen the desktop app»). Solo existe acá.
+//   personal_error   no baja nada solo («Settings errors stop auto-update»): va directo a DomUP, sin pasos.
+export const COMO_ACTUALIZAR = {
+  personal: {
+    intro: 'Se actualiza desde tu compu:',
+    pasos: [
+      'En la app de Claude, abrí la pestaña «Code». En Cowork no funciona: no actualiza lo que está instalado en tu compu.',
+      'Elegí «Local» (tu compu, no la nube).',
+      'Mandá un mensaje.',
+      'Dejá la app abierta unos 15 minutos: así la actualización automática baja la versión nueva.',
+      'Cerrá Claude por completo (ícono junto al reloj en Windows o Cmd+Q en Mac).',
+      'Volvé a abrirlo.',
+    ],
+    alFinal: [
+      'Si sigue la versión vieja, escribile a DomUP y la actualizamos con vos.',
+    ],
+  },
+  personal_falta: {
+    intro: 'Se actualiza desde tu compu:',
+    pasos: [
+      'Decile a Claude «revisá mi fábrica»: así queda activada la actualización automática de tu compu.',
+      'Cerrá Claude por completo (ícono junto al reloj en Windows o Cmd+Q en Mac).',
+      'Volvé a abrirlo, para que la tome.',
+      'En la app de Claude, abrí la pestaña «Code». En Cowork no funciona: no actualiza lo que está instalado en tu compu.',
+      'Elegí «Local» (tu compu, no la nube).',
+      'Mandá un mensaje.',
+      'Dejá la app abierta unos 15 minutos: así la actualización automática baja la versión nueva.',
+      'Cerrá Claude por completo otra vez.',
+      'Volvé a abrirlo.',
+    ],
+    alFinal: [
+      'Si sigue la versión vieja, escribile a DomUP y la actualizamos con vos.',
+    ],
+  },
+  personal_recien: {
+    intro: 'Se actualiza desde tu compu:',
+    pasos: [
+      'Cerrá Claude por completo (ícono junto al reloj en Windows o Cmd+Q en Mac).',
+      'Volvé a abrirlo, para que tome la actualización automática.',
+      'En la app de Claude, abrí la pestaña «Code». En Cowork no funciona: no actualiza lo que está instalado en tu compu.',
+      'Elegí «Local» (tu compu, no la nube).',
+      'Mandá un mensaje.',
+      'Dejá la app abierta unos 15 minutos: así la actualización automática baja la versión nueva.',
+      'Cerrá Claude por completo otra vez.',
+      'Volvé a abrirlo.',
+    ],
+    alFinal: [
+      'Si sigue la versión vieja, escribile a DomUP y la actualizamos con vos.',
+    ],
+  },
+  personal_error: {
+    intro: 'La actualización automática de tu compu tiene un error y la versión nueva no va a bajar sola: escribile a DomUP y la actualizamos con vos.',
+    pasos: [],
+    alFinal: [],
+  },
+  team: {
+    intro: 'Lo actualiza tu organización:',
+    pasos: [
+      'Pedile al dueño de tu organización en Claude (Owner) que entre a Organization settings → Plugins & skills → Marketplaces.',
+      'Que abra «domup» y toque «Re-sync» o «Check for updates» (el que le aparezca).',
+      'Cuando te avise que está, cerrá Claude por completo (ícono junto al reloj en Windows o Cmd+Q en Mac).',
+      'Volvé a abrirlo.',
+    ],
+    alFinal: [
+      'Si el dueño repartió el plugin por otro lado, que publique ahí la versión nueva.',
+      'Si sigue la versión vieja, escribile a DomUP.',
+    ],
+  },
+  desconocida: {
+    intro: 'Probá primero esto:',
+    pasos: [
+      'En la app de Claude, entrá a Plugins (si ves «Personalizar» o «Customize», está ahí adentro).',
+      'Tocá Agregar (Add) → «Manage marketplaces» (administrar las tiendas de plugins). Estos carteles pueden aparecerte traducidos.',
+      'Buscá «domup» y elegí «Check for updates» (buscar actualizaciones).',
+      'Activá también «Sync automatically» (sincronizar solo), para que la próxima llegue sola.',
+      'Cerrá Claude por completo (ícono junto al reloj en Windows o Cmd+Q en Mac).',
+      'Volvé a abrirlo.',
+    ],
+    alFinal: [
+      'Solo si el menú de «domup» dice «Managed by your administrator» (lo maneja tu administrador), o el plugin dice «This plugin is required by your organization» (tu organización lo exige), lo maneja tu organización. Pedile la actualización a su dueño en Claude (Owner): Organization settings (configuración de la organización) → Plugins & skills → Marketplaces → «domup». Después cerrá y volvé a abrir Claude.',
+      'Si «domup» no aparece en esa lista, o si sigue la versión vieja, escribile a DomUP.',
+    ],
+  },
+};
+
+/** Texto completo, con los pasos numerados y un renglón por acción. `autoupdate`: 'error', 'falta' o 'recien'. */
+export function textoComoActualizar(instalacionTipo, autoupdate = null) {
+  const variante = instalacionTipo === 'personal' ? COMO_ACTUALIZAR[`personal_${autoupdate}`] ?? COMO_ACTUALIZAR.personal : null;
+  const { intro, pasos, alFinal } = variante ?? (instalacionTipo === 'team' ? COMO_ACTUALIZAR.team : COMO_ACTUALIZAR.desconocida);
+  const lista = [intro, ...pasos.map((p, i) => `${i + 1}. ${p}`)].join('\n');
+  return [lista, alFinal.join('\n')].filter(Boolean).join('\n\n');
+}
+
+export function construirMensajeActualizarPlugin(instalacionTipo, verInfo = null, autoupdate = null) {
   const localVer =
     typeof verInfo?.local_version === 'string' && verInfo.local_version.trim()
       ? verInfo.local_version.trim()
@@ -503,13 +583,15 @@ export function construirMensajeActualizarPlugin(instalacionTipo, verInfo = null
       : verInfo?.en_gracia_publicada && typeof verInfo?.horas_restantes_publicada === 'number'
       ? ` (publicada hace < 24 h: se frena en ~${verInfo.horas_restantes_publicada} h si no actualizás)`
       : '';
-  if (instalacionTipo === 'team') {
-    return `El plugin es de Claude Team («Sincronizado desde un repositorio · solo lectura», sin botón Actualizar)${avisoVersion}${avisoGracia}. Pedile al administrador de tu org que vaya a Organization settings → Plugins & skills → Marketplaces → Update en domup (y active Sync automatically); después cerrá por completo Claude y volvé a abrirlo.`;
-  }
-  if (instalacionTipo === 'personal') {
-    return `Actualizá el plugin desde la app de Claude: Personalizar → Plugins → marketplace domup → actualizar fabrica-clips-domup${avisoVersion}${avisoGracia}, luego cerrá por completo Claude y volvé a abrirlo.`;
-  }
-  return `Actualizá fabrica-clips-domup${avisoVersion}${avisoGracia}: si usás Claude personal, entrá en Personalizar → Plugins → domup → actualizar; si dice «Sincronizado desde un repositorio · solo lectura» (Claude Team), pedile al admin de tu org que entre a Organization settings → Plugins & skills → Marketplaces → Update. Luego cerrá por completo Claude y volvé a abrirlo.`;
+  return `Hay que actualizar fabrica-clips-domup${avisoVersion}${avisoGracia}.\n${textoComoActualizar(instalacionTipo, autoupdate)}`;
+}
+
+// Si el instructivo para actualizar ya salió en otro paso, no se repite entero.
+function mensajeFlowManualViejo(yaDijoComoActualizar, instalacionTipo, verInfo, autoupdate) {
+  const base = 'El conector domup-flow quedó desactualizado (falta flow_login o parches de modo manual).';
+  return yaDijoComoActualizar
+    ? `${base} Se arregla con la misma actualización del plugin.`
+    : `${base} ${construirMensajeActualizarPlugin(instalacionTipo, verInfo, autoupdate)}`;
 }
 
 export function evaluarPuertaVersionPaso({
@@ -517,6 +599,7 @@ export function evaluarPuertaVersionPaso({
   localVersion = null,
   verInfo = null,
   instalacionTipo = null,
+  autoupdate = null,
   ahoraMs = Date.now(),
 } = {}) {
   const pasoNorm = normalizarPasoDoctor(paso);
@@ -567,7 +650,7 @@ export function evaluarPuertaVersionPaso({
     en_gracia_publicada: enGraciaPublicada,
     horas_restantes_publicada: horasRestantesPublicada,
   };
-  const baseMsg = estado !== 'ok' ? construirMensajeActualizarPlugin(instalacionTipo, verConLocal) : null;
+  const baseMsg = estado !== 'ok' ? construirMensajeActualizarPlugin(instalacionTipo, verConLocal, autoupdate) : null;
   const mensaje =
     requiereFreno && baseMsg
       ? `Frenado antes de gastar créditos de Flow en ${pasoNorm}: ${baseMsg}`
@@ -725,11 +808,13 @@ function asegurarEnvLocal(workDir, clipsDir, envFile) {
   return Boolean(prev.ELEVENLABS_API_KEY);
 }
 
-function asegurarAutoupdate({ aplicar, instalacionTipo = 'desconocida' }) {
-  if (instalacionTipo === 'team') {
+export function asegurarAutoupdate({ aplicar, instalacionTipo = 'desconocida', homeDir = homedir(), pluginRoot = PLUGIN_ROOT }) {
+  // El auto-update de ~/.claude/settings.json solo rige para marketplaces agregados en esta compu: no toca lo que maneja
+  // una organización ni la copia que baja la app desde la cuenta.
+  if (instalacionTipo === 'team' || esCopiaDeLaApp(pluginRoot)) {
     return 'ok';
   }
-  const dir = join(homedir(), '.claude');
+  const dir = join(homeDir, '.claude');
   const archivo = join(dir, 'settings.json');
   if (!existsSync(archivo)) {
     if (!aplicar) return 'falta';
@@ -1100,8 +1185,10 @@ export async function ejecutarDoctor(opts = {}) {
       }
     }
 
+    let autoupdateParaTexto = autoupdate;
     if (!soloChequeo && autoupdate !== 'ok') {
       autoupdate = asegurarAutoupdate({ aplicar: true, instalacionTipo });
+      autoupdateParaTexto = autoupdate === 'ok' ? 'recien' : autoupdate;
     }
     let versionEstado = cached.piezas?.version ?? 'ok';
     let versionPublicada = cached.publicada ?? null;
@@ -1147,10 +1234,10 @@ export async function ejecutarDoctor(opts = {}) {
       );
     }
     if (piezas.version !== 'ok') {
-      pasosUsuario.push(construirMensajeActualizarPlugin(instalacionTipo, verInfoHook));
+      pasosUsuario.push(construirMensajeActualizarPlugin(instalacionTipo, verInfoHook, autoupdateParaTexto));
     }
     if (piezas.flow_manual !== 'ok') {
-      pasosUsuario.push(`El conector domup-flow quedó desactualizado (falta flow_login o parches de modo manual). ${construirMensajeActualizarPlugin(instalacionTipo, verInfoHook)}`);
+      pasosUsuario.push(mensajeFlowManualViejo(piezas.version !== 'ok', instalacionTipo, verInfoHook, autoupdateParaTexto));
     }
     const faltantes = Object.entries(piezas)
       .filter(([, est]) => est !== 'ok' && est !== 'puente_domup' && est !== 'puente_habilitado')
@@ -1405,20 +1492,22 @@ export async function ejecutarDoctor(opts = {}) {
         'Tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local fue rechazada por ElevenLabs (corregila o dejala vacía solo si DomUP te habilitó la voz prestada; si no, cargá tu clave de ElevenLabs, nunca en el chat).',
     );
   }
+  const autoupdateParaTexto = instaladas.includes('autoupdate') ? 'recien' : piezas.autoupdate;
   const puertaPaso = evaluarPuertaVersionPaso({
     paso,
     localVersion: pluginVersion,
     verInfo,
     instalacionTipo,
+    autoupdate: autoupdateParaTexto,
     ahoraMs,
   });
   if (puertaPaso.requiere_freno && puertaPaso.mensaje) {
     pasosUsuario.unshift(puertaPaso.mensaje);
   } else if (piezas.version !== 'ok') {
-    pasosUsuario.push(construirMensajeActualizarPlugin(instalacionTipo, verInfo));
+    pasosUsuario.push(construirMensajeActualizarPlugin(instalacionTipo, verInfo, autoupdateParaTexto));
   }
   if (piezas.flow_manual !== 'ok') {
-    pasosUsuario.push(`El conector domup-flow quedó desactualizado (falta flow_login o parches de modo manual). ${construirMensajeActualizarPlugin(instalacionTipo, verInfo)}`);
+    pasosUsuario.push(mensajeFlowManualViejo(puertaPaso.requiere_freno || piezas.version !== 'ok', instalacionTipo, verInfo, autoupdateParaTexto));
   }
 
   const faltantes = Object.entries(piezas)

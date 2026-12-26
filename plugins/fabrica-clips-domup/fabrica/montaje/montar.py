@@ -1,5 +1,5 @@
 import urllib.parse
-# Montaje automático del clip (script fijo, sin IA). Derivado de clips-auto/.../montaje/armar.py, que salió de veoquiero ep16c.
+# Montaje automático del clip (script fijo, sin IA). Derivado de clips-auto/.../montaje/armar.py, que salió de una cuenta ep16c.
 # Entrada: <dir>/anim-plan.json, <dir>/voz/manifest.json, <dir>/anim/e<N>.mp4, <dir>/pedido.json y marcas/<cust_id>.json.
 # Salida: <dir>/entrega/<item>-<pedido>.mp4 y <dir>/montaje/linea.json (la línea de tiempo, para los controles).
 # Reglas de Diego que acá son código, no criterio:
@@ -36,7 +36,7 @@ def linea_de_tiempo(plan, frases, dur_video, tramos):
     - se usa solo el tramo que la puerta 2 dio por bueno (revision/puerta2.json);
     - si la voz dura más que el video, el video se estira hasta 1,35x; congelar más de 0,4 s no se acepta (SKILL: nada de
       imágenes fijas) y el montaje frena;
-    - el cierre de la marca va sobre la placa final, 0,6 s después del golpe (ICAS 20-Oct)."""
+    - el cierre de la marca va sobre la placa final, 0,6 s después del golpe (una cuenta 20-Oct)."""
     escenas, cursor, T, previa = [], 0.0, 0.0, None
     for e in plan['escenas']:
         desde, hasta = tramos.get(e['n'], (0, dur_video[e['n']]))
@@ -46,7 +46,7 @@ def linea_de_tiempo(plan, frases, dur_video, tramos):
             if f['modo'] == 'camara' and f.get('inicio_en_escena') is not None:
                 if not [x for x in fr if x is not f and 't' in x]:   # primera frase de la escena: se ajusta el recorte
                     # Si los labios de Flow arrancan antes del recorte fijo de 0,2 s, el recorte se achica hasta 0,05 s antes de
-                    # los labios (29-Oct, Grupo Alterna: labios en 0,1 s y recorte en 0,2 dejaban la voz corrida +0,15 s).
+                    # los labios (29-Oct, una cuenta: labios en 0,1 s y recorte en 0,2 dejaban la voz corrida +0,15 s).
                     if f['inicio_en_escena'] < s0 and desde <= 0:
                         s0 = max(0.0, f['inicio_en_escena'] - 0.05)
                     s0 = max(s0, f['inicio_en_escena'] - (max(quiero, ini + 0.1) - ini))
@@ -64,7 +64,7 @@ def linea_de_tiempo(plan, frases, dur_video, tramos):
         # Una escena con frase a cámara NO se estira: el audio va a velocidad normal y los labios quedarían lentos
         # (23-Oct, Diego: «la sincronización labial de Vero quedó mal»; la escena 2 se había estirado a 0,74x).
         # Escena hablada sin video suficiente: el aire después de la última palabra baja de 0,25 a 0,1 s antes de frenar
-        # (30-Oct, VentiMaku cfcaa952: 3,68 s de voz contra 3,43 s de video frenaba el clip por 0,25 s justos).
+        # (30-Oct, una cuenta cfcaa952: 3,68 s de voz contra 3,43 s de video frenaba el clip por 0,25 s justos).
         if hablada and (fin - ini) - util > 0.25: fin = max(cursor + 0.1, ini + MIN_ESC)
         vel = 1.0 if (fin - ini <= util or hablada) else max(1 / 1.35, util / (fin - ini))
         congela = (fin - ini) - util / vel
@@ -73,11 +73,11 @@ def linea_de_tiempo(plan, frases, dur_video, tramos):
         escenas.append({'n': e['n'], 'ini': round(ini, 3), 'fin': round(fin, 3), 's0': round(s0, 3), 'vel': round(vel, 3), 'video': dur_video[e['n']]})
         T = fin
     for f in frases:
-        if f['escena'] == 'cierre': f['t'] = round(T + 0.6, 3)   # 0,6 s después del golpe (ICAS 20-Oct; con 0,25 el boom tapaba la marca, 23-Oct)
+        if f['escena'] == 'cierre': f['t'] = round(T + 0.6, 3)   # 0,6 s después del golpe (una cuenta 20-Oct; con 0,25 el boom tapaba la marca, 23-Oct)
     return escenas
 
 def subtitulos(frases):
-    """El texto escrito sale SIEMPRE del plan (whisper pierde «¿», escribe «Milly», junta «VeoQuiero»: ep05 y 23-Oct).
+    """El texto escrito sale SIEMPRE del plan (whisper pierde «¿», escribe «Milly», junta «una cuenta»: ep05 y 23-Oct).
     Si whisper partió distinto las palabras, los tiempos se reparten por letras entre la primera y la última."""
     out = []
     for f in frases:
@@ -86,7 +86,7 @@ def subtitulos(frases):
         if len(ws) == len(plan_t):
             tiempos = [(w['s'], w['e']) for w in ws]
         else:
-            # 05-Nov (batería de VentiMaku): repartir por letras entre la primera y la última palabra ignoraba la pausa del medio
+            # 05-Nov (batería de una cuenta): repartir por letras entre la primera y la última palabra ignoraba la pausa del medio
             # («¡Mi celu se muere! … ¿Tienes cargador?») y «¿Tienes» salía 1,68 s antes de decirse. Ahora cada palabra del plan se
             # ancla a la de whisper que coincide (sin tildes ni signos) y el reparto por letras queda solo entre anclas.
             import difflib, unicodedata
@@ -104,7 +104,7 @@ def subtitulos(frases):
                 for j, x in enumerate(seg, start=i0 + 1):
                     t0 = a + (b - a) * acc / tot; acc += len(x); tiempos[j] = (t0, a + (b - a) * acc / tot)
         for (t0, t1), tx in zip(tiempos, plan_t):
-            # 05-Nov (rack de VentiMaku): whisper pega la pausa a la palabra siguiente («¿Quién» de 13,86 a 14,86 s, dicha a las
+            # 05-Nov (rack de una cuenta): whisper pega la pausa a la palabra siguiente («¿Quién» de 13,86 a 14,86 s, dicha a las
             # 14,38): el subtítulo salía al empezar el silencio, 0,53 s antes. Una palabra que dura mucho más de lo que tarda en
             # decirse (~0,09 s por letra + 0,2) arranca donde de verdad se dice: al final de su tramo menos esa duración.
             letras = len(re.sub(r'[^\wáéíóúüñ]', '', tx, flags=re.I)); plaus = 0.09 * letras + 0.2
@@ -143,7 +143,7 @@ def ajustar_duracion_subtitulos(out, min_dur=0.22):
         w['e'] = round(max(w['s'] + 0.12, w['e']), 3)
     return res
 
-# --- Choques visuales (Chilibeans 20-Oct, ep08, ep09, ep10): las caras se miden cuadro por cuadro y cada rótulo va a una
+# --- Choques visuales (una cuenta 20-Oct, ep08, ep09, ep10): las caras se miden cuadro por cuadro y cada rótulo va a una
 #     franja libre de caras, del logo y de los subtítulos. Si no hay franja libre, el montaje frena (no se adivina).
 _CARAS_REL = os.path.join('assets', 'modelos-caras', 'face_detection_yunet_2023mar.onnx')
 _REC_REL = os.path.join('assets', 'modelos-caras', 'face_recognition_sface_2021dec.onnx')
@@ -192,14 +192,14 @@ def caras_en(mp4, t0, t1, solo_personajes=None):
         _, cs = det.detect(fr)
         for c in (cs if cs is not None else []):
             x, y, w, h = c[:4]
-            # Sin tope de tamaño (31-Oct, VentiMaku: el primer plano de Sebastián medía más de 260 px, se descartaba y el sello
+            # Sin tope de tamaño (31-Oct, una cuenta: el primer plano de Sebastián medía más de 260 px, se descartaba y el sello
             # «¡LISTO!» cayó sobre su cara). Una cara grande es justo la que no se puede tapar.
             if w < 30: continue
             if solo_personajes and solo_personajes[1]:
                 rec, fs = solo_personajes
                 f = rec.feature(rec.alignCrop(fr, c))
                 if max(rec.match(f, g, cv2.FaceRecognizerSF_FR_COSINE) for g in fs) < 0.3: continue   # no es un personaje
-            # +45 % arriba por el pelo y +70 % abajo por el mentón y el cuello (31-Oct, VentiMaku: «¡APROBADO!» rozaba el mentón de
+            # +45 % arriba por el pelo y +70 % abajo por el mentón y el cuello (31-Oct, una cuenta: «¡APROBADO!» rozaba el mentón de
             # Héctor y el revisor lo cuenta como rótulo sobre una cara), con un 25 % de aire a los costados.
             cajas.append((x - 0.25 * w, y - 0.45 * h, x + 1.25 * w, y + 1.7 * h))
     return cajas
@@ -300,11 +300,11 @@ def marca_en_html(html, esencia, destino):
             print(f'letra de la esencia: {fam}')
         except Exception as e:
             print(f'letra de la esencia «{fam}» no se pudo bajar ({e}); queda Montserrat')
-    # 10-Nov (panel LED de Grupo Alterna, México, variante «neutro»): los botones salían en voseo («COMPRALO», «MIRÁ MÁS») porque solo
+    # 10-Nov (panel LED de una cuenta, México, variante «neutro»): los botones salían en voseo («COMPRALO», «MIRÁ MÁS») porque solo
     # se pasaban a tú con la variante «tuteo». El voseo es solo para la variante «voseo»; toda otra variante, y todo país que no
     # sin variante cargada, quedan como están.
     _var = str((esencia or {}).get('variante_idioma') or '').lower()
-    if _var and _var != 'voseo':   # botones del cierre en tú (VentiMaku: «Voseo: siempre tuteo»; Grupo Alterna: «neutro»)
+    if _var and _var != 'voseo':   # botones del cierre en tú (una cuenta: «Voseo: siempre tuteo»; una cuenta: «neutro»)
         for a, b in [('COMPRALO', 'CÓMPRALO'), ('MIRÁ MÁS', 'MIRA MÁS'), ('ENCONTRALO', 'ENCUÉNTRALO'), ('PEDILO', 'PÍDELO'),
                      ('Compralo', 'Cómpralo'), ('Mirá más', 'Mira más')]:
             h = h.replace(a, b)
@@ -312,7 +312,7 @@ def marca_en_html(html, esencia, destino):
 
 def fondo_logo(motion, acento, contraste):
     """Si el logo es claro (blanco o casi), las tarjetas blancas del logo pasan a oscuras: blanco sobre blanco no se lee
-    (30-Oct, Herramental Babilonia: el revisor vio «un fantasma blanco sobre blanco» en el cierre)."""
+    (30-Oct, una cuenta: el revisor vio «un fantasma blanco sobre blanco» en el cierre)."""
     from PIL import Image
     src = next((f'{motion}/{n}' for n in ('logo-hd.png', 'logo-sq-abierto.png') if os.path.exists(f'{motion}/{n}')), None)
     html = f'{motion}/index.html'
@@ -332,8 +332,8 @@ def fondo_logo(motion, acento, contraste):
     print(f'logo claro ({round(100 * oscuros)}% de trazo oscuro): tarjetas del logo en {fondo}')
 
 def recortar_blanco(src, dst):
-    """Saca el fondo blanco propio de un logo (Veoquiero: PNG opaco con fondo blanco). Se va el blanco que toca el borde y los
-    huecos chicos de las letras; el blanco grande encerrado por el dibujo (el ojo de Veoquiero) queda. Los bordes se pasan a
+    """Saca el fondo blanco propio de un logo (una cuenta: PNG opaco con fondo blanco). Se va el blanco que toca el borde y los
+    huecos chicos de las letras; el blanco grande encerrado por el dibujo (el ojo de una cuenta) queda. Los bordes se pasan a
     transparencia proporcional para que no quede un filo blanco. Si el logo ya es transparente, no se toca."""
     import cv2, numpy as np
     from PIL import Image
@@ -359,7 +359,7 @@ def recortar_blanco(src, dst):
     return True
 
 def logo_sin_tarjeta(motion):
-    """El logo sin su tarjeta (12-Nov, Veoquiero: «que el logo no tenga ese banner blanco»). Se saca el rectángulo y el logo queda
+    """El logo sin su tarjeta (12-Nov, una cuenta: «que el logo no tenga ese banner blanco»). Se saca el rectángulo y el logo queda
     recortado sobre la imagen, con un contorno claro pegado a su forma (como un sticker) para que se lea sobre cualquier fondo."""
     html = f'{motion}/index.html'
     if not os.path.exists(html): return
@@ -454,11 +454,11 @@ def main(d):
     p2 = f'{d}/revision/puerta2.json'
     # El tramo usable recorta la escena SOLO si el revisor anotó una falla (26-Oct, luces LED: la escena 6 venía «usable 0-2,5 s»
     # sin ninguna falla y la frase no entraba; el video estaba bien hasta el final).
-    # ...y solo si la falla es bloqueante (29-Oct, Grupo Alterna: unas bandas de luz «menor» recortaron la escena 6 a 0,9 s y la
+    # ...y solo si la falla es bloqueante (29-Oct, una cuenta: unas bandas de luz «menor» recortaron la escena 6 a 0,9 s y la
     # voz no entraba).
     tramos = {e['n']: tuple(e['usable']) for e in json.load(open(p2, encoding='utf8')).get('escenas', [])
               if e.get('usable') and any(f.get('severidad') != 'menor' for f in e.get('fallas') or [])} if os.path.exists(p2) else {}
-    # 05-Nov (bolso de Racer, escena 4): Flow dijo otra frase, se reemplazó por texto a voz y la nueva duraba 3,73 s contra 3,35 s de
+    # 05-Nov (bolso de una cuenta, escena 4): Flow dijo otra frase, se reemplazó por texto a voz y la nueva duraba 3,73 s contra 3,35 s de
     # video: el montaje frenaba el clip ya animado por 0,38 s. Si la voz se pasa hasta un 22 % (las tomas de texto a voz cambian de largo en cada vuelta: 13 % y 18 % en el mismo clip), se acelera esa escena (atempo) en vez
     # de congelar la imagen o volver a animar; más que eso sigue frenando.
     for _ in range(3):
@@ -482,14 +482,14 @@ def main(d):
         if f.get('modo') == 'camara' and f.get('inicio_en_escena') is not None:
             e = next(x for x in esc if x['n'] == f['escena'])
             corr = (f['t'] - e['ini']) * e['vel'] + e['s0'] - f['inicio_en_escena'] - e.get('hold', 0)
-            # Frase en off ANTES de la frase a cámara y labios de Flow que arrancan antes (29-Oct, Grupo Alterna: Lupita en off
+            # Frase en off ANTES de la frase a cámara y labios de Flow que arrancan antes (29-Oct, una cuenta: Lupita en off
             # 1,6 s y Rodrigo moviendo los labios a los 0,7 s → +1,51 s). Se sostiene el primer cuadro de la escena mientras suena
             # el off (hasta 1,8 s) y el video arranca después, con los labios en su lugar.
             if 0.1 < corr <= 1.8 and 'hold' not in e and e['vel'] == 1:
                 e['hold'] = round(corr, 3); corr = 0
             if abs(corr) > 0.1:
                 raise SystemExit(f'✗ escena {e["n"]}: la voz a cámara queda corrida {corr:+.2f} s de los labios')
-    # Silencio antes de una frase a cámara (12-Nov, tubos led de Grupo Alterna: «Y por eso traje veinte.» en off y 0,95 s de
+    # Silencio antes de una frase a cámara (12-Nov, tubos led de una cuenta: «Y por eso traje veinte.» en off y 0,95 s de
     # silencio hasta que Iván habla a cámara; el control frena con más de 0,8 s). La frase a cámara no se puede mover (va con los
     # labios), pero la frase en off sí: se corre hacia adelante para repartir el silencio, sin dejar más de 0,75 s antes ni después.
     _fe = [f for f in frases if f['escena'] != 'cierre']
@@ -504,7 +504,7 @@ def main(d):
             _f['t'] = round(_f['t'] + _d, 3)
             print(f'escena {_f["escena"]}: la frase en off se corre {_d:.2f} s para no dejar {_desp:.2f} s de silencio antes de la frase a cámara')
     REEL = esc[-1]['fin']
-    # El cierre dura lo que dura su frase (30-Oct, Herramental Babilonia: la frase de 4,8 s en un cierre fijo de 4,1 s cortaba la
+    # El cierre dura lo que dura su frase (30-Oct, una cuenta: la frase de 4,8 s en un cierre fijo de 4,1 s cortaba la
     # voz en «Mirá la…» y el título quedaba a medias). Mínimo 4,1 s; si la frase es más larga, el cierre se estira y deja 0,7 s de aire.
     ci0 = next((f for f in frases if f['escena'] == 'cierre'), None)
     outro = 0.0 if sin_cierre else (max(OUTRO, round(ci0['t'] + ci0['dur'] - REEL + 0.7, 2)) if ci0 else OUTRO)
@@ -516,7 +516,7 @@ def main(d):
               open(f'{D}/linea.json', 'w', encoding='utf8'), ensure_ascii=False, indent=1)
     # 1. pista de voz (solo ElevenLabs)
     ins, fc = [], []
-    # 05-Nov (VentiMaku, 3 de 5 cambios de Julio: «la voz del hombre está muy baja», «las voces del hijo y la mamá no se escuchan»):
+    # 05-Nov (una cuenta, 3 de 5 cambios pedidos: «la voz del hombre está muy baja», «las voces del hijo y la mamá no se escuchan»):
     # cada frase entraba con su nivel original (la voz de Flow con labios y la de ElevenLabs salen a niveles distintos) y después se
     # normalizaba la pista entera, así que las frases bajas seguían bajas al lado de las otras. Ahora cada frase se lleva al mismo
     # nivel (-20 LUFS medido en su tramo con voz) antes de mezclar; el tope de ganancia evita levantar ruido de una toma casi muda.
@@ -537,9 +537,9 @@ def main(d):
     if nv: print(f'voces: niveles de entrada {min(nv):.1f} a {max(nv):.1f} LUFS, todas llevadas a -20')
     fc.append(''.join(f'[v{i}]' for i in range(len(frases))) + f'amix=inputs={len(frases)}:normalize=0,apad=whole_dur={total}[o]')
     run(['ffmpeg', '-y', '-loglevel', 'error', *ins, '-filter_complex', ';'.join(fc), '-map', '[o]', '-t', str(total), f'{D}/voz.wav'])
-    # Nivel de la voz (27-Oct, sillas de CHAN'S: la voz de esa marca salió de ElevenLabs a -37 LUFS contra -25 de las de Veoquiero;
+    # Nivel de la voz (27-Oct, sillas de una cuenta: la voz de esa marca salió de ElevenLabs a -37 LUFS contra -25 de las de una cuenta;
     # al normalizar el total a -14, la música quedó encima y Diego la oyó «muy fuerte»). La pista de voz se lleva a -20 LUFS y la
-    # música a -14 antes de mezclar (con la sidechain, la misma relación que en los episodios aprobados de Veoquiero: voz -26 y
+    # música a -14 antes de mezclar (con la sidechain, la misma relación que en los episodios aprobados de una cuenta: voz -26 y
     # música -18 dieron +8; acá +6, un poco más suave), así la relación voz/música es la misma en todas las marcas.
     def lufs(f): return float(re.findall(r'I:\s+(-?[\d.]+) LUFS', subprocess.run(['ffmpeg', '-i', f, '-af', 'ebur128', '-f', 'null', '-'], capture_output=True, text=True).stderr)[-1])
     gv = -20 - lufs(f'{D}/voz.wav')
@@ -564,7 +564,7 @@ def main(d):
     con_cara = re.search(r'\b(mask|careta|doll|figure|mannequin|puppet)\b', plan_sb.get('producto_lock', ''), re.I) or any(c.get('cara_tapada') for c in plan_sb.get('cuadros', []))
     solo = firmas([x['retrato'] for x in (pedido.get('elenco') or []) if isinstance(x, dict) and x.get('retrato') and os.path.exists(str(x['retrato'])) and x.get('slot') not in ('perro', 'gato')]) if con_cara else None
     caras = {e['n']: caras_en(f'{d}/anim/e{e["n"]}.mp4', e['s0'], e['s0'] + (e['fin'] - e['ini']) * e['vel'], solo) for e in esc}
-    # Dónde está el producto al empezar cada escena (09-Nov, cámara domo de VentiMaku 7714cd89): se mide antes de elegir
+    # Dónde está el producto al empezar cada escena (09-Nov, cámara domo de una cuenta 7714cd89): se mide antes de elegir
     # subtítulos y logo para que ninguna franja caiga sobre el producto ni el logo.
     prod_caja = {}
     try:
@@ -660,7 +660,7 @@ def main(d):
         y = next((y for y in alturas if y >= SAFE_T and y + 106 <= SAFE_B and not choca((x, y, x + ancho_pl, y + 106), prohibido + [LOGO_CAJA])), None)
         if y is None and cuadro.get('muestra_producto'):
             print(f'placa de {p["personaje"]} en la escena {p["escena"]}: omitida para no tapar el producto'); continue
-        # 05-Nov (batería de VentiMaku): en un primer plano la placa no entraba y el montaje frenaba el clip entero tres vueltas
+        # 05-Nov (batería de una cuenta): en un primer plano la placa no entraba y el montaje frenaba el clip entero tres vueltas
         # seguidas, por un adorno. Como con el producto a la vista: se omite y se avisa; nunca tapa una cara.
         if y is None: print(f'placa de {p["personaje"]} en la escena {p["escena"]}: omitida, no entra sin tapar una cara o un rótulo'); continue
         fx.append({'tipo': 'personaje', 't': round(e['ini'] + 0.2, 2), 'd': round(min(1.9, e['fin'] - e['ini'] - 0.35), 2), 'x': x, 'y': y,
@@ -678,7 +678,7 @@ def main(d):
     for ef in plan.get('efectos', []):
         e = ini.get(ef.get('escena'))
         if not e: continue
-        # 05-Nov (cámara exterior de VentiMaku): con t hasta fin-0,6 y la duración mínima de 0,8 s, una gráfica de fin de escena
+        # 05-Nov (cámara exterior de una cuenta): con t hasta fin-0,6 y la duración mínima de 0,8 s, una gráfica de fin de escena
         # seguía en pantalla 0,2 s después del corte, sobre la escena siguiente, cuyas caras no se habían medido: «PASO 1» cayó en
         # la frente de Valentina. Ahora arranca a más tardar 0,95 s antes del corte, así termina dentro de su escena.
         t = round(max(e['ini'] + 0.05, min(e['fin'] - 0.95, e['ini'] + max(0.1, float(ef.get('en') or 0.3)))), 2)
@@ -692,7 +692,7 @@ def main(d):
         tipo = ef.get('tipo')
         if tipo == 'punch': fx.append({'tipo': 'punch', 't': t, 'd': 0.6, 's': 1.15, 'ox': 50, 'oy': 45}); continue
         if tipo == 'sacudida':
-            # 10-Nov (espejo redondo de Lemirk ec54958b): las líneas de vibración iban siempre al centro del cuadro y cruzaron los ojos
+            # 10-Nov (espejo redondo de una cuenta ec54958b): las líneas de vibración iban siempre al centro del cuadro y cruzaron los ojos
             # de dos caras en primer plano. Van donde no hay caras; si no hay lugar, no van.
             r_s = 150
             try: caras_s = caras_en(f'{d}/anim/e{ef["escena"]}.mp4', e['s0'] + max(0.0, t - e['ini'] - 0.1) * e['vel'], e['s0'] + (t - e['ini'] + 0.7) * e['vel'], solo)
@@ -821,12 +821,12 @@ def main(d):
     m1 = _hex(col.get('primario'))
     if m1 and _contraste_blanco(m1) >= 3: marca['acento'] = m1
     # --m2 lleva texto blanco encima (el número del paso, la tilde de los checks): tiene que contrastar con el blanco. Sin acento
-    # usable en la esencia va un casi negro (30-Oct, Herramental Babilonia: con el blanco de respaldo los números no se veían).
+    # usable en la esencia va un casi negro (30-Oct, una cuenta: con el blanco de respaldo los números no se veían).
     m2 = next((c for c in (_hex(col.get('acento')), _hex(col.get('secundario'))) if c and _contraste_blanco(c) >= 2.5), '#1d1d1f')
-    if marca.get('acento'):   # el rojo Veoquiero de la plantilla pasa a ser el color de la marca
+    if marca.get('acento'):   # el rojo una cuenta de la plantilla pasa a ser el color de la marca
         h = marca['acento'].lstrip('#'); rgb = [int(h[i:i + 2], 16) for i in (0, 2, 4)]
         tinte = lambda k: '#' + ''.join(f'{round(255 - (255 - v) * k):02x}' for v in rgb)   # k = cuánto color sobre el blanco
-        # también los anillos y el fondo rosado del cierre (27-Oct, CHAN'S: el cierre salía rosa Veoquiero con logo azul)
+        # también los anillos y el fondo rosado del cierre (27-Oct, una cuenta: el cierre salía rosa una cuenta con logo azul)
         b = (open(f'{D}/build.mjs', encoding='utf8').read().replace('#E61B1F', marca['acento'])
              .replace('230,27,31', ','.join(map(str, rgb))).replace('#fff6f6', tinte(0.04)).replace('#fde3e3', tinte(0.12)))
         open(f'{D}/build.mjs', 'w', encoding='utf8').write(b)
@@ -844,7 +844,7 @@ def main(d):
         hd = next((p for p in [marca.get('logo_hd'), *glob.glob(os.path.join(os.path.dirname(marca['assets'][0]), 'logo-hd.png'))] if p and os.path.exists(p)), None) if marca.get('assets') else None
         if hd: shutil.copy(hd, f'{D}/motion/logo-hd.png')
         # logo cuadrado para la escena del medio (donde el cuadrado pestañea): sale de la carpeta del logo si existe
-        # Logo en bloque (Diego, 29-Oct: «separar Venti y Maku en dos líneas, que quede más cuadrado»): si la marca tiene
+        # Logo en bloque (Diego, 29-Oct: «separar las dos palabras de la marca en dos líneas, que quede más cuadrado»): si la marca tiene
         # logo-cuadrado.png, va en el cierre y, centrado en un cuadrado, en la tarjeta de la mitad del clip, donde el apaisado
         # quedaba chiquito.
         cuad = os.path.join(os.path.dirname(marca['assets'][0]), 'logo-cuadrado.png') if marca.get('assets') else None
@@ -873,7 +873,7 @@ def main(d):
     sfx = {'whoosh': (f'{A}/whoosh.wav', 0.14), 'pop': (f'{A}/pop.wav', 0.22), 'boom': (f'{A}/boom.wav', 0.3)}
     ins = ['-i', ren, '-i', f'{D}/voz.wav', '-i', marca['musica']]
     # La música baja a la mitad mientras se dice la marca (24-Oct, máscara de zombie: con la música entera el control oyó
-    # «tienda oficial de Oquiero»; la toma sola dice «VeoQuiero»).
+    # la marca sin la primera letra; la toma sola la dice bien).
     ci = next((f for f in frases if f['escena'] == 'cierre'), None)
     baja = f",volume=0.5:enable='between(t,{ci['t'] - 0.2:.2f},{ci['t'] + ci['dur'] + 0.2:.2f})'" if ci else ''
     # ...y apenas termina la frase, la música SUBE hasta el final en vez de apagarse (Diego, 29-Oct: «la música sube»).

@@ -17,7 +17,7 @@ Replicá la fábrica de DomUP tal cual corre en producción. Nada se simplifica:
 
 ## Paso 0 · Chequeo único de «cocina lista» (antes de gastar una moneda)
 
-Corré `node "${CLAUDE_PLUGIN_ROOT}/instalar/doctor.mjs" --json` (en sesión local) y verificá `flow_doctor` en Flow. Mostrá siempre al inicio: **versión del plugin instalada** (leída de `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`) y si la actualización automática (`autoupdate`) está activa. Si `piezas.version === "desactualizada"` (y `publicada` no es null), mostrá el aviso de `pasos_usuario` al arrancar aclarando que `storyboard` y `animacion` frenan recién después de 24 h de publicada la versión o al vencer la gracia de la mínima (y nunca si `red_ok: false`). **Validá las voces ANTES de escribir el guion o gastar créditos en Flow (sin gastar créditos de ElevenLabs):**
+Corré `node "${CLAUDE_PLUGIN_ROOT}/instalar/doctor.mjs" --json` (en sesión local) y verificá `flow_doctor` en Flow. Mostrá siempre al inicio: **versión del plugin instalada** (leída de `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`) y si la actualización automática (`autoupdate`) está activa. **Si `instalacion_tipo` es `desconocida`, no afirmes que está activa** aunque `autoupdate` diga `ok`: decile que revise «Sync automatically» (sincronizar solo) en Plugins → Agregar (Add) → «Manage marketplaces» (administrar las tiendas de plugins) → «domup». Si `piezas.version === "desactualizada"` (y `publicada` no es null), mostrá el aviso de `pasos_usuario` al arrancar aclarando que `storyboard` y `animacion` frenan recién después de 24 h de publicada la versión o al vencer la gracia de la mínima (y nunca si `red_ok: false`). **Validá las voces ANTES de escribir el guion o gastar créditos en Flow (sin gastar créditos de ElevenLabs):**
 - En sesión local, llamá `flow_estado_reportar` pasando `piezas` del doctor; si estás en `claude.ai` web (sin doctor local), llamá `clips_estado(cust_id?)` o `clip_voces_generar(solo_consultar=true, cust_id?)`.
 - Si `flow_estado_reportar` devuelve `elevenlabs`, guardá `{"elevenlabs_modo": elevenlabs.modo, "piezas_elevenlabs": elevenlabs.piezas_elevenlabs, "elevenlabs_detalle": elevenlabs.detalle}` en `Documentos/Fabrica DomUP/.domup-estado.json` (nunca llaves).
 - **Puerta obligatoria de voces antes del guion (T2):**
@@ -50,8 +50,8 @@ Al arrancar, si `flow_status` responde (confirme la sesión o falle; si falla po
 
 **Versión de la fábrica (CLIPS-C84 / C134), en cada trabajo y antes de seguir:** mirá `plugin` en la respuesta de `flow_estado_reportar`.
 - `estado: "al_dia"` o `"desconocida"` → seguí sin decir nada.
-- `estado: "atrasada"` → mostrale al vendedor `plugin.mensaje` y los `plugin.pasos` tal cual (ya vienen adaptados a **Claude Personal** vs **Claude Team «Sincronizado desde un repositorio · solo lectura»**, incluyendo días de gracia si aplica) y seguí con el trabajo.
-- `frenar: true` (`estado: "bloqueada"`) → **no sigas**: mostrale `plugin.mensaje` y los `plugin.pasos` (sin pedir comandos de terminal; si es Team, pedile al admin de la org en Claude que sincronice en Organization settings → Plugins & skills → Marketplaces → Update), reinicie la app de Claude y te diga «seguí desde donde quedó».
+- `estado: "atrasada"` → mostrale al vendedor `plugin.mensaje` y los `plugin.pasos` tal cual (ya dicen quién lo actualiza, el vendedor o el dueño de su organización, e incluyen los días de gracia si aplica) y seguí con el trabajo.
+- `frenar: true` (`estado: "bloqueada"`) → **no sigas**: mostrale `plugin.mensaje` y los `plugin.pasos` (sin pedir comandos de terminal; no lo mandes con un administrador si el texto no lo dice), reinicie la app de Claude y te diga «seguí desde donde quedó».
 
 Flow se usa con la cuenta de Google del vendedor (por el conector local o en su Chrome), para gastar los créditos de su plan (50 gratis por día; Google AI Pro suma 1.000 por mes). Nunca generes imágenes ni video por otra vía paga sin que el vendedor lo pida.
 

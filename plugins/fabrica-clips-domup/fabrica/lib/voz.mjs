@@ -4,12 +4,12 @@
 //   - frase a cámara → cambio de voz (STS) sobre el audio que trae el video de Flow, para conservar el movimiento de labios.
 //
 // RECETA APROBADA — NO CAMBIAR SIN UNA PRUEBA A/B ESCUCHADA POR DIEGO (23-Oct-2026, máscara de bruja: «está duro… el audio está
-// roto, deforme»). Los episodios aprobados de Veoquiero (ep00-ep17) se hicieron con:
+// roto, deforme»). Los episodios aprobados de una cuenta (ep00-ep17) se hicieron con:
 //   - eleven_multilingual_v2 y los AJUSTES PROPIOS DE CADA VOZ (no se manda voice_settings). Forzar estabilidad 0,45 y estilo
 //     0,3 dejó dura la voz de Agustín (Nacho);
 //   - cada frase con su CONTEXTO (previous_text / next_text de ElevenLabs): generadas sueltas, cada frase sonaba como si fuera
 //     la única, con la entonación cortada.
-//   - NO usar eleven_v3 (29-Oct, cierre de VentiMaku): con la misma voz chilena las tomas de v3 sonaron «españolas, no
+//   - NO usar eleven_v3 (29-Oct, cierre de una cuenta): con la misma voz chilena las tomas de v3 sonaron «españolas, no
 //     chilenas». v3 no respeta el acento de la voz; v2 sí. La energía se busca con el contexto (previous_text de remate) y, solo
 //     para el cierre, con estilo 0,7 y estabilidad 0,28 (toma D, elegida por Diego), que queda grabada como toma de la marca.
 // La clave se lee de ELEVENLABS_API_KEY en .env.local de DomUp-Reels (nunca en el repo ni en el chat).
@@ -51,11 +51,11 @@ export const MODELO_TTS = 'eleven_multilingual_v2', MODELO_STS = 'eleven_multili
 // (lib/controles.mjs): si alguien cambia algo de acá sin que Diego lo escuche, el clip no sale.
 export const RECETA = 'tts=eleven_multilingual_v2|ajustes=C-argentina(0.31/0.63)|G-otros-paises(0.42/0.35)|una-toma-por-personaje(...)|sts=una-pasada-por-personaje|recorte=al-mezclar|cierre=toma-verificada-de-la-marca|off=una-frase-5a10-palabras-voz-de-la-marca';
 
-// RECETA C (Diego, 30-Oct-2026, combo Brinna: las voces «suenan sin vida, apáticas»). Prueba A/B/C escuchada por Diego: eligió
+// RECETA C (Diego, 30-Oct-2026, combo una cuenta: las voces «suenan sin vida, apáticas»). Prueba A/B/C escuchada por Diego: eligió
 // C (el ajuste expresivo de la toma D del cierre más el texto actuado) «10 % menos acentuado»: estabilidad 0,28 → 0,31 y
 // estilo 0,7 → 0,63. Reemplaza a «ajustes propios de la voz» para todas las frases en off.
 export const AJUSTES_VOZ = { stability: 0.31, similarity_boost: 0.8, style: 0.63, use_speaker_boost: true };
-// Solo Argentina (Diego, 30-Oct): con estilo alto la voz pierde su acento (el cierre chileno de VentiMaku sonaba rioplatense).
+// Solo Argentina (Diego, 30-Oct): con estilo alto la voz pierde su acento (el cierre chileno de una cuenta sonaba rioplatense).
 // Los demás países van con el ajuste de la toma G que eligió Diego para Valentina, que conserva el acento.
 export const AJUSTES_OTROS_PAISES = { stability: 0.42, similarity_boost: 0.9, style: 0.35, use_speaker_boost: true };
 export const ajustesDe = (site) => (String(site || 'MLA').toUpperCase().startsWith('MLA') ? AJUSTES_VOZ : AJUSTES_OTROS_PAISES);

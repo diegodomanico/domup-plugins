@@ -30,7 +30,7 @@ Compará, una por una:
    (una lámpara de taller en el taller, no en la plaza). Si no trae sets, que sea la misma casa del elenco de la marca (el fondo
    de los retratos), y un lugar propio que se repite igual en todos los cuadros es correcto (Diego, D011).
 5. escala: que la frase de cada persona sea la de medidas.md.
-6. COHERENCIA DE LA HISTORIA (27-Oct, sillas de CHAN'S: el guion decía «Son diez y me faltan sillas», pero la mesa del cuadro 1 no tenía ninguna
+6. COHERENCIA DE LA HISTORIA (27-Oct, sillas de una cuenta: el guion decía «Son diez y me faltan sillas», pero la mesa del cuadro 1 no tenía ninguna
    silla y al final comían sentados solo en las 6 nuevas. Diego: «no tenía lógica… no eran 4 + 6 extra para 10 invitados».)
    Leé el guion elegido y el bloque «Coherencia» de storyboard.md, y seguí la cuenta cuadro por cuadro: si el guion dice que
    faltan cosas, lo que ya hay se ve en el cuadro del problema; lo que había antes sigue en los cuadros de después; los números

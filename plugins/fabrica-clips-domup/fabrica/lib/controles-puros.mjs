@@ -24,7 +24,7 @@ export function escenasDe(cust) {
   try { const j = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'escenas-por-cuenta.json'), 'utf8')); const n = Number(j[String(cust)] ?? j.default); return [6, 8].includes(n) ? n : 6; } catch { return 6; }
 }
 
-// Lo que se arregla solo no gasta una vuelta (09-Nov, foco e39 de Grupo Alterna, 435017fc: tres corridas y USD 8 frenadas por
+// Lo que se arregla solo no gasta una vuelta (09-Nov, foco e39 de una cuenta, 435017fc: tres corridas y USD 8 frenadas por
 // (a) urls de virales que el redactor inventó y (b) el campo «hook» distinto de la frase que se dice en la escena 1; las dos cosas
 // tienen una sola respuesta correcta). Se corrige en el archivo antes de controlar y queda anotado en arreglos-solos.txt.
 export function arreglarGuionesSolos(dir) {
@@ -73,11 +73,11 @@ export function controlarGuionesForma(dir, pedido) {
   const virales = esSinViral && !existsSync(rutaVirales) ? [] : leerJson(rutaVirales, errores);
   const guiones = leerJson(join(dir, 'guiones.json'), errores);
   if ((!esSinViral && !virales) || !guiones) return { ok: false, errores };
-  // Si el relevamiento no trajo nada ni con la búsqueda general, alcanza con los moldes de la casa (29-Oct, foco de Grupo Alterna:
+  // Si el relevamiento no trajo nada ni con la búsqueda general, alcanza con los moldes de la casa (29-Oct, foco de una cuenta:
   // los guiones estaban bien armados sobre «mision» y «confesionario» y se tiraban por no tener virales).
   if (!esSinViral) {
     const conMoldes = Array.isArray(guiones) && guiones.length && guiones.every((g) => g.molde && !String(g.molde).startsWith('viral:'));
-    // 10-Nov (gabinetes a prueba de vapor de Grupo Alterna 101235c3): el relevamiento trajo 20 videos y ninguno era del producto; los
+    // 10-Nov (gabinetes a prueba de vapor de una cuenta 101235c3): el relevamiento trajo 20 videos y ninguno era del producto; los
     // tres guiones salieron sobre moldes de la casa y el control los tiró igual. Con los tres guiones sobre moldes de la casa, los
     // virales no son obligatorios, haya traído lo que haya traído el relevamiento.
     if (!Array.isArray(virales) || (virales.length < 3 && !conMoldes)) errores.push(`virales.json tiene ${virales.length ?? 0} referencias (mínimo 3)`);

@@ -22,7 +22,7 @@ export const VOZ_REPUESTO = {
   mujer_2: 'oq8K6jJPiW08295EbH2y',      // Martina - Warm and Easygoing (AR)
   hombre_2: 'kulszILr6ees0ArU8miO',     // Franco - Argentino de Córdoba (AR)
   mujer_mayor: 'nAFxIJGj7iSTeltygOfB',  // Nieve - Argentinian Grandmother (AR)
-  hombre_mayor: 'rnELj0bXbbIF5nf5Rz3q', // Raul - Meta Colecciones - Argentino (AR)
+  hombre_mayor: 'rnELj0bXbbIF5nf5Rz3q', // Raul - Argentino (AR)
 };
 export const VOZ_REPUESTO_DEFAULT = 'bN1bDXgDIGX5lw0rtY2B';
 export const vozRepuestoDe = (slot) => VOZ_REPUESTO[slot] || VOZ_REPUESTO_DEFAULT;
@@ -161,13 +161,13 @@ function enLetras(n) {
   const m = Math.floor(n / 1000);
   return (m === 1 ? 'mil' : enLetras(m) + ' mil') + (n % 1000 ? ' ' + enLetras(n % 1000) : '');
 }
-// «%» se lee «por ciento» (31-Oct: whisper escribe «1%» y la voz dice «uno por ciento»; frenaba el clip de VentiMaku f4d1697b).
+// «%» se lee «por ciento» (31-Oct: whisper escribe «1%» y la voz dice «uno por ciento»; frenaba el clip de una cuenta f4d1697b).
 const conSimbolos = (s) => String(s).replace(/%/g, ' por ciento ');
 export const palabrasEnLetras = (s) => norm(conSimbolos(s).replace(/\d{1,4}/g, (x) => ' ' + enLetras(+x) + ' '));
 const plano = (s) => norm(conSimbolos(s).replace(/\d{1,4}/g, (x) => ' ' + enLetras(+x) + ' ')).join('');
 
-// Coincide si la voz dijo el texto del plan, sin mirar espacios ni cómo escribe whisper los números («VeoQuiero» = «Veo
-// Quiero», «144» = «ciento cuarenta y cuatro»). Whisper escribe mal los nombres propios («Mili» → «Milly», «Mealy», 23-Oct):
+// Coincide si la voz dijo el texto del plan, sin mirar espacios ni cómo escribe whisper los números («CasaTolo» = «Casa
+// Tolo», «144» = «ciento cuarenta y cuatro»). Whisper escribe mal los nombres propios («Mili» → «Milly», «Mealy», 23-Oct):
 // se toleran hasta 15 % de letras distintas. Una frase corta no tiene tolerancia (sigue frenando «Tu IA» → «Tu guía»).
 function distancia(a, b) {
   const f = Array.from({ length: b.length + 1 }, (_, k) => k);
@@ -177,8 +177,8 @@ function distancia(a, b) {
   }
   return f[b.length];
 }
-// En español la b y la v, la k y la c dura, la z y la s suenan igual: whisper elige una cualquiera (29-Oct: «Ventimáku» se
-// escribió «Bentimacu»). Se comparan por cómo suenan.
+// En español la b y la v, la k y la c dura, la z y la s suenan igual: whisper elige una cualquiera (29-Oct: el nombre de una marca se
+// escribió con B por V y C por K). Se comparan por cómo suenan.
 const fon = (s) => s.replace(/v/g, 'b').replace(/k/g, 'c').replace(/qu/g, 'c').replace(/z/g, 's').replace(/ll/g, 'y').replace(/h/g, '');
 export function coincide(plan, oido) {
   const a = fon(plano(plan)), b = fon(plano(oido));
@@ -210,23 +210,23 @@ function medirVoz(mp3) {
   return { ini: Math.max(0, a - 0.04), fin: Math.min(total, b + 0.12) };
 }
 
-// Cómo se DICE la marca. «pronunciacion» a veces es la grafía («Puertas Ícas») y a veces una explicación («Chans, como en
+// Cómo se DICE la marca. «pronunciacion» a veces es la grafía («Casa Tólo») y a veces una explicación («<marca>, como en
 // inglés: una sola sílaba…»). Se toma lo que va antes de la primera coma, dos puntos, punto y coma, paréntesis o « como »; si
-// queda algo largo (más de 4 palabras), es una explicación sin grafía y se usa el nombre tal cual. (27-Oct, CHAN'S: la voz del
+// queda algo largo (más de 4 palabras), es una explicación sin grafía y se usa el nombre tal cual. (27-Oct, una cuenta: la voz del
 // cierre leyó la explicación entera en vez de la marca.)
 export function marcaDicha(es = {}) {
-  // Solo cuenta la oración que habla de la MARCA (29-Oct, Grupo Alterna: la esencia arrancaba con «Philco se dice FIL-co» —una
-  // marca que vende— y el cierre dijo «Filco» en lugar de «Grupo Alterna»). Si ninguna oración nombra la marca, va como se escribe.
+  // Solo cuenta la oración que habla de la MARCA (29-Oct, una cuenta: la esencia arrancaba con «Philco se dice FIL-co» —una
+  // marca que vende— y el cierre dijo «Filco» en lugar de «una cuenta»). Si ninguna oración nombra la marca, va como se escribe.
   const n = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g, ' ').trim();
   const marca = n(es.nombre_marca);
   const oraciones = String(es.pronunciacion || '').split(/(?<=[.;])\s+|\n+/);
   const pr = marca ? (oraciones.find((o) => n(o).includes(marca) || n(o).replace(/ /g, '').includes(marca.replace(/ /g, ''))) || '') : String(es.pronunciacion || '');
   if (!pr) return es.nombre_marca || '';
-  // 29-Oct, VentiMaku: «VentiMaku se pronuncia ven-ti-MÁ-ku… (para la voz escribir 'Ventimáku')» → la voz dijo la frase entera.
+  // 29-Oct, una cuenta: «<marca> se pronuncia ca-si-TÓ-lo… (para la voz escribir 'Casitólo')» → la voz dijo la frase entera.
   // 1) lo que la esencia indica escribir para la voz; 2) lo que sigue a «se pronuncia / se dice / se lee»; 3) el criterio de antes.
   const paraVoz = pr.match(/para la voz[^'"«“]*['"«“]([^'"»”]+)['"»”]/i);
   if (paraVoz) return paraVoz[1].trim();
-  // hasta 4 palabras después de «se dice» («Puertas ICAS se dice Puertas Ícas» → «Puertas Ícas»; «ven-ti-MÁ-ku» → «Ventimáku»)
+  // hasta 4 palabras después de «se dice» («<marca> se dice Casa Tólo» → «Casa Tólo»; «ca-si-TÓ-lo» → «Casitólo»)
   const sePron = pr.match(/se (?:pronuncia|dice|lee)\s+["'«“]?([^,.;("'»”]+)/i);
   if (sePron && sePron[1].trim().split(/\s+/).length <= 4) {
     return sePron[1].trim().split(/\s+/).map((w) => { const x = w.replace(/-/g, '').toLowerCase(); return x.charAt(0).toUpperCase() + x.slice(1); }).join(' ');
@@ -253,7 +253,7 @@ export function resolverCierreEfectivo({ plan, pedido, es = {}, dir = null, log 
   let cierreVoz = { ...plan.cierre_voz };
   let cambiado = false;
 
-  // Un plan viejo puede traer como cierre la INSTRUCCIÓN de la esencia en vez de la frase (10-Nov, bolso de Racer 77cbf6d3).
+  // Un plan viejo puede traer como cierre la INSTRUCCIÓN de la esencia en vez de la frase (10-Nov, bolso de una cuenta 77cbf6d3).
   if (cierreVoz.texto && es.nombre_marca && esInstruccionCierre(cierreVoz.texto)) {
     const reemplazo = (!eligeEsencia && guionCierre) ? guionCierre : `${es.nombre_marca}.`;
     log(`cierre: el plan traía la instrucción de la esencia («${cierreVoz.texto.slice(0, 60)}…»); queda «${reemplazo}»`);
@@ -292,7 +292,7 @@ export async function voces(dir, log = console.log) {
   const pedido = JSON.parse(readFileSync(join(dir, 'pedido.json'), 'utf8'));
   const elenco = Object.fromEntries(pedido.elenco.map((e) => [e.slot, e]));
   mkdirSync(join(dir, 'voz'), { recursive: true });
-  // La marca se escribe como figura y se pronuncia como dice la esencia (ICAS: «Puertas Ícas»).
+  // La marca se escribe como figura y se pronuncia como dice la esencia («Casa Tolo»: «Casa Tólo»).
   const es = pedido.esencia || {};
   const dicha = marcaDicha(es);
   const decir = (t) => es.nombre_marca && dicha ? t.split(es.nombre_marca).join(dicha) : t;
@@ -332,7 +332,7 @@ export async function voces(dir, log = console.log) {
       const meta = letras(tx); let acc = 0; const ini = k;
       while (k < ws.length && acc < meta - 1) { acc += letras(ws[k].t); k++; }
       if (k === ini) return null;
-      // 14-Nov (burbujero de Veoquiero 3f94e33a): whisper escribió una frase con otras letras («lucirse» → «Si Puyamae»), la cuenta de
+      // 14-Nov (burbujero de una cuenta 3f94e33a): whisper escribió una frase con otras letras («lucirse» → «Si Puyamae»), la cuenta de
       // letras se corrió dos palabras y TODAS las frases siguientes quedaron cortadas en la escena de al lado. La cuenta de letras
       // propone la frontera; la decide el parecido: entre 4 palabras antes y 4 después, queda el corte que más se parece a la frase.
       if (j < textos.length - 1) {
@@ -417,11 +417,11 @@ export async function voces(dir, log = console.log) {
     }
   };
 
-  // 0. Cierre de la marca: si hay una toma verificada (Veoquiero: la de Vero del ep14, reusada desde el ep17), se usa esa y no se
+  // 0. Cierre de la marca: si hay una toma verificada (una cuenta: la de Vero del ep14, reusada desde el ep17), se usa esa y no se
   //    regenera (23-Oct: el cierre generado de nuevo salió mal dicho).
   const cierreX = todas.find((x) => x.e.n === 'cierre');
-  // Marca sin toma verificada (10-Nov, Racer Bikes: 4 clips terminados frenados porque el cierre «RACER BIKES.» se generaba de nuevo
-  // en cada clip y la máquina lo oía «Ráter de Baikas»). Se prueban hasta 4 formas de escribirla para la voz; la primera que se oye
+  // Marca sin toma verificada (10-Nov, una cuenta: 4 clips terminados frenados porque el cierre «una cuenta.» se generaba de nuevo
+  // en cada clip y la máquina oía otras palabras parecidas). Se prueban hasta 4 formas de escribirla para la voz; la primera que se oye
   // bien queda guardada como EL cierre de la marca (sets/marcas/<cuenta>/cierre.json) y se reusa en todos sus clips, igual en todos.
   // Queda anotado que falta que Diego la escuche. Si ninguna se oye bien, sigue como antes (el clip frena y lo ve el equipo).
   if (cierreX && es.nombre_marca && !cierreRes.usarCierreAudio && (cierreRes.eligeEsencia || (pedido?.cierre_elegido !== 'guion' && !cierreRes.guionCierre && String(cierreX.f.texto || '').includes(es.nombre_marca)))) {
@@ -445,9 +445,9 @@ export async function voces(dir, log = console.log) {
           spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', mp3, '-ac', '1', '-ar', '44100', wav]);
           const reg = { ...(tienda ? { official_store_id: tienda } : {}), archivo: wav.split(String.fromCharCode(92)).join('/'), texto: T,
             origen: `${new Date().toISOString().slice(0, 10)}: toma automática de ${elenco[cierreX.f.personaje]?.nombre || cierreX.f.personaje}, escrita «${forma}»; pasó el control de oído de la máquina, falta que Diego la escuche` };
-          // 10-Nov, Diego escuchó las dos primeras tomas automáticas (Racer y Lemirk): «suenan robóticos, malísimos». Una toma
+          // 10-Nov, Diego escuchó las dos primeras tomas automáticas (una cuenta y una cuenta): «suenan robóticos, malísimos». Una toma
           // automática NO queda como el cierre de la marca: vale solo para este clip. El cierre fijo lo elige Diego a oído entre
-          // tomas hechas para eso (sets/marcas/<cuenta>/cierre.json), como en VentiMaku.
+          // tomas hechas para eso (sets/marcas/<cuenta>/cierre.json), como en una cuenta.
           writeFileSync(join(carpeta, 'ultima-automatica.json'), JSON.stringify(reg, null, 1) + String.fromCharCode(10));
           pedido.cierre_audio = { archivo: reg.archivo, texto: T };
           // también en pedido.json: el control del clip lo lee de ahí para saber que la marca ya está verificada (10-Nov)
@@ -497,7 +497,7 @@ export async function voces(dir, log = console.log) {
       // ambiente de la escena 6 hizo que el volumen marcara voz desde el segundo 0 cuando Nacho arranca en el 0,8; el
       // montaje no pudo correr el video y la voz quedó desfasada de los labios). El volumen queda de respaldo.
       const tw = await transcribir(wav).catch(() => null), ws = tw?.palabras || [], dwav = dur(wav);
-      // Si Flow dijo de más (29-Oct, Grupo Alterna: «…doña Lupita. Doña Lupita.»), se corta en la última palabra del guion.
+      // Si Flow dijo de más (29-Oct, una cuenta: «…doña Lupita. Doña Lupita.»), se corta en la última palabra del guion.
       const nGuion = palabrasEnLetras(x.f.texto).length;
       const ult = ws.length > nGuion + 1 ? ws[nGuion - 1] : ws.at(-1);
       const t = ws.length ? { a: Math.max(0, ws[0].s - 0.08), b: Math.min(dwav, ult.e + 0.25) } : tramoVoz(wav);
@@ -535,7 +535,7 @@ export async function voces(dir, log = console.log) {
       await ejecutarConVoz(slot, (vId) => tts(vId, texto, salida, { site: String(pedido.item_id || '').slice(0, 3), toma: intento }));
       tr = (await tramosPorPalabras(salida, xs.map((x) => x.f.texto))) || tramosPorSilencio(salida, xs.length);
       if (!tr) { log(`voz en off de ${elenco[slot].nombre}: no pude separar las ${xs.length} frases por sus silencios → reintento`); continue; }
-      // 14-Nov (burbujero de Veoquiero 3f94e33a): la voz agregó palabras que no estaban («Si bien me dice abracadabra…») y el clip
+      // 14-Nov (burbujero de una cuenta 3f94e33a): la voz agregó palabras que no estaban («Si bien me dice abracadabra…») y el clip
       // entero frenaba en la verificación. Una toma así se pide de nuevo (hasta 2 veces más) antes de darla por buena.
       if (intento < 2) {
         const malas = [];
@@ -560,7 +560,7 @@ export async function voces(dir, log = console.log) {
     spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(dir, r.archivo), '-ss', String(r.ini), '-to', String(r.fin), tramo]);
     let oido = await transcribir(tramo);
     // Frase a cámara que Flow dijo con otras palabras: se reemplaza por texto a voz con la voz del personaje (lo que prometía el
-    // encabezado y no estaba hecho; 29-Oct, Grupo Alterna: «…ya no da miedo» salió «O sea, … ya no da nada» y el clip frenaba).
+    // encabezado y no estaba hecho; 29-Oct, una cuenta: «…ya no da miedo» salió «O sea, … ya no da nada» y el clip frenaba).
     if (!coincide(x.f.texto, oido.texto) && r.via === 'sts') {
       const reemplazo = join(dir, 'voz', `f${x.e.n}-${x.i + 1}-tts.mp3`);
       await ejecutarConVoz(x.f.personaje, (vId) => tts(vId, decir(x.f.decir || x.f.texto), reemplazo, { site: String(pedido.item_id || '').slice(0, 3) }));
@@ -572,7 +572,7 @@ export async function voces(dir, log = console.log) {
         oido = oido2;
       }
     }
-    // La toma del cierre que Diego eligió a oído ya está verificada por una persona: Whisper oye mal la marca (31-Oct, «VentiMaku»
+    // La toma del cierre que Diego eligió a oído ya está verificada por una persona: Whisper oye mal la marca (31-Oct, «una cuenta»
     // salió «en de a 20 mac o») y frenaba un clip terminado. Mismo criterio que el chequeo de marca de controles.mjs.
     if (!coincide(x.f.texto, oido.texto) && r.via !== 'toma-verificada') fallas.push(`escena ${x.e.n}: «${x.f.texto}» se oye «${oido.texto.trim()}»`);
     const ult = (oido.palabras || []).at(-1);

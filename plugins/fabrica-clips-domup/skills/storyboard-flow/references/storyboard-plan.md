@@ -22,7 +22,7 @@ ${CLAUDE_PLUGIN_ROOT}/vendor/shorts-mtl/assets/historial-rechazos.md (las fallas
    angulos/ ya tiene las 3 vistas elegidas en un pedido anterior del mismo producto (o desde tu video): usalas y no las vuelvas a elegir (Diego, 30-Oct). Si trae "angulos_video_parcial": true, conservá los a1.jpg/a2.jpg que ya están en angulos/ (fotos limpias del video) y completá solo las que falten hasta a3.jpg con fotos de item.fotos.
 2. MEDIDAS: corré escala.py con el paquete de la ficha y las personas del guion; guardá la salida en medidas.md.
 3. SEIS CUADROS: si el guion trae menos escenas, la última se parte en dos planos; si trae más, se juntan. Mapeo en storyboard.md.
-3a. LA HISTORIA TIENE QUE CERRAR (27-Oct, sillas de CHAN'S: el guion decía «Son diez y me faltan sillas», pero la mesa del cuadro 1 no tenía ninguna
+3a. LA HISTORIA TIENE QUE CERRAR (27-Oct, sillas de una cuenta: el guion decía «Son diez y me faltan sillas», pero la mesa del cuadro 1 no tenía ninguna
    silla y al final comían sentados solo en las 6 nuevas. Diego: «no tenía lógica… no eran 4 + 6 extra para 10 invitados».)
    Antes de los prompts, escribí en storyboard.md un bloque «Coherencia» con la cuenta de la historia: qué hay ANTES del producto
    (cuántos, de qué tipo, distintos del producto), qué agrega el producto y cómo queda DESPUÉS, y cuántas personas hay. Ejemplo:
@@ -59,15 +59,15 @@ ${CLAUDE_PLUGIN_ROOT}/vendor/shorts-mtl/assets/historial-rechazos.md (las fallas
      ángulo que ninguna placa muestre ni la cámara del otro lado. Los cuadros seguidos del mismo set usan la misma placa salvo
      que la historia cambie de rincón, y los objetos que quedan (el producto instalado, una caja sobre la mesa) siguen en su
      lugar en todos los cuadros con esa placa.
-   - NUNCA DOS CUADROS SEGUIDOS CON EL MISMO TAMAÑO DE PLANO (05-Nov, rack de VentiMaku: c4 y c5 con la misma cámara frenaron
+   - NUNCA DOS CUADROS SEGUIDOS CON EL MISMO TAMAÑO DE PLANO (05-Nov, rack de una cuenta: c4 y c5 con la misma cámara frenaron
      el storyboard dos veces, US$ 18). Entre dos cuadros seguidos de la misma placa cambia el plano: general → medio → cercano,
      o un recorte más cerca y más bajo de la misma placa. En plan.json cada cuadro declara "plano": "general|medio|cercano|detalle"
      y dos seguidos de la misma placa no repiten valor. El prompt lo dice con todas las letras: «CLOSER SHOT than the previous
      frame: the camera has stepped forward about half the distance». Al acercarse, lo que queda fuera de cuadro (un gato, una
      persona) se declara fuera, y se saca de "personajes" de ese cuadro.
-   - CUARTO QUE FALTA (29-Oct, Maku: el guion pasaba en un pasillo y un dormitorio y la casa solo tenía living): si el guion
+   - CUARTO QUE FALTA (29-Oct, una cuenta: el guion pasaba en un pasillo y un dormitorio y la casa solo tenía living): si el guion
      necesita otro cuarto de la casa de la marca que todavía no tiene set (un dormitorio, un pasillo, un baño), ese cuadro va con
-     "set": "<id de la casa>:<cuarto>" (ej. "casa-maku:dormitorio") y su prompt lleva TEXTUAL el "estilo" de esa casa más la
+     "set": "<id de la casa>:<cuarto>" (ej. "casa-familia:dormitorio") y su prompt lleva TEXTUAL el "estilo" de esa casa más la
      descripción del cuarto, igual en todos los cuadros donde aparece. Todos los cuadros de ese cuarto van desde el mismo lado de la cama o del mueble principal
      (el primero se usa de referencia para los demás: ver storyboard.md, «CUARTO SIN PLACAS»). Solo para sets que traen "estilo"; un lugar fuera de la
      casa (una plaza, un negocio) sale de los sets comunes, no se inventa.
@@ -81,7 +81,7 @@ ${CLAUDE_PLUGIN_ROOT}/vendor/shorts-mtl/assets/historial-rechazos.md (las fallas
    - Si ni así hay un lugar que sirva para el guion elegido, frená: devolvé «ERROR: ningún set sirve (<por qué>)». Es mejor que
      inventar un lugar que rompe el mundo.
    - Los retratos del elenco pueden tener otro fondo: el fondo del retrato presenta al personaje, el set es donde actúa.
-3f. LOS 6 CUADROS SON LA HISTORIA, NUNCA UNA PLACA DE MARCA (29-Oct, duda D026: en Grupo Alterna el cuadro 6 era un fondo azul de
+3f. LOS 6 CUADROS SON LA HISTORIA, NUNCA UNA PLACA DE MARCA (29-Oct, duda D026: en una cuenta el cuadro 6 era un fondo azul de
    la marca y Flow lo animó como un plato que se achica). El logo (salvo `sin_logo`), el color de la marca y la frase de cierre (salvo `sin_cierre`) los pone el montaje
    después, sobre el último cuadro de la historia congelado. Aunque la esencia describa cómo cierra la marca, el cuadro 6 es el
    remate de la historia con los personajes y el producto. Si `pedido.sin_cierre` es true, el clip termina en la escena 6 sin cierre de marca.
@@ -97,7 +97,7 @@ ${CLAUDE_PLUGIN_ROOT}/vendor/shorts-mtl/assets/historial-rechazos.md (las fallas
    cuadro suma "logo": "ropa" (o "ambos" si también está en la locación). Si el pedido NO tiene logo cargado ("logo": null y
    no hay logo.png en la carpeta), la regla no frena: se anota en storyboard.md «sin logo cargado» y se avisa en la entrega.
 3e. VESTUARIO FIJO (Diego, 29-Oct, dudas D016/D019: «la misma ropa todo el día… que ya los identifiquen con la ropa, como en
-   Veoquiero»). Cada personaje se viste SIEMPRE igual, en todos los cuadros y en todos los clips de la marca. Si el pedido trae
+   una cuenta»). Cada personaje se viste SIEMPRE igual, en todos los cuadros y en todos los clips de la marca. Si el pedido trae
    "vestuario" con su slot, se copia TEXTUAL; si no, lo definís una vez a partir del retrato (lo que el retrato muestra no se
    cambia) completando lo que no se ve (pantalón, calzado), simple y reconocible, y queda guardado para los próximos clips.
    El "vestuario" de cada personaje va TEXTUAL en cada prompt donde aparece. Excepción: la situación lo pide (pijama en la cama,
@@ -126,12 +126,12 @@ ${CLAUDE_PLUGIN_ROOT}/vendor/shorts-mtl/assets/historial-rechazos.md (las fallas
    - El contacto con la mano dice «gripping … with real contact»; cada prompt con producto dice «same proportion to the hand as
      in product photo 1»; sin texto («No text, no letters, no captions»), salvo el nombre impreso que trae el producto real, ni logos ajenos (el de la marca entra según la regla 3g LOGO DE LA MARCA).
    - Checklist final contra `producto.md` → `## Modo de uso`: confirmá en los 6 prompts que la colocación, lo que se despega/retira, si es modular y el tamaño en la mano coinciden con `## Modo de uso`.
-   - PRODUCTO CHICO INSTALADO LEJOS (28-Oct, panel LED de 14,5 cm de Grupo Alterna: en el techo salió de casi un metro y el
+   - PRODUCTO CHICO INSTALADO LEJOS (28-Oct, panel LED de 14,5 cm de una cuenta: en el techo salió de casi un metro y el
      storyboard se frenó a USD 25). Si el producto mide menos de 30 cm y el cuadro lo muestra montado o lejos de las manos
      (en un techo, una pared, un mueble), el prompt nombra un objeto de referencia de tamaño conocido al lado («about the
      size of a dinner plate next to a standard light switch») y una persona en el mismo plano para comparar. Mejor todavía:
      ese cuadro va en plano cercano (la mano a la par del producto), no en plano general del ambiente.
-   - PRODUCTO DE ASIENTO EN AUTO (05-Dic, cojín coxis de VentiMaku c4): si el producto va sobre un asiento de auto,
+   - PRODUCTO DE ASIENTO EN AUTO (05-Dic, cojín coxis de una cuenta c4): si el producto va sobre un asiento de auto,
      NUNCA encuadrarlo desde el lado donde el apoyabrazos central lo tapa. Mostrarlo desde una vista lateral despejada o
      sostenido en manos del personaje antes/después de apoyarlo, con todo el producto visible.
    - ACCIÓN FINA CON LAS MANOS (mismo caso: «aprieta los clips laterales» salió con los clips abiertos). Flow no dibuja bien

@@ -2,7 +2,7 @@
  "id": "mision",
  "nombre": "🕵️ Misión",
  "estado": "aprobado",
- "origen": "Clip de la funda cubre asiento de MTL (MLA<item>, 04-Oct-2026), aprobado por Diego: FlowExports/MLA<item>-clip/REEL-mtl-funda-mision-v1.mp4 · plantilla shorts-mtl/scripts/5d-build-index-mision.mjs",
+ "origen": "Clip de la funda cubre asiento de una cuenta (MLA<item>, 04-Oct-2026), aprobado por Diego · plantilla 5d-build-index-mision.mjs del método de shorts",
  "sirve_para": "productos que resuelven un problema concreto y visible, con un antes y un después claros: protección, limpieza, orden, organización, mascotas, auto, hogar. No sirve para moda o belleza.",
  "estructura": [
   {"beat": "alerta", "que": "el problema aparece de golpe, como una emergencia (ALERTA: <problema>)", "fx": ["cartel_alerta"]},

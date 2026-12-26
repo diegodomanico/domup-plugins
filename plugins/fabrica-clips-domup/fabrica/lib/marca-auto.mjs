@@ -1,15 +1,15 @@
-// Identidad de montaje de cada marca (27-Oct-2026). Hasta hoy el montaje solo conocía a Veoquiero (marcas/<cust>.json) y
-// el primer clip de otra marca (CHAN'S, de Puertas ICAS) se frenó al final con «No such file: marcas/<cust>.json».
+// Identidad de montaje de cada marca (27-Oct-2026). Hasta hoy el montaje solo conocía a una cuenta (marcas/<cust>.json) y
+// el primer clip de otra marca (una cuenta, de una cuenta) se frenó al final con «No such file: marcas/<cust>.json».
 // Orden de búsqueda:
 //   1. marcas/<cust>-<tienda>.json   (identidad hecha a mano para una tienda oficial)
-//   2. marcas/<cust>.json            (identidad hecha a mano para la cuenta, como Veoquiero)
+//   2. marcas/<cust>.json            (identidad hecha a mano para la cuenta, como una cuenta)
 //   3. una identidad armada sola con lo que la marca ya tiene cargado, guardada en clips-auto/_marcas/<cust>-<tienda>/
 //      y reusada en los clips siguientes:
 //        - el logo de la marca (esencia.logo_url: el que cargó la marca en domup.app o el de ML);
 //        - el color del logo, oscurecido hasta que el blanco encima llegue a 4,5:1 (regla de contraste de la casa);
 //        - una música del kit (musica_url_firmada) o de ElevenLabs con lo que la esencia pide (esencia.musica), instrumental y sin voces;
 //        - el cierre «TIENDA OFICIAL <MARCA>».
-// La plantilla del montaje es la misma de Veoquiero; el rojo de los acentos se cambia por el color de la marca (montar.py).
+// La plantilla del montaje es la misma de una cuenta; el rojo de los acentos se cambia por el color de la marca (montar.py).
 import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -87,7 +87,7 @@ function resolverPython() {
   return 'python';
 }
 
-// Música distinta para UN pedido (12-Nov, Racer: «CAMBIAR LA MUSICA» sobre un video ya entregado). Se genera una sola vez por
+// Música distinta para UN pedido (12-Nov, una cuenta: «CAMBIAR LA MUSICA» sobre un video ya entregado). Se genera una sola vez por
 // pedido en su carpeta y el montaje la usa en lugar de la de la marca (montaje-opciones.json). No cambia la música de la marca.
 export async function musicaAlternativa(dir, anterior) {
   const out = join(dir, 'musica-ajuste.mp3');
@@ -128,7 +128,7 @@ def lum(c):
     return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
 tope = max(cuenta.values()) if cuenta else 0
 cands = [[x * 24 + 12 for x in k] for k, n in sorted(cuenta.items(), key=lambda kv: -kv[1]) if n >= 0.15 * tope]
-# Si el logo ya tiene un color que contrasta solo con el blanco (CHAN'S: el azul marino al lado del dorado), va ese;
+# Si el logo ya tiene un color que contrasta solo con el blanco (ej.: el azul marino al lado del dorado), va ese;
 # oscurecer el dominante lo deja apagado (el dorado quedaba verde oliva).
 listos = [x for x in cands if 1.05 / (lum(x) + 0.05) >= 4.6]
 c = listos[0] if listos else (cands[0] if cands else [52, 52, 58])
@@ -325,7 +325,7 @@ export async function marcaDelPedido(pedido, raiz, log = console.log) {
       if (!hexEs && Array.isArray(resLogo.color) && resLogo.color.length === 3) {
         color = resLogo.color;
       }
-      // la plantilla busca el logo con el nombre de Veoquiero (ojo abierto / cerrado): mismo archivo, así no «pestañea»
+      // la plantilla busca el logo con el nombre de una cuenta (ojo abierto / cerrado): mismo archivo, así no «pestañea»
       for (const n of ['logo-sq-abierto.png', 'logo-sq-cerrado.png']) copyFileSync(logo, join(dir, n));
     } else if (resLogo.logoInservible) {
       sinLogoEf = true;

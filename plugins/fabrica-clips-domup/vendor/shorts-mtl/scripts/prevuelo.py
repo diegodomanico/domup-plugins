@@ -1,4 +1,4 @@
-# PRE-VUELO shorts-mtl: arma los prompts de panel y de animacion con las reglas del historial YA METIDAS,
+# PRE-VUELO método de shorts: arma los prompts de panel y de animacion con las reglas del historial YA METIDAS,
 # y rechaza (lint) cualquier prompt que no las traiga. La falla se evita en el prompt, no se caza en la revision.
 #
 # Uso:
@@ -60,7 +60,7 @@ def r_manos(b, esc):
 def r_audio(b, esc): return 'AUDIO: NO voice, NO speech, NO music: only quiet room tone and soft foley.'
 
 def r_origen(b, esc):
-    # Veoquiero 18-Oct: la luz de la linterna salía de una "manguera" inventada y la bomba casi no se veía.
+    # una cuenta 18-Oct: la luz de la linterna salía de una "manguera" inventada y la bomba casi no se veía.
     ef = esc.get('efecto_producto')
     if not ef: return ''
     return (f"The {ef} comes ONLY from the {b['producto']['nombre_en']} itself (its own built-in part); no separate hose, "
@@ -69,16 +69,16 @@ def r_origen(b, esc):
 PANEL = [r_vestuario, r_escala, r_producto_estado, r_fondo, r_optica, r_manos, r_origen, r_texto]
 ANIM = [r_camara, r_producto_quieto, r_escala, r_vestuario, r_fondo, r_optica, r_manos, r_origen, r_mirada, r_sin_habla, r_audio, r_texto]
 
-# Chequeos condicionales del lint, también para prompts escritos a mano (Veoquiero 18-Oct):
+# Chequeos condicionales del lint, también para prompts escritos a mano (una cuenta 18-Oct):
 #  - si alguien sostiene el producto, tiene que estar pedido el contacto real (la bomba flotaba sobre la palma)
 #  - si el producto da luz/aire/agua, tiene que estar dicho que sale SOLO del producto
-COND = [(r'(?i)switched[- ]off', r'(?i)(does not light up|do not light up|stays? (completely )?(switched off and dark|dark))', 'producto con luz APAGADO: decir que NO se enciende y queda oscuro todo el tiempo (ICAS espejo s2: el LED se prendió solo a mitad de escena)'),
+COND = [(r'(?i)switched[- ]off', r'(?i)(does not light up|do not light up|stays? (completely )?(switched off and dark|dark))', 'producto con luz APAGADO: decir que NO se enciende y queda oscuro todo el tiempo (espejo con luz, s2: el LED se prendió solo a mitad de escena)'),
         (r'(?i)\b(balloons?|banner|garland|bunting|cake topper|poster|signs?)\b', r'(?i)\b(plain|no print|without (any )?print)\b', 'globos, banderines o carteles: pedirlos LISOS, sin impresión (ep15: los globos salieron con «HAPPY BIRTHDAY» impreso)'),
         (r'(?is)^(?=.*\bponytail\b)(?=.*\b(cap|hood|helmet|mask|beanie)\b)(?=.*\b(put\w* (it )?on|pull\w* (it )?(on|over|back|down)|about to put)\b)', r'(?i)\b(bun|tucked|no ponytail)\b', 'se pone algo en la cabeza y hay colita: pedir el pelo en rodete o adentro (ep11 s2: la colita salía por arriba del gorro)'),
         (r'(?i)\b(mask|glove|hood|balaclava|costume|sleeve|cap)\b[\s\S]*\b(pull\w*|put\w* on|tak\w* off|over (his|her) head)\b', r'(?i)\bintact\b', 'producto que se pone o se saca: pedir que quede INTACTO (sin cortes ni costuras abiertas)'),
         (r'(?i)\b(holds?|holding|palm|in (his|her) hand)\b', r'(?i)\b(touch|rest|grip)\w*', 'falta el contacto real mano-producto: agregar frase exacta «gripping ... with real contact» o «touching ...»'),
         (r'(?i)\b(flashlight|led light|torch|air hose|nozzle|spray)\b', r'(?i)comes only from', 'falta decir que el efecto sale SOLO del producto: agregar «comes only from the ... itself»'),
-        # Veoquiero 18-Oct (s3/s4/s5): boquilla suelta, aguja saliendo del cuerpo, LED en el canto equivocado, escala
+        # una cuenta 18-Oct (s3/s4/s5): boquilla suelta, aguja saliendo del cuerpo, LED en el canto equivocado, escala
         (r'(?i)\bpump\b[\s\S]*\b(nozzle|needle|valve)\b', r'(?i)(end|tip) of (its|the pump.s) own (black )?hose', 'la boquilla/aguja tiene que ser la PUNTA de la manguera de la bomba: agregar «at the tip of the pump\'s own hose»'),
         (r'(?i)\b(flashlight|led|torch)\b', r'(?i)\b(top|front|bottom|side) (end|face)\b|\bon the (top|front|back|side)\b', 'falta decir DONDE esta la luz en el producto: agregar «on the front/top/side of the ...»'),
         # Diego 18-Oct (ep01 v3): el pico enroscado se movia en la valvula; CLIPS-C93: eximir "attached image/first frame/photo/reference"

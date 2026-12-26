@@ -1,11 +1,11 @@
 // Copia para el programa automático de clips (22-Oct-2026): la placa sin rol no deja el renglón vacío (solo el nombre).
-// VEOQUIERO (18-Oct-2026): copia de build.mjs con identidad Veoquiero: logo en tarjeta blanca con el ojo del corazon
+// una cuenta (18-Oct-2026): copia de build.mjs con identidad una cuenta: logo en tarjeta blanca con el ojo del corazon
 // que PESTANEA (logo-sq-abierto/cerrado.png), placas de personaje rojas sin mira, enfasis rojo, cierre claro y fx 'punch'.
-// shorts-mtl · paso 7 (v4 "mision"): 5c + carteles de PERSONAJE (presentacion tipo pelicula, ideal sobre un
+// Paso 7 del metodo de shorts (v4 "mision"): 5c + carteles de PERSONAJE (presentacion tipo pelicula, ideal sobre un
 // freeze-frame del corte), TIMER de cuenta regresiva estilo espias y SELLO "MISION CUMPLIDA" (caso funda 04-Oct-2026).
 // Base: paso 7 (v3 "pro"): composicion HyperFrames con LOOK DE CAMARA REAL + CARTELES ligados a la voz.
-// Extiende 5b (subtitulos DomUP v4 con identidad MTL, emojis con fondo blanco, posicion por escena, barra de
-// progreso, logo MTL a mitad, cierre MTL) y agrega:
+// Extiende 5b (subtitulos DomUP v4 con identidad una cuenta, emojis con fondo blanco, posicion por escena, barra de
+// progreso, logo una cuenta a mitad, cierre una cuenta) y agrega:
 //   - look anti-IA: grano de pelicula animado, correccion de color suave, viñeta, dip a negro + punch en cortes
 //   - carteles por escena (fx): "circulos" que se dibujan sobre puntos de la imagen, "paso" (numero grande +
 //     texto), "reloj" (anillo que se llena + texto), "checks" (lista que se tilda), "contador" (cuenta 1..N + texto)
@@ -282,8 +282,8 @@ const chipHtml = (C.chips || []).map((c, i) => `<div class="chip${c.big ? ' big'
 const O = C.outro || { eyebrow: '', titulo: '', puntos: [], cta1: '', cta2: '', marca: '' };
 // Cierre con emoción (29-Oct) y repertorio de animaciones del logo: cada marca elige una (marca.json → logo_anim).
 const CI = !SIN_CIERRE && C.cierre && (C.cierre.palabras || []).length ? C.cierre : null;
-// Repertorio v2 del logo (Diego, 29-Oct: «las animaciones son muy muy básicas»; mockup aprobado
-// https://claude.ai/artifact/5S9uXoorEz6ugMvMuR31Ty). Capas en #c2fx (anillos, chispas, trazo) y #c2bars (cortinas), con los
+// Repertorio v2 del logo (Diego, 29-Oct: «las animaciones son muy muy básicas»).
+// Capas en #c2fx (anillos, chispas, trazo) y #c2bars (cortinas), con los
 // colores de la marca. T = momento en que entra el logo.
 const T0 = 'OS + 0.2';
 const DOTS = Array.from({ length: 16 }, (_, i) => i);
@@ -304,7 +304,7 @@ const LOGO_V2 = {
     [0.24, 'inset(60% 0% 5% 0% round 30px)', 10], [0.32, 'inset(20% 0% 20% 0% round 30px)', -5], [0.42, 'inset(0% 0% 0% 0% round 30px)', 0]]
     .map(([t, cp, x]) => `tl.set("#c2logo",{opacity:1,clipPath:"${cp}",x:${x}},${T0} + ${t});`).join('')
     + `tl.fromTo("#c2logo",{scale:1},{scale:1.05,duration:0.1,yoyo:true,repeat:1},${T0} + 0.5);`,
-  // 05-Nov (batería de VentiMaku): el CSS de .c2bar trae translateX(-105%) y GSAP lo lee como x = -546 px fijo; sumado al xPercent de
+  // 05-Nov (batería de una cuenta): el CSS de .c2bar trae translateX(-105%) y GSAP lo lee como x = -546 px fijo; sumado al xPercent de
   // la salida (105 %) daba 0: las tres cortinas quedaban tapando el logo hasta el último cuadro en todo clip con «cortina». x va en 0.
   cortina: [0, 1, 2].map((i) => `tl.fromTo("#c2b${i}",{x:0,xPercent:-105},{x:0,xPercent:0,duration:0.32,ease:"power3.in",immediateRender:false},${T0} + ${(i * 0.1).toFixed(2)});tl.fromTo("#c2b${i}",{x:0,xPercent:0},{x:0,xPercent:105,duration:0.36,ease:"power3.out",immediateRender:false},${T0} + ${(0.45 + i * 0.1).toFixed(2)});`).join('')
     + `tl.set("#c2logo",{opacity:1,scale:0.85},${T0} + 0.5);tl.to("#c2logo",{scale:1,duration:0.5,ease:"back.out(2)"},${T0} + 0.5);` + dotsRadial(`${T0} + 0.9`, 360),
@@ -338,7 +338,7 @@ const html = `<!doctype html>
       html, body { width: ${W}px; height: ${H}px; overflow: hidden; background: #000; }
       /* Identidad de la marca (Diego, 30-Oct: «los efectos están cortados y pegados del video de la misión, sin el color ni
          la esencia del vendedor»): --m1 es el color principal de la esencia y --m2 su acento; montar.py los completa
-         (el #E61B1F de Veoquiero pasa a --m1). La letra de los títulos también la pone montar.py según la esencia. */
+         (el rojo #E61B1F de la plantilla pasa a --m1). La letra de los títulos también la pone montar.py según la esencia. */
       :root { --m1: #E61B1F; --m2: #E61B1E; }
       body { font-family: "Montserrat", sans-serif; }
       #cam { position: absolute; inset: 0; transform-origin: 50% 45%; }
@@ -444,7 +444,7 @@ const html = `<!doctype html>
       #logo img, .o-logo .ov { grid-area: 1 / 1; max-width: 124px; max-height: 132px; width: auto; height: auto; object-fit: contain; }
       .cerr { opacity: 0; }
       .mira { display: none; }
-      /* cierre MTL · dentro de zona segura ML 9:20 ([${SAFE_L}..${SAFE_R}] x [${SAFE_T}..${SAFE_B}]) */
+      /* cierre · dentro de zona segura ML 9:20 ([${SAFE_L}..${SAFE_R}] x [${SAFE_T}..${SAFE_B}]) */
       #outro { position: absolute; inset: 0; z-index: 70; opacity: 0; overflow: hidden; color: #fff; text-align: center; background: radial-gradient(900px 900px at 50% 24%, #ffffff 0%, #fff6f6 55%, #fde3e3 100%); color: #1a1a1a; }
       .o-grid { display: none; position: absolute; left: -360px; top: 820px; width: 1440px; height: 800px; opacity: .35; background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.35) 0 1px, transparent 1px 48px), repeating-linear-gradient(0deg, rgba(255,255,255,.3) 0 1px, transparent 1px 56px); transform: perspective(420px) rotateX(62deg); transform-origin: 50% 0%; -webkit-mask-image: linear-gradient(to bottom, black, transparent 85%); }
       .o-logo { position: absolute; left: 360px; top: 270px; width: 0; height: 0; }
@@ -500,10 +500,10 @@ const html = `<!doctype html>
       <div id="subs">
         ${subsHtml}
       </div>
-      ${SIN_LOGO ? '' : '<div id="logo"><img src="logo-sq-abierto.png" alt="Veoquiero" /><img class="cerr" src="logo-sq-cerrado.png" alt="" /></div>'}
+      ${SIN_LOGO ? '' : '<div id="logo"><img src="logo-sq-abierto.png" alt="" /><img class="cerr" src="logo-sq-cerrado.png" alt="" /></div>'}
       ${SIN_CIERRE ? '' : `<div id="outro">
         <div class="o-grid"></div>
-        ${SIN_LOGO ? '' : '<div class="o-logo" id="ologo"><div class="o-ring r1"></div><div class="o-ring r2"></div><div class="o-ring r3"></div><img src="logo-sq-abierto.png" alt="Veoquiero" /><img class="cerr" src="logo-sq-cerrado.png" alt="" /></div>'}
+        ${SIN_LOGO ? '' : '<div class="o-logo" id="ologo"><div class="o-ring r1"></div><div class="o-ring r2"></div><div class="o-ring r3"></div><img src="logo-sq-abierto.png" alt="" /><img class="cerr" src="logo-sq-cerrado.png" alt="" /></div>'}
         <div class="o-eyebrow" id="oeyebrow">${O.eyebrow}</div>
         <div class="o-titulo" id="otitulo">${O.titulo}</div>
         <div class="o-pts">${(O.puntos || []).map((p, i) => `<div class="o-pt" id="opt${i}" style="font-size:${PT_SIZE}px"><span class="ck">✓</span>${p}</div>`).join('')}</div>
@@ -547,7 +547,7 @@ const html = `<!doctype html>
       B.forEach((b) => {
         tl.fromTo("#" + b.id, { opacity: 0, y: 14, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 0.12, ease: "power2.out" }, b.s);
         tl.to("#" + b.id, { opacity: 0, duration: 0.08 }, b.e);
-        // Cada palabra aparece cuando se dice (29-Oct, Grupo Alterna: «FOCOS?» salía 0,33 s antes con el bloque entero visible
+        // Cada palabra aparece cuando se dice (29-Oct: «FOCOS?» salía 0,33 s antes con el bloque entero visible
         // desde la primera palabra). El lugar ya está reservado, así que la línea no salta.
         b.ws.forEach((w) => {
           tl.fromTo("#" + w.id, { opacity: 0 }, { opacity: 1, duration: 0.05, ease: "none" }, w.s);

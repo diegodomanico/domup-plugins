@@ -17,7 +17,7 @@ export function armarPrompts(dir) {
   const idioma = IDIOMA[pedido.item.id.slice(0, 3)] || 'Spanish';
   const prod = a.producto_corto || 'the product';
   const man = (() => { try { return JSON.parse(readFileSync(join(dir, 'paneles', 'manifest.json'), 'utf8')); } catch { return []; } })();
-  // 14-Nov (alimento de TecnoTienda a7f3dd7d, 1acb4653 y 86a424c7): Flow redibujaba las letras del envase al animar («NACUNO Y
+  // 14-Nov (alimento de una cuenta a7f3dd7d, 1acb4653 y 86a424c7): Flow redibujaba las letras del envase al animar («NACUNO Y
   // POLLO», «Pet Fomily») y el revisor final frenaba el clip ya montado. Bloque fijo nuevo: el texto impreso del producto queda
   // como en el primer cuadro. Va solo en planes nuevos (bloque_texto), para que un plan ya animado no cambie de prompt y se
   // vuelva a animar entero por esto.

@@ -15,7 +15,7 @@ esta carpeta. Usá los prompts de plan.json TEXTUALES (lienzo y cuadros). Si un 
 plan.json, volvé a correr python ${CLAUDE_PLUGIN_ROOT}/vendor/shorts-mtl/scripts/guardia_prompts.py plan.json y recién con
 «✓ prompts OK» generás. Los pasos 1 y la parte de prompts del 2 de abajo ya están resueltos: no los rehagas.
 
-MÉTODO OBLIGATORIO: el de la skill shorts-mtl y el estándar ~/domup-app/docs/videos/ESTANDAR_VIDEOS_PRODUCTO.md (leelos
+MÉTODO OBLIGATORIO: el método de shorts y el estándar ~/domup-app/docs/videos/ESTANDAR_VIDEOS_PRODUCTO.md (leelos
 enteros antes de empezar, y también ${CLAUDE_PLUGIN_ROOT}/vendor/shorts-mtl/assets/historial-rechazos.md para no repetir fallas).
 Flow en modo MANUAL, nunca el agente de Flow. Lo que sigue no es opcional (Diego rechazó el 22-Oct un storyboard sin esto:
 medidas pésimas, tres productos distintos, sin la fila de 3 ángulos y sin revisores):
@@ -30,7 +30,7 @@ medidas pésimas, tres productos distintos, sin la fila de 3 ángulos y sin revi
    - Elegí las 3 fotos que muestran el producto desde 3 ángulos distintos (frente, lado/abierto, detalle). Si no hay 3
      ángulos reales, generá la vista que falta desde la foto y rotulala «GENERADA».
 
-2. SEIS ESCENAS EN UN SOLO LIENZO (método del lienzo, shorts-mtl paso 4: es lo que mantiene el MISMO producto y la MISMA
+2. SEIS ESCENAS EN UN SOLO LIENZO (método del lienzo, paso 4 del método de shorts: es lo que mantiene el MISMO producto y la MISMA
    escala en todas; generadas por separado, cada una inventa otro producto)
    - El storyboard tiene SEIS cuadros, uno por escena (Diego, 24-Nov; del 30-Oct al 24-Nov fueron ocho). Un pedido que ya venía
      con guion de 8 escenas sigue con 8 cuadros hasta terminar. Anotá el mapeo escena→cuadro en storyboard.md.
@@ -59,7 +59,7 @@ medidas pésimas, tres productos distintos, sin la fila de 3 ángulos y sin revi
    - ENCUADRE DE PLACA (30-Oct): cada cuadro con "placa" en plan.json lleva como referencia del escenario ESA placa (la a, b o c
      que declara), no la más parecida a ojo, y se regenera si el lado de cámara o la ubicación de muebles, ventanas y puertas no
      coinciden con ella.
-   - CUARTO SIN PLACAS (30-Oct, dormitorio de Sofía en VentiMaku: sin foto de referencia, Flow lo armó espejado en cada cuadro y
+   - CUARTO SIN PLACAS (30-Oct, dormitorio de Sofía en una cuenta: sin foto de referencia, Flow lo armó espejado en cada cuadro y
      el velador cambiaba de lado): los cuadros con "set": "<casa>:<cuarto>" se generan en orden; el PRIMERO de ese cuarto se
      sube a Flow con nombre único (set-<cuarto>-ref.png) y es la referencia del escenario de todos los demás cuadros de ese cuarto,
      con «framed exactly like the reference room image: same camera side, same furniture in the same positions». Si un cuadro
@@ -90,7 +90,7 @@ medidas pésimas, tres productos distintos, sin la fila de 3 ángulos y sin revi
         Máximo 3 regeneraciones por cuadro; si a la 3.ª sigue «✗», dejá la mejor y anotalo en storyboard.md.
      d. «✓»: recién ahí pasás al cuadro siguiente. Salida 2 (no se pudo revisar): reintentá una vez y seguí.
    Si regenerás un cuadro después (por el paso 3), volvé a correr b sobre él.
-   e. CORREGIR UN CUADRO = EDITAR UN APROBADO, NO GENERAR DE CERO (05-Nov, rack de VentiMaku: tres vueltas, US$ 27; actualizado CLIPS-C151 con Nano Banana 3). Cuando
+   e. CORREGIR UN CUADRO = EDITAR UN APROBADO, NO GENERAR DE CERO (05-Nov, rack de una cuenta: tres vueltas, US$ 27; actualizado CLIPS-C151 con Nano Banana 3). Cuando
       el set ya tiene cuadros aprobados, el cuadro que se rehace se pide como **edición por capas** de uno aprobado del mismo set (`mcp__domup-flow__flow_edit_image` o prompt de edición con el aprobado como imagen 1): técnica de Pablo Álvarez (`maxmaxdata`, 15-Dic, `instagram.com/reel/Dg_2riZxT94`) de separar **producto**, **avatar**, **fondo/placa** y **accesorios** en capas antes de modificar solo la capa objetivo («Recreate the first reference image EXACTLY; decompose into layers (product, avatar, background, accessories), keep untouched layers identical, edit ONLY: …»). Sin eso, Flow
       inventa otra cocina (estantes abiertos, otra pared, la ventana en otro lugar) aunque el prompt la describa entera.
       Para un plano más cerrado, editá el cuadro vecino pidiendo solo el acercamiento; para uno general, editá el aprobado

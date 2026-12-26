@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFont
 M = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'modelos-caras')
 DET = os.path.join(M, 'face_detection_yunet_2023mar.onnx')
 REC = os.path.join(M, 'face_recognition_sface_2021dec.onnx')
-# Calibrado 18-Oct-2026 con Veoquiero ep05/ep06 (imágenes generadas, no fotos reales: entre parecidas el coseno da alto igual):
+# Calibrado 18-Oct-2026 con una cuenta ep05/ep06 (imágenes generadas, no fotos reales: entre parecidas el coseno da alto igual):
 #   Vero equivocada (ojos verdes, otra cara) 0,39-0,54 · Vero correcta 0,60-0,82. El 0,363 de fábrica dejaba pasar a la equivocada.
 UMBRAL_IDENTIDAD = 0.58
 # Color del ojo: componente a* (verde-rojo) del centro del iris. Ojos marrones 11-14, verdes 5-8. Diferencia máxima contra el retrato:
@@ -104,7 +104,7 @@ def iris(img, f):
     return float(np.median(a)) if a.size > 15 else None
 
 def piel(img, f):
-    # a* (Lab) de las mejillas: entre cada ojo y la comisura de su lado. Sirve para descontar la luz (05-Nov, VentiMaku 8feb9e66:
+    # a* (Lab) de las mejillas: entre cada ojo y la comisura de su lado. Sirve para descontar la luz (05-Nov, una cuenta 8feb9e66:
     # dentro del auto, con luz fría, el iris de la misma mujer dio a* 5 contra 11 del retrato y se rechazó como otra persona).
     rex, rey, lex, ley = f[4:8]; rmx, rmy, lmx, lmy = f[10:14]
     ed = float(np.hypot(lex - rex, ley - rey)); r = max(2, int(ed * 0.12)); vals = []
@@ -127,7 +127,7 @@ def main(retrato, salida, paneles):
     rec = cv2.FaceRecognizerSF.create(REC, '')
     r = cv2.imread(retrato); fr = detectar(det, r)
     if fr is None: print('✗ no encuentro la cara en el retrato oficial'); sys.exit(2)
-    # 05-Nov (Racer Bikes): los 10 retratos del elenco se cargaron como miniaturas (80-144 px, 1,5-4 KB, cara de 20-36 px). Contra
+    # 05-Nov (una cuenta): los 10 retratos del elenco se cargaron como miniaturas (80-144 px, 1,5-4 KB, cara de 20-36 px). Contra
     # eso la similitud no dice nada y el iris es ruido: el storyboard de Fede se rechazó con 8 cuadros del mismo muchacho. Con la
     # cara del retrato de menos de 80 px no se juzga: se avisa para rehacer el retrato en alta y no se frena.
     if float(fr[2]) < 80:
@@ -147,9 +147,9 @@ def main(retrato, salida, paneles):
         im = cv2.imread(p); fs = detectar(det, im, todas=True)
         n = os.path.basename(p)
         if not fs: print(f'· {n}: sin cara (no cuenta)'); continue
-        # Con varias personas en cuadro (Veoquiero ep09: Vero y Benja juntos) se juzga la cara que más se parece al retrato,
+        # Con varias personas en cuadro (una cuenta ep09: Vero y Benja juntos) se juzga la cara que más se parece al retrato,
         # no la más grande: antes había que recortar a mano.
-        # 05-Nov (rack de VentiMaku): Matías salía cortado en el borde, no se detectaba su cara y se juzgaba la de Valentina
+        # 05-Nov (rack de una cuenta): Matías salía cortado en el borde, no se detectaba su cara y se juzgaba la de Valentina
         # como si fuera él (0.30, «✗»). Una cara que se parece claramente más a OTRO retrato del elenco (misma carpeta) no es
         # de esta persona: se descarta. Si no queda ninguna, el cuadro no cuenta para este retrato.
         if otros:
@@ -181,7 +181,7 @@ def main(retrato, salida, paneles):
         # es el ojo el que cambió de color.
         sp = piel(im, f)
         if dA is not None and sr is not None and sp is not None: dA = dA - (sp - sr)
-        # 05-Nov (Héctor de VentiMaku mirando hacia abajo: similitud 0,59 y a* 14 contra 8): con la identidad confirmada, un ojo MÁS
+        # 05-Nov (Héctor de una cuenta mirando hacia abajo: similitud 0,59 y a* 14 contra 8): con la identidad confirmada, un ojo MÁS
         # CÁLIDO es el párpado o la luz, nunca otra persona; el desvío que delata a otra es hacia verde o gris (la Vero equivocada).
         ok = sim >= UMBRAL_IDENTIDAD_SEGURA or (sim >= UMBRAL_IDENTIDAD and (dA is None or dA >= -UMBRAL_IRIS_A))
         malos += not ok

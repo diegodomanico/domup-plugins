@@ -66,7 +66,7 @@ def revisar(plan):
             fallas.append(f'{q}: el cuadro abierto tiene que decir «opened exactly as in product photo N» y llevar {foto_ab} como referencia')
         # R4 (22-Oct: un cuadro en otra casa): la misma casa en todos (en D1/D2/D3 se permite limpiar casa_lock en castellano o quitar placa).
         if c.get('confesionario'):
-            # Estilo mini serie (Veoquiero): la cabina roja del confesionario, con su referencia y el tercio de arriba libre.
+            # Estilo mini serie (una cuenta): la cabina roja del confesionario, con su referencia y el tercio de arriba libre.
             if not re.search(r'red reality-show confession booth as the reference', p, re.I):
                 fallas.append(f'{q}: cuadro de confesionario sin «the same red reality-show confession booth as the reference»')
             if not re.search(r'top third of the frame is plain red wall', p, re.I):

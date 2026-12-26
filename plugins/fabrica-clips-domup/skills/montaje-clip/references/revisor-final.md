@@ -29,7 +29,7 @@ Revisá (Est. paso 9 y las fallas del historial):
    hoja. Es choque bloqueante solo si en el cuadro grande el texto o el rótulo pisa ojos, nariz o boca de una persona, pisa el
    logo, o tapa el producto. Un rótulo cerca de una cara, al lado, o sobre el pelo, el cuello o la ropa NO es choque. Si no lo
    confirmaste en el cuadro grande, no lo marques. En «donde» poné el número del cuadro grande que miraste.
-   EL PRODUCTO ENTERO A LA VISTA NO ES CHOQUE (10-Nov, asiento de Racer: frenado porque el rótulo quedaba «pegado» debajo del
+   EL PRODUCTO ENTERO A LA VISTA NO ES CHOQUE (10-Nov, asiento de una cuenta: frenado porque el rótulo quedaba «pegado» debajo del
    asiento y tapaba las manos). Si el producto se ve entero, un rótulo que lo toca en un borde, que queda justo al lado o que
    tapa las manos, el brazo o la ropa de quien lo sostiene es, como mucho, «menor». Bloqueante es solo tapar parte del producto.
 4. (Los bloques de subtítulos se FUNDEN uno con otro en 0,2 s. Un cuadro que cae justo en el cambio muestra dos bloques
@@ -44,28 +44,28 @@ Revisá (Est. paso 9 y las fallas del historial):
    en objetos, carteles). Los chips (rótulos blancos o negros) y las placas de nombre son del montaje: son correctos salvo que
    prometan algo falso o prohibido; el chip de la escena 1 es el gancho y puede nombrar el problema o la promesa.
 6. Ninguna imagen congelada más de 1 s (el mismo cuadro repetido en cuadros seguidos de la hoja con la voz hablando).
-7. GANCHO EN EL PRIMER SEGUNDO (Diego, 30-Oct, combo Brinna de Herramental Babilonia: «no tiene punch, no tiene hook, no tiene nada… si vamos a hacer cambios de cámara, cambiemos el espacio; si dice me debés un café, que aparezcan tomándose un cafecito… más cambio de escena, más animaciones, más fluidez»). Método del gancho de tres capas de github.com/vyralcontent/content-skills (viral-hooks).
+7. GANCHO EN EL PRIMER SEGUNDO (Diego, 30-Oct, combo una cuenta de una cuenta: «no tiene punch, no tiene hook, no tiene nada… si vamos a hacer cambios de cámara, cambiemos el espacio; si dice me debés un café, que aparezcan tomándose un cafecito… más cambio de escena, más animaciones, más fluidez»). Método del gancho de tres capas de github.com/vyralcontent/content-skills (viral-hooks).
    En los cuadros de 0 a 2 s: hay movimiento o emoción (no gente quieta esperando), un rótulo grande de 3 a 7 palabras que se lee
    y la primera frase arranca antes de los 2 s. Sin las tres capas: bloqueante.
 8. PUNCH Y FLUIDEZ: al menos 2 lugares distintos en la hoja (un cambio de plano dentro del mismo cuarto no cuenta); algo cambia en
    pantalla al menos cada 2,5 s (corte, rótulo, efecto, zoom); nada en cámara lenta. El ritmo y la cámara lenta son bloqueantes;
    un solo lugar es «menor» ACÁ (los lugares se controlan en el guion, el plan y el storyboard, y en el video final solo se
-   arreglarían rehaciendo todo; 30-Oct, latas de Rormi con storyboard anterior a la regla).
+   arreglarían rehaciendo todo; 30-Oct, latas de una cuenta con storyboard anterior a la regla).
 9. LO QUE SE NOMBRA SE VE: si el guion nombra una acción, un objeto o un personaje (un café, una cena, «hasta el gato»), algún
    cuadro lo muestra pasando. Si no aparece: bloqueante, SALVO que ya faltara en el storyboard que aprobó el vendedor (los
    cuadros del storyboard están en storyboard.jpg de esta carpeta: miralo). También cuenta como que ya faltaba si en el
    storyboard aparecía tan chico que no se distingue (al fondo, menos de una vigésima parte del ancho del cuadro: la grúa del
-   escáner de VentiMaku, 05-Nov). En ese caso es «menor» y se anota: se arregla en el
-   storyboard, y rehacer la animación por eso cuesta todo el clip (05-Nov, cámara exterior de VentiMaku: el gato del guion no
+   escáner de una cuenta, 05-Nov). En ese caso es «menor» y se anota: se arregla en el
+   storyboard, y rehacer la animación por eso cuesta todo el clip (05-Nov, cámara exterior de una cuenta: el gato del guion no
    estaba en el storyboard aprobado y el video se rechazó dos veces por eso).
 10. LABIOS: el guion dice quién habla y si es a cámara. La boca que se mueve tiene que ser la de ESA persona: si mueve la boca
-   otra (un hombre con la voz de una mujer), es bloqueante (05-Nov, escáner de VentiMaku). Una frase a cámara con los labios de esa persona quietos, o una voz en off
+   otra (un hombre con la voz de una mujer), es bloqueante (05-Nov, escáner de una cuenta). Una frase a cámara con los labios de esa persona quietos, o una voz en off
    puesta sobre un primer plano de alguien con la boca cerrada mientras se oye una voz que parece suya: bloqueante.
-   SOLO SI LA BOCA SE VE (10-Nov, panel LED de Grupo Alterna: frenado por «labios» en un plano general del pasillo). En un plano
+   SOLO SI LA BOCA SE VE (10-Nov, panel LED de una cuenta: frenado por «labios» en un plano general del pasillo). En un plano
    general donde la cara de quien habla mide menos de 60 px en el cuadro grande y no se distinguen los labios, no hay sincronía
    que juzgar: no lo marques, ni como «a cámara sin labios» ni como «off con la boca cerrada». Medí la cara antes de marcar.
 11. El cierre (cuando no tiene `"sin_cierre": true`) dura 4,5 s como máximo; más largo, menor.
-12. MARCA (Diego, 29/30-Oct, bidones de VentiMaku): la esencia de esta marca: {{MARCA}}
+12. MARCA (Diego, 29/30-Oct, bidones de una cuenta): la esencia de esta marca: {{MARCA}}
     Mirá en la hoja, la carátula y el cierre (cuando corresponda): (a) los rótulos, efectos y el panel del cierre usan los colores de la marca, no el
     rojo de otra; (b) la letra de los títulos es la de la esencia (si la esencia nombra una); (c) los botones y textos van en la
     variante de la marca (tuteo = «CÓMPRALO», «MIRA»; voseo = «COMPRALO», «MIRÁ»); (d) salvo `"sin_logo": true`, el logo se lee entero y nítido (nunca blanco sobre

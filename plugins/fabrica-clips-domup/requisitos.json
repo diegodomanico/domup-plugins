@@ -2,6 +2,6 @@
   "version_minima": "1.261216.1004",
   "version_minima_desde": "2026-12-17T18:00:00Z",
   "dias_gracia": 7,
-  "motivo": "Flow en español: las versiones anteriores a 1.261216.1004 no encuentran el modo manual (selector de ajustes solo en inglés) y fallan flow_doctor, storyboard y retratos con «no encuentro el modo manual» (CLIPS-C156, sugerencia eeb04755; CHILIBEANS 17-Dic). Medido 17-Dic 17.50 UTC: 16 de 20 fábricas activas en 7 días corren una versión anterior. Incompatibilidad técnica con Flow, no una mejora. Suba decidida por Diego el 17-Dic: 7 días de aviso amarillo en el Claude de cada fábrica (pedirle al admin de la org que actualice) antes de frenar. Historia: 1.261211.210 (CLIPS-C127) se bajó a 1.261208.1180 el 11-Dic porque 20 fábricas Team quedaron bloqueadas sin poder actualizar.",
-  "regla": "version_minima SOLO sube ante incompatibilidad técnica real (cambio de contrato MCP, Flow o Edge Function que hace fallar a versiones anteriores), nunca por mejoras opcionales o prompts. Toda suba define version_minima_desde (ISO UTC) y dias_gracia = 7 (aviso amarillo antes de frenar)."
+  "motivo": "Google Flow cambió al español y las versiones anteriores de la fábrica ya no encuentran sus controles: sin actualizar no pueden hacer las imágenes",
+  "regla": "version_minima SOLO sube ante incompatibilidad técnica real (cambio de contrato MCP, Flow o Edge Function que hace fallar a versiones anteriores), nunca por mejoras opcionales o prompts. Toda suba define version_minima_desde (ISO UTC) y dias_gracia = 7 (aviso amarillo antes de frenar). La historia de cada suba está en docs/clips/version-minima-historia.md del repo de la app."
 }
