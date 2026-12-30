@@ -585,7 +585,9 @@ export const COMO_ACTUALIZAR = {
     ],
     alFinal: [
       'Solo si el menú de «domup» dice «Managed by your administrator» (lo maneja tu administrador), o el plugin dice «This plugin is required by your organization» (tu organización lo exige), lo maneja tu organización. Pedile la actualización a su dueño en Claude (Owner): Organization settings (configuración de la organización) → Plugins & skills → Marketplaces → «domup». Después cerrá y volvé a abrir Claude.',
-      'Si «domup» no aparece en esa lista, o si sigue la versión vieja, escribile a DomUP.',
+      'Si «domup» está en Manage marketplaces, es tuya y seguís con la versión vieja después de buscar actualizaciones: en el menú de «domup» tocá Quitar (Remove) y confirmá (al quitarla se quitan también sus plugins; tu elenco está guardado en DomUP y lo de tu compu está en la carpeta «Fabrica DomUP», no la borres), volvé a agregarla desde Agregar (Add) → «Add marketplace» (agregar tienda) con diegodomanico/domup-plugins, instalá fabrica-clips-domup, volvé a instalar también los otros plugins que usabas de esa tienda, volvé a activar Sync automatically, cerrá Claude y abrilo de nuevo; si en tu lista de plugins queda una copia vieja (la de versión más baja), quitala.',
+      'Si «domup» no aparece en esa lista, agregala desde Agregar (Add) → «Add marketplace» (agregar tienda) con diegodomanico/domup-plugins, instalá fabrica-clips-domup desde esa tienda, volvé a instalar también los otros plugins que usabas de esa tienda, volvé a activar Sync automatically, si la copia vieja (la de versión más baja) sigue en tu lista de plugins, quitala, y si no la ves ahí, escribile a DomUP; después cerrá Claude y abrilo de nuevo (tu elenco está guardado en DomUP y lo de tu compu está en la carpeta «Fabrica DomUP», no la borres).',
+      'Si después de eso sigue la versión vieja, escribile a DomUP.',
     ],
   },
 };
