@@ -291,7 +291,7 @@ export function evaluarPrecondicionesEjecucion({
       ok: false,
       estado: 'abortada_sesion',
       reintentar: false,
-      motivo: 'La sesión de Google Flow venció o no está iniciada; reabrilá con flow_login.',
+      motivo: 'La sesión de Google Flow venció o no está iniciada. Iniciala desde un chat con Claude cuando estés en la compu.',
     };
   }
   const cotFaltante =

@@ -7,7 +7,7 @@ description: Programa tareas automáticas de la fábrica de clips en la compu de
 
 > **Regla de DomUP para cada tienda:** las tareas programadas corren **siempre en la computadora del vendedor** con su propio programador del sistema (**Programador de tareas de Windows** vía `schtasks.exe` o **`launchd` en Mac**), usando su sesión de Google Flow y su clave propia de ElevenLabs. DomUP no corre tareas, videos ni voces por el vendedor. **Prohibido crear archivos `.ps1`** (PowerShell).
 
-> **Auto-chequeo previo:** corré primero `node "${CLAUDE_PLUGIN_ROOT}/instalar/doctor.mjs" --json` (en sesión local) y `flow_status` + `flow_estado_reportar` para confirmar que la fábrica y la sesión de Google Flow están activas en esta compu.
+> **Auto-chequeo previo:** si el chat tiene terminal, corré primero `node "${CLAUDE_PLUGIN_ROOT}/instalar/doctor.mjs" --rapido --json` (una vez por conversación; si falta una pieza necesaria, corré después `doctor.mjs --json`) y confirmá sesión con `flow_status` (nunca abras Playwright ni pidas login automático en tareas programadas; si falta la sesión, avisá y frená). Luego reportá a DomUP con `flow_estado_reportar` pasando `reporte` tal cual lo devolvió el doctor, más `conectado` y, si el vendedor tiene varias cuentas, `cust_id` (si `reporte` trae `piezas`, sumale `"flow_sesion": conectado ? "ok" : "falta"`).
 
 ---
 

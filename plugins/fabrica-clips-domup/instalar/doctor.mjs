@@ -40,7 +40,7 @@ export const GUIA_FLOW_SESION = {
   abrir_login_con: 'flow_login',
   reportar_con: 'flow_estado_reportar',
   requiere_playwright_en_doctor: false,
-  paso_si_falta: 'Si flow_status responde NOT_SIGNED_IN, llamá flow_login para abrir la ventana visible de Google Flow y dejá que el usuario inicie sesión (sin terminal ni comandos).',
+  paso_si_falta: 'Si flow_status responde NOT_SIGNED_IN y hay una persona en el chat, llamá flow_login para abrir la ventana visible de Google Flow y dejá que el usuario inicie sesión (sin terminal ni comandos). En una tarea programada, avisá que falta la sesión y frená sin llamar flow_login.',
 };
 
 export function leerModeloImagenLocal() {
@@ -422,6 +422,41 @@ export const PASOS_QUE_CUESTAN_CREDITOS = new Set([
 ]);
 const VERSION_CACHE_TTL_MS = 15 * 60 * 1000;
 const GRACIA_PUBLICADA_MS = 24 * 60 * 60 * 1000;
+const LOCK_FONDO_TTL_MS = 15 * 60 * 1000;
+
+export function detectarEntorno({ platform = process.platform, env = process.env } = {}) {
+  const esPcLocal = (platform === 'win32' || platform === 'darwin') && env?.CLAUDE_CODE_REMOTE !== 'true';
+  return esPcLocal ? 'pc' : 'nube';
+}
+
+export function esInstalandoEnFondo(lockFile, ahoraMs = Date.now()) {
+  try {
+    if (!lockFile || !existsSync(lockFile)) return false;
+    const edadMs = ahoraMs - statSync(lockFile).mtimeMs;
+    return Number.isFinite(edadMs) && edadMs < LOCK_FONDO_TTL_MS;
+  } catch {
+    return false;
+  }
+}
+
+export function armarReporte(res, entorno = 'pc') {
+  const out = {};
+  const ent = typeof entorno === 'string' && entorno.trim() ? entorno.trim() : null;
+  if (ent != null) out.entorno = ent;
+  if (res?.plugin_version != null && String(res.plugin_version).trim() !== '') {
+    out.plugin_version = String(res.plugin_version).trim();
+  }
+  if (res?.instalacion_tipo != null && String(res.instalacion_tipo).trim() !== '') {
+    out.instalacion_tipo = String(res.instalacion_tipo).trim();
+  }
+  if (res?.modelo_imagen != null) {
+    out.modelo_imagen = res.modelo_imagen;
+  }
+  if (ent === 'pc' && res?.piezas != null && typeof res.piezas === 'object') {
+    out.piezas = res.piezas;
+  }
+  return out;
+}
 
 export function normalizarPasoDoctor(paso) {
   if (typeof paso !== 'string') return null;
@@ -840,17 +875,23 @@ export function asegurarAutoupdate({ aplicar, instalacionTipo = 'desconocida', h
   return 'ok';
 }
 
-function encontrarChrome() {
+function encontrarChrome(platform = process.platform, opts = {}) {
+  if (opts?.sinChrome || process.env.CLIPS_DOCTOR_SIN_CHROME === '1') {
+    return null;
+  }
+  if (typeof opts?.chromeBin === 'string') {
+    return opts.chromeBin && existsSync(opts.chromeBin) ? opts.chromeBin : null;
+  }
   if (process.env.FLOW_CHROME_PATH && existsSync(process.env.FLOW_CHROME_PATH)) {
     return process.env.FLOW_CHROME_PATH;
   }
-  const cands = IS_WIN
+  const cands = platform === 'win32'
     ? [
         join(process.env.ProgramFiles || 'C:\\Program Files', 'Google', 'Chrome', 'Application', 'chrome.exe'),
         join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Google', 'Chrome', 'Application', 'chrome.exe'),
         join(process.env.LocalAppData || join(homedir(), 'AppData', 'Local'), 'Google', 'Chrome', 'Application', 'chrome.exe'),
       ]
-    : IS_MAC
+    : platform === 'darwin'
     ? [
         '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
         join(homedir(), 'Applications', 'Google Chrome.app', 'Contents', 'MacOS', 'Google Chrome'),
@@ -1092,18 +1133,80 @@ function lanzarInstaladorEnFondo(workDir, lockFile) {
     child.unref();
     return true;
   } catch {
-    return false;
+  return false;
   }
+}
+
+export function filtrarPiezasInstalables({
+  pesadasFaltantes = [],
+  piezas = {},
+  pyInfo = null,
+  fallosInstalacion = {},
+  ahoraMs = Date.now(),
+  forzar = false,
+  platform = process.platform,
+} = {}) {
+  const tieneInstaladorSo = platform === 'win32' || platform === 'darwin';
+  const sinBackoff = (clave) => Boolean(forzar) || !enBackoffFallo(fallosInstalacion, clave, ahoraMs);
+  const puedeInstalarBase = (clave) => tieneInstaladorSo && sinBackoff(clave);
+
+  const instalables = [];
+  const requierenPersona = [];
+
+  for (const k of pesadasFaltantes) {
+    let ok = false;
+    if (k === 'hyperframes') {
+      const nodeDisponible = piezas?.node === 'ok' || puedeInstalarBase('node');
+      ok = nodeDisponible && sinBackoff('hyperframes');
+    } else if (k === 'python_libs') {
+      const pythonDisponible =
+        Boolean(pyInfo?.tieneVenv) ||
+        (Boolean(pyInfo?.base) && sinBackoff('python_venv')) ||
+        (piezas?.python === 'ok' && sinBackoff('python_venv')) ||
+        (puedeInstalarBase('python') && sinBackoff('python_venv'));
+      ok = pythonDisponible && sinBackoff('python_libs');
+    } else {
+      ok = puedeInstalarBase(k);
+    }
+    if (ok) instalables.push(k);
+    else requierenPersona.push(k);
+  }
+
+  return { instalables, requierenPersona };
+}
+
+export async function esperarLockFondoSiVigente(lockFile, opts = {}) {
+  if (!lockFile) return { espero: false, iteraciones: 0 };
+  const pollMs = typeof opts.pollMs === 'number' && opts.pollMs >= 0 ? opts.pollMs : 1000;
+  const maxWaitMs = typeof opts.maxWaitMs === 'number' && opts.maxWaitMs >= 0 ? opts.maxWaitMs : LOCK_FONDO_TTL_MS;
+  const esperarFn = typeof opts.esperarFn === 'function' ? opts.esperarFn : (ms) => new Promise((r) => setTimeout(r, ms));
+  const stderrWrite = typeof opts.stderrWrite === 'function' ? opts.stderrWrite : (s) => process.stderr.write(s);
+  const inicio = Date.now();
+  let iteraciones = 0;
+  let waited = 0;
+  while (esInstalandoEnFondo(lockFile, Date.now())) {
+    if (waited >= maxWaitMs || Date.now() - inicio >= maxWaitMs) break;
+    if (iteraciones === 0) {
+      stderrWrite('hay una instalación en curso, espero a que termine\n');
+    }
+    iteraciones++;
+    await esperarFn(pollMs);
+    waited += Math.max(pollMs, 1);
+  }
+  return { espero: iteraciones > 0, iteraciones };
 }
 
 export async function ejecutarDoctor(opts = {}) {
   const t0 = Date.now();
   const ahoraMs = Date.now();
+  const targetPlatform = opts.platform ?? process.platform;
   asegurarPathMac();
 
   const soloChequeo = Boolean(opts.soloChequeo);
   const forzar = Boolean(opts.forzar);
   const hookMode = Boolean(opts.hook);
+  const rapidoMode = Boolean(opts.rapido || hookMode);
+  const medirMode = Boolean(opts.medir);
   const fondoMode = Boolean(opts.fondo);
   const paso = normalizarPasoDoctor(opts.paso);
 
@@ -1120,6 +1223,16 @@ export async function ejecutarDoctor(opts = {}) {
   const domupEstadoFile = join(workDir, '.domup-estado.json');
   const lockFondo = join(workDir, '.doctor-fondo.lock');
 
+  // P3 + Q4 (CLIPS-C192): el modo completo espera si hay una instalación --fondo vigente para no instalar dos veces en paralelo.
+  if (!soloChequeo && !rapidoMode && !fondoMode && !forzar) {
+    await esperarLockFondoSiVigente(lockFondo, {
+      pollMs: opts.lockPollMs,
+      maxWaitMs: opts.lockWaitMaxMs,
+      esperarFn: opts.esperarFn,
+      stderrWrite: opts.stderrWrite,
+    });
+  }
+
   const cached = leerJsonSeguro(cacheFile);
   const domupEstado = opts.domupEstado ?? leerJsonSeguro(domupEstadoFile);
   const fetchFn = opts.fetchFn ?? globalThis.fetch;
@@ -1128,14 +1241,14 @@ export async function ejecutarDoctor(opts = {}) {
   let fallosInstalacion =
     cached?.fallos_instalacion && typeof cached.fallos_instalacion === 'object' ? { ...cached.fallos_instalacion } : {};
 
-  // O1: En modo hook, si el caché de entorno de la misma versión está listo, no repetimos chequeos/instalaciones pesadas
+  // O1: En modo rápido/hook, si el caché de entorno de la misma versión está listo, no repetimos chequeos/instalaciones pesadas
   // (independiente de si falta ELEVENLABS_API_KEY o si hay una versión más nueva remota).
   // CLIPS-C141 (O4): revalida ElevenLabs sin gasto si cambió mtime/tamaño de .env.local o venció el TTL corto.
-  // CLIPS-C152 R1 (T2): revalida la versión publicada en el marketplace (si TTL vencido o mock explícito) sin frenar el arranque.
+  // CLIPS-C152 R1 (T2) + CLIPS-C192 (O3, P2): --medir saltea el caché rápido y re-mide herramientas en vivo.
   if (
-    hookMode &&
+    rapidoMode &&
     !forzar &&
-    !paso &&
+    !medirMode &&
     cached &&
     cached.plugin_version === pluginVersion &&
     (cached.entorno_listo === true || esEntornoListoParaCache(cached.piezas))
@@ -1179,6 +1292,12 @@ export async function ejecutarDoctor(opts = {}) {
         if (!valEl.transitorio) {
           elevenlabsCheckedAt = new Date(ahoraMs).toISOString();
           cacheActualizado = true;
+        } else if (['error', 'plan_gratis_sin_voces_pro', 'sin_permiso_musica'].includes(estadoPrevio) && !statCambio) {
+          // Sin respuesta de ElevenLabs no se pisa un estado malo que ya estaba confirmado para esta misma clave.
+          elevenlabs = estadoPrevio;
+          elevenlabsDetalle = cached.elevenlabs_detalle ?? elevenlabsDetalle;
+          elevenlabsTier = cached.elevenlabs_tier ?? null;
+          elevenlabsRestantes = cached.elevenlabs_restantes ?? null;
         }
       } else if (['ok', 'sin_permiso_musica', 'plan_gratis_sin_voces_pro', 'error'].includes(estadoPrevio)) {
         elevenlabs = estadoPrevio;
@@ -1198,11 +1317,13 @@ export async function ejecutarDoctor(opts = {}) {
     let verRemotaHook = null;
     const versionCheckedMs = versionCheckedAt ? Date.parse(versionCheckedAt) : NaN;
     const versionTtlVencido = !Number.isFinite(versionCheckedMs) || ahoraMs - versionCheckedMs >= VERSION_CACHE_TTL_MS;
+    const puedeConsultarRemoto = process.env.DOMUP_SANDBOX !== '1' || Boolean(opts.fetchMarketplaceFn);
     const debeChequearVersionEnHook =
-      !soloChequeo && (Boolean(opts.fetchMarketplaceFn) || (process.env.DOMUP_SANDBOX !== '1' && versionTtlVencido));
+      puedeConsultarRemoto &&
+      (Boolean(paso) || (!soloChequeo && (Boolean(opts.fetchMarketplaceFn) || versionTtlVencido)));
     if (debeChequearVersionEnHook) {
       verRemotaHook = await chequearVersionRemota(pluginVersion, ahoraMs, opts.fetchMarketplaceFn ?? fetchFn, {
-        paso: null,
+        paso,
         instalacionTipo,
       });
       versionRedOk = verRemotaHook.red_ok;
@@ -1226,6 +1347,14 @@ export async function ejecutarDoctor(opts = {}) {
       red_ok: versionRedOk,
     };
     const piezas = { ...(cached.piezas || {}), carpeta, env_local: envLocal, elevenlabs, autoupdate, version: versionEstado };
+    const puertaHook = evaluarPuertaVersionPaso({
+      paso,
+      localVersion: pluginVersion,
+      verInfo: verInfoHook,
+      instalacionTipo,
+      autoupdate: autoupdateParaTexto,
+      ahoraMs,
+    });
     const pasosUsuario = [];
     if (['error', 'plan_gratis_sin_voces_pro', 'sin_permiso_musica', 'puente_no_habilitado'].includes(piezas.elevenlabs)) {
       pasosUsuario.push(
@@ -1233,11 +1362,13 @@ export async function ejecutarDoctor(opts = {}) {
           'Tu ELEVENLABS_API_KEY en Documentos/Fabrica DomUP/.env.local fue rechazada por ElevenLabs (corregila o dejala vacía solo si DomUP te habilitó la voz prestada; si no, cargá tu clave de ElevenLabs).',
       );
     }
-    if (piezas.version !== 'ok') {
+    if (puertaHook.requiere_freno && puertaHook.mensaje) {
+      pasosUsuario.unshift(puertaHook.mensaje);
+    } else if (piezas.version !== 'ok') {
       pasosUsuario.push(construirMensajeActualizarPlugin(instalacionTipo, verInfoHook, autoupdateParaTexto));
     }
     if (piezas.flow_manual !== 'ok') {
-      pasosUsuario.push(mensajeFlowManualViejo(piezas.version !== 'ok', instalacionTipo, verInfoHook, autoupdateParaTexto));
+      pasosUsuario.push(mensajeFlowManualViejo(puertaHook.requiere_freno || piezas.version !== 'ok', instalacionTipo, verInfoHook, autoupdateParaTexto));
     }
     const faltantes = Object.entries(piezas)
       .filter(([, est]) => est !== 'ok' && est !== 'puente_domup' && est !== 'puente_habilitado')
@@ -1250,10 +1381,10 @@ export async function ejecutarDoctor(opts = {}) {
       publicada: versionPublicada,
       minima: versionMinima,
       red_ok: versionRedOk,
-      requiere_freno: false,
-      frenar: false,
-      paso: null,
-      paso_bloqueado: null,
+      requiere_freno: puertaHook.requiere_freno,
+      frenar: puertaHook.frenar,
+      paso: puertaHook.paso,
+      paso_bloqueado: puertaHook.paso_bloqueado,
       version_checked_at: versionCheckedAt,
       entorno_listo: esEntornoListoParaCache(piezas),
       listo: faltantes.length === 0,
@@ -1268,11 +1399,11 @@ export async function ejecutarDoctor(opts = {}) {
       elevenlabs_checked_at: elevenlabsCheckedAt,
       env_local_stat: envStat,
       faltantes,
-      pasos_usuario: pasosUsuario.map(sanitizarTexto),
+      pasos_usuario: [...new Set(pasosUsuario)].map(sanitizarTexto),
       desde_cache: true,
       duracion_ms: Date.now() - t0,
     };
-    if (cacheActualizado) {
+    if (cacheActualizado && !soloChequeo && !(rapidoMode && esInstalandoEnFondo(lockFondo, Date.now()))) {
       try {
         writeFileSync(cacheFile, JSON.stringify({ ...resCache, desde_cache: false }, null, 2) + '\n', 'utf8');
       } catch { /* ignore */ }
@@ -1290,7 +1421,7 @@ export async function ejecutarDoctor(opts = {}) {
     chequearVersionRemota(pluginVersion, ahoraMs, marketplaceFetchFn, { paso, instalacionTipo }),
   ]);
 
-  const chromeBin = encontrarChrome();
+  const chromeBin = encontrarChrome(targetPlatform, opts);
   let chrome = chromeBin ? 'ok' : 'falta';
   let carpeta = existsSync(clipsDir) ? 'ok' : 'falta';
   let envLocal = existsSync(envFile) ? 'ok' : 'falta';
@@ -1351,9 +1482,19 @@ export async function ejecutarDoctor(opts = {}) {
   let elevenlabsCheckedAt = null;
   const envStat = leerStatEnvLocal(envFile);
 
-  if (!soloChequeo && !hookMode && elLocal.origen === 'env_local' && piezas.elevenlabs === 'ok') {
+  if (elLocal.origen === 'env_local' && piezas.elevenlabs === 'ok') {
     const elKey = String(leerEnvLocal(envFile).ELEVENLABS_API_KEY || '').trim();
-    if (elKey) {
+    const estadoPrevio = cached?.piezas?.elevenlabs;
+    const prevCheckedMs = cached?.elevenlabs_checked_at ? Date.parse(cached.elevenlabs_checked_at) : NaN;
+    const ttlVigente = Number.isFinite(prevCheckedMs) && ahoraMs - prevCheckedMs < ELEVENLABS_CACHE_TTL_MS;
+    const statIgual = cached?.env_local_stat && !envLocalStatCambio(envStat, cached.env_local_stat);
+    // CLIPS-C192 R3: en --rapido se reusa el estado previo solo si sigue vigente; si no hay, venció o cambió .env.local,
+    // se valida (consulta sin gasto, 4 s como máximo). Nunca se contesta «ok» sin haber mirado la clave.
+    const previoSirve =
+      ['ok', 'sin_permiso_musica', 'plan_gratis_sin_voces_pro', 'error'].includes(estadoPrevio) &&
+      statIgual &&
+      (ttlVigente || estadoPrevio === 'error');
+    if (!soloChequeo && (!rapidoMode || medirMode || !previoSirve) && elKey) {
       const valEl = await validarClaveElevenLabsLocal(elKey, fetchFn);
       piezas.elevenlabs = valEl.estado;
       elevenlabsDetalle = valEl.detalle;
@@ -1361,15 +1502,26 @@ export async function ejecutarDoctor(opts = {}) {
       elevenlabsRestantes = valEl.restantes;
       if (!valEl.transitorio) {
         elevenlabsCheckedAt = new Date(ahoraMs).toISOString();
+      } else if (['error', 'plan_gratis_sin_voces_pro', 'sin_permiso_musica'].includes(estadoPrevio) && statIgual) {
+        piezas.elevenlabs = estadoPrevio;
+        elevenlabsDetalle = cached.elevenlabs_detalle ?? elevenlabsDetalle;
+        elevenlabsCheckedAt = cached.elevenlabs_checked_at ?? null;
       }
+    } else if (previoSirve) {
+      piezas.elevenlabs = estadoPrevio;
+      elevenlabsDetalle = cached.elevenlabs_detalle ?? elevenlabsDetalle;
+      elevenlabsTier = cached.elevenlabs_tier ?? elevenlabsTier;
+      elevenlabsRestantes = cached.elevenlabs_restantes ?? elevenlabsRestantes;
+      elevenlabsCheckedAt = cached.elevenlabs_checked_at ?? null;
     }
   }
 
   // 3. Instalaciones pesadas (winget / brew / npm -g / venv / pip): NUNCA bloquean --hook ni reintentan fallos <24h
   const pesadasFaltantes = ['ffmpeg', 'python', 'node', 'chrome', 'hyperframes', 'python_libs'].filter((k) => piezas[k] !== 'ok');
   const intentarInstalar = (clave) => forzar || !enBackoffFallo(fallosInstalacion, clave, ahoraMs);
+  let mensajeFondo = null;
 
-  if (!soloChequeo && !hookMode && pesadasFaltantes.length > 0) {
+  if (!soloChequeo && !rapidoMode && pesadasFaltantes.length > 0) {
     let recargarWin = false;
     if (IS_WIN) {
       for (const [piezaKey, wingetId, etiq] of [
@@ -1393,7 +1545,7 @@ export async function ejecutarDoctor(opts = {}) {
         recargarPathWindows();
         if (piezas.ffmpeg !== 'ok') piezas.ffmpeg = await chequearFfmpeg();
         if (piezas.node !== 'ok') piezas.node = await chequearNode();
-        if (piezas.chrome !== 'ok') piezas.chrome = encontrarChrome() ? 'ok' : 'falta';
+        if (piezas.chrome !== 'ok') piezas.chrome = encontrarChrome(targetPlatform, opts) ? 'ok' : 'falta';
       }
     } else if (IS_MAC) {
       for (const [piezaKey, formula, cask, etiq] of [
@@ -1408,7 +1560,7 @@ export async function ejecutarDoctor(opts = {}) {
             if (piezaKey === 'node') asegurarPathMac();
             if (piezaKey === 'ffmpeg') piezas.ffmpeg = await chequearFfmpeg();
             if (piezaKey === 'node') piezas.node = await chequearNode();
-            if (piezaKey === 'chrome') piezas.chrome = encontrarChrome() ? 'ok' : 'falta';
+            if (piezaKey === 'chrome') piezas.chrome = encontrarChrome(targetPlatform, opts) ? 'ok' : 'falta';
             if (piezas[piezaKey] === 'ok' || piezaKey === 'python') instaladas.push(piezaKey);
             delete fallosInstalacion[piezaKey];
           } else {
@@ -1465,18 +1617,32 @@ export async function ejecutarDoctor(opts = {}) {
     } else if (existsSync(venvPy)) {
       piezas.python = 'ok';
     }
-  } else if (!soloChequeo && hookMode && pesadasFaltantes.length > 0) {
-    const instalablesSinBackoff = pesadasFaltantes.filter((k) => intentarInstalar(k));
-    if (instalablesSinBackoff.length > 0 && process.env.CLIPS_DOCTOR_SIN_FONDO !== '1') {
-      const lanzado = lanzarInstaladorEnFondo(workDir, lockFondo);
-      if (lanzado) {
-        pasosUsuario.push(`Instalando en segundo plano: ${instalablesSinBackoff.map((k) => ETIQUETAS[k] || k).join(', ')}.`);
+  } else if (!soloChequeo && rapidoMode && pesadasFaltantes.length > 0) {
+    const { instalables: instalablesSinBackoff, requierenPersona } = filtrarPiezasInstalables({
+      pesadasFaltantes,
+      piezas,
+      pyInfo,
+      fallosInstalacion,
+      ahoraMs,
+      forzar,
+      platform: targetPlatform,
+    });
+    if (requierenPersona.length > 0) {
+      const nombresPiezas = requierenPersona.map((k) => ETIQUETAS[k] || k).join(', ');
+      if (targetPlatform === 'win32') {
+        pasosUsuario.push(`Faltan herramientas locales (${nombresPiezas}). Si no se instalaron solas, hacé doble clic en instalar-fabrica.cmd.`);
+      } else if (targetPlatform === 'darwin') {
+        pasosUsuario.push(`Faltan herramientas locales (${nombresPiezas}). Si no se instalaron solas, hacé doble clic en instalar-fabrica.command.`);
+      } else {
+        pasosUsuario.push(`En este chat no se puede instalar. Abrí un chat local en tu compu (${nombresPiezas}).`);
       }
     }
-    const enBackoff = pesadasFaltantes.filter((k) => !intentarInstalar(k));
-    if (enBackoff.length > 0) {
-      const inst = IS_WIN ? 'instalar-fabrica.cmd' : 'instalar-fabrica.command';
-      pasosUsuario.push(`Faltan herramientas locales (${enBackoff.map((k) => ETIQUETAS[k] || k).join(', ')}). Si no se instalaron solas, hacé doble clic en ${inst}.`);
+    if (instalablesSinBackoff.length > 0 && process.env.CLIPS_DOCTOR_SIN_FONDO !== '1') {
+      const lanzarFondo = opts.lanzarFondoFn ?? lanzarInstaladorEnFondo;
+      const lanzado = lanzarFondo(workDir, lockFondo);
+      if (lanzado) {
+        mensajeFondo = `Instalando en segundo plano: ${instalablesSinBackoff.map((k) => ETIQUETAS[k] || k).join(', ')}.`;
+      }
     }
   }
 
@@ -1508,6 +1674,9 @@ export async function ejecutarDoctor(opts = {}) {
   }
   if (piezas.flow_manual !== 'ok') {
     pasosUsuario.push(mensajeFlowManualViejo(puertaPaso.requiere_freno || piezas.version !== 'ok', instalacionTipo, verInfo, autoupdateParaTexto));
+  }
+  if (mensajeFondo) {
+    pasosUsuario.push(mensajeFondo);
   }
 
   const faltantes = Object.entries(piezas)
@@ -1550,7 +1719,7 @@ export async function ejecutarDoctor(opts = {}) {
     fallos_instalacion: fallosInstalacion,
   };
 
-  if (!soloChequeo || existsSync(workDir)) {
+  if ((!soloChequeo || existsSync(workDir)) && !(rapidoMode && esInstalandoEnFondo(lockFondo, Date.now()))) {
     try {
       mkdirSync(workDir, { recursive: true });
       writeFileSync(cacheFile, JSON.stringify(resultado, null, 2) + '\n', 'utf8');
@@ -1585,7 +1754,7 @@ function imprimirHumano(res) {
   if (res.requiere_freno && res.pasos_usuario.length) {
     console.log(`\n⛔ FRENADO (${res.paso_bloqueado}):\n  - ` + res.pasos_usuario[0]);
   } else if (res.listo) {
-    console.log('\n✅ Tu fábrica está lista (flow_sesion guiada sin abrir Playwright acá: confirmá sesión con flow_status y, si falta, llamá flow_login).');
+    console.log('\n✅ Tu fábrica está lista (confirmá sesión con flow_status; si falta y hay una persona en el chat, llamá flow_login; en una tarea programada, avisá que falta la sesión y frená).');
   } else if (res.pasos_usuario.length) {
     console.log('\nSiguiente paso:\n  - ' + res.pasos_usuario[0]);
   }
@@ -1595,48 +1764,30 @@ const isCli = process.argv[1] && resolve(fileURLToPath(import.meta.url)).toLower
 if (isCli) {
   const rawArgs = process.argv.slice(2);
   const args = new Set(rawArgs);
+  if (args.has('--hook')) {
+    process.exit(0);
+  }
   let pasoArg = null;
   for (let i = 0; i < rawArgs.length; i++) {
     const a = rawArgs[i];
     if (a.startsWith('--paso=')) pasoArg = a.slice('--paso='.length);
     else if (a === '--paso' && rawArgs[i + 1] && !rawArgs[i + 1].startsWith('--')) pasoArg = rawArgs[i + 1];
   }
+  const entorno = detectarEntorno({ platform: process.platform, env: process.env });
   const res = await ejecutarDoctor({
-    hook: args.has('--hook'),
+    rapido: args.has('--rapido'),
+    medir: args.has('--medir'),
     fondo: args.has('--fondo'),
     soloChequeo: args.has('--solo-chequeo'),
     forzar: args.has('--forzar'),
     paso: pasoArg,
   });
-  if (args.has('--hook')) {
-    const resumenPiezas = JSON.stringify(res.piezas);
-    const faltanTxt = res.faltantes.length
-      ? `Faltan ${res.faltantes.length}: ${res.faltantes.map((f) => `${f.etiqueta} (${f.estado})`).join(', ')}.`
-      : 'Todas las piezas locales OK.';
-    const modArg = res.modelo_imagen ? `, modelo_imagen=${JSON.stringify(res.modelo_imagen)}` : '';
-    const tipoArg = res.instalacion_tipo ? `, instalacion_tipo="${res.instalacion_tipo}"` : '';
-    const recienActualizado = !res.desde_cache
-      ? `Actualizado o sin caché previo en v${res.plugin_version}: en tu primer turno de esta sesión, antes de cualquier respuesta, llamá flow_status (si falta sesión, flow_login) y luego flow_estado_reportar(conectado, plugin_version="${res.plugin_version}", piezas=${resumenPiezas}${tipoArg}${modArg}) para avisarle a DomUP.`
-      : `Para reportar a DomUP en esta sesión (flow_sesion guiada sin abrir Playwright): si aún no reportaste en esta conversación tras actualizar, llamá flow_status (si falta sesión, llamá flow_login) y luego flow_estado_reportar(conectado, plugin_version="${res.plugin_version}", piezas=${resumenPiezas}${tipoArg}${modArg}).`;
-    const versionAvisoTxt =
-      res.piezas?.version === 'desactualizada' && res.publicada
-        ? `Plugin desactualizado (instalada v${res.plugin_version}, publicada v${res.publicada}): storyboard y animación se frenan antes de gastar créditos en Flow hasta actualizar.`
-        : '';
-    const ctx = [
-      `[Fábrica de clips DomUP · doctor v${res.plugin_version} (${res.instalacion_tipo || 'desconocida'}) · ${res.duracion_ms} ms${res.desde_cache ? ' (cache)' : ''}]`,
-      faltanTxt,
-      versionAvisoTxt,
-      res.pasos_usuario.length ? `Siguiente paso para el vendedor (de a uno): ${res.pasos_usuario[0]}` : '',
-      recienActualizado,
-    ].filter(Boolean).join('\n');
-    console.log(JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: 'SessionStart',
-        additionalContext: ctx,
-      },
-    }));
-  } else if (args.has('--json')) {
-    console.log(JSON.stringify(res, null, 2));
+  if (args.has('--json')) {
+    const docsDirCli = resolverDocumentos();
+    const lockFondoCli = join(docsDirCli, 'Fabrica DomUP', '.doctor-fondo.lock');
+    const instalando = esInstalandoEnFondo(lockFondoCli);
+    const reporte = armarReporte(res, entorno);
+    console.log(JSON.stringify({ ...res, entorno, instalando, reporte }, null, 2));
   } else {
     imprimirHumano(res);
   }
